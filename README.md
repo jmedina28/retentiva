@@ -31,7 +31,7 @@ The specification has five documents: [Architecture](docs/architecture.md), [Lea
 1. Facts are stored and conclusions are derived.
 2. The course is data and never contains code.
 3. The engine takes the date, the random seed and the storage from the app that hosts it, so every session can be reproduced.
-4. Each rule states what supports it: published research or a design choice, which simulation may inform.
+4. Each rule states what supports it: published research or a design choice.
 5. Learners are not tracked.
 
 ## The name

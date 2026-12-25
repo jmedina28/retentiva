@@ -29,10 +29,7 @@ specifies the engine's behavior. It does not state what is implemented; see the 
 | **Design choice** | No study settles the question. The rule is a decision and is labeled as one |
 
 The support for a rule is published research, graded with the first five labels, or a design choice. Some rules rest on
-both. A design choice may be *informed by simulation with synthetic learners*. A simulation compares rules under an
-assumed model of memory. It can expose a bad rule, but it cannot predict how much a person will remember. Those
-simulations are not published in this repository, so their figures are not quoted, and they should not be counted as
-evidence.
+both.
 
 Effect sizes are the ones reported by each study. For *g* and *d*, 0.2 is conventionally a small difference, 0.5 a
 medium one and 0.8 a large one. Effect sizes given without a symbol read on the same scale. When the text says that no
@@ -55,15 +52,15 @@ app that embeds the engine.
 | [Expanding intervals](#expanding-intervals) | Mixed | Lengthens intervals, because more is remembered along the way, not because the final memory is stronger |
 | [Reviewing when forgetting is near](#reviewing-when-forgetting-is-near) | Moderate for adapting, weak for the threshold | Brings an item back when its estimated recall falls to the target |
 | [A schedule for each learner](#a-schedule-for-each-learner) | Moderate | Adjusts the schedule to the learner gradually |
-| [Target retention](#target-retention) | Design choice, informed by simulation | Starts at 85%, unless the course proposes another value. The learner can change it, and the host app can show what each option costs in minutes. Raising it does not move reviews that already have a date |
+| [Target retention](#target-retention) | Design choice | Starts at 85%, unless the course proposes another value. The learner can change it, and the host app can show what each option costs in minutes. Raising it does not move reviews that already have a date |
 | [The forgetting curve](#the-forgetting-curve) | Mixed | Treats the curve as a predictive formula that can be replaced, not as a law |
 | [Counting the first answer of the day](#counting-the-first-answer-of-the-day) | Design choice | Counts the first answer and stores the others |
-| [Balancing the workload](#balancing-the-workload) | Design choice, informed by simulation | Moves reviews by a few days so that each day fits |
+| [Balancing the workload](#balancing-the-workload) | Design choice | Moves reviews by a few days so that each day fits |
 | [Taking the exam date into account](#taking-the-exam-date-into-account) | Moderate for the idea | Leaves the intervals alone. When time is left over, offers the items most likely to be forgotten |
 | [Short, frequent sessions](#short-frequent-sessions) | Moderate | Encourages them without penalizing missed days |
 | [Counting the cost of a failure](#counting-the-cost-of-a-failure) | Moderate | Includes it in the time budget. Speed does not change the grade |
-| [Ordering overdue reviews](#ordering-overdue-reviews) | Design choice, informed by simulation | Starts with what is best remembered, within each priority |
-| [Slowing down new material](#slowing-down-new-material) | Weak; design choice, informed by simulation | Admits less when the learner fails more than the target allows. Something new always enters when nothing is pending |
+| [Ordering overdue reviews](#ordering-overdue-reviews) | Design choice | Starts with what is best remembered, within each priority |
+| [Slowing down new material](#slowing-down-new-material) | Weak; design choice | Admits less when the learner fails more than the target allows. Something new always enters when nothing is pending |
 | [Returning after a break](#returning-after-a-break) | Design choice | Spreads the backlog out, with no new material meanwhile |
 | [Mixing topics](#mixing-topics) | Mixed | Mixes them, and also allows studying by topic |
 | [Separating similar items](#separating-similar-items) | Mixed | Keeps one question from answering another. Spacing out new words from the same field is left to the course author |
@@ -167,10 +164,10 @@ advantage appeared in the final exam and not in the assignments.
 A single parameter per learner already improves prediction, a result obtained with a different memory model. Whether it
 also improves recall has been examined only in simulation.
 
-Two further decisions are design choices, informed by simulation with synthetic learners. The engine personalizes the
-schedule because an unadjusted one would not suit learners who forget differently from what the model assumes. It pairs
-personalization with a moderate [target retention](#target-retention), because a high one could fill the day of a
-learner with poor memory with reviews and leave little room for new material.
+Two further decisions are design choices. The engine personalizes the schedule because an unadjusted one would not suit
+learners who forget differently from what the model assumes. It pairs personalization with a moderate [target
+retention](#target-retention), because a high one could fill the day of a learner with poor memory with reviews and
+leave little room for new material.
 
 *Limits.* No trial uses FSRS-6 and ends in an exam. With an equal number of reviews, the study with physicians found no
 differences between ways of spacing them: reviewing matters more than fine-tuning the day.
@@ -186,19 +183,18 @@ differences between ways of spacing them: reviewing matters more than fine-tunin
 
 ### Target retention
 
-**Design choice, informed by simulation with synthetic learners.** Target retention is the probability of recall at
-which an item comes back. No study has compared targets of 80, 85 and 90% with people over several months. The engine
-starts at 85%. A lower target frees time for new material, and a very high one is expensive in reviews. Once the whole
-course has been covered and there is time to spare, the choice is expected to matter little.
+**Design choice.** Target retention is the probability of recall at which an item comes back. No study has compared
+targets of 80, 85 and 90% with people over several months. The engine starts at 85%. A lower target frees time for new
+material, and a very high one is expensive in reviews. Once the whole course has been covered and there is time to
+spare, the choice is expected to matter little.
 
-*Limits.* Simulations of this kind reward reviewing less, so they lean toward low targets, and they assume that a
-failure costs little time. They are weak grounds for preferring 85% to 90%. When a failure costs much more, for instance
-because the learner rereads a long passage, a higher target may pay off. A target of 85% also leaves more items partly
-known than a higher one would, and somewhat less may be remembered some weeks after an exam.
+*Limits.* There are only weak grounds for preferring 85% to 90%. When a failure costs much more time than a success, for
+instance because the learner rereads a long passage, a higher target may pay off. A target of 85% also leaves more items
+partly known than a higher one would, and somewhat less may be remembered some weeks after an exam.
 
 **Changing the target midway.** Raising the target does not move reviews that already have a date. Moving them all at
 once would pile up reviews on a single day. Lowering it applies to every item immediately, because that only removes
-reviews. This too is a design choice, informed by simulation with synthetic learners.
+reviews. This too is a design choice.
 
 The often-cited "85% rule" is unrelated. It was derived for another kind of learning and does not concern memory. That
 the figure is the same is a coincidence.
@@ -243,9 +239,9 @@ Sleeping between two reviews helped a great deal in one small study. The others 
 
 ### Balancing the workload
 
-**Design choice, informed by simulation with synthetic learners.** Moving a review by a few days costs very little
-recall, because the curve is almost flat around the best moment. The purpose is to make each day manageable, not to
-improve memory. The benefit is expected mainly for people who study almost every day.
+**Design choice.** Moving a review by a few days costs very little recall, because the curve is almost flat around the
+best moment. The purpose is to make each day manageable, not to improve memory. The benefit is expected mainly for
+people who study almost every day.
 
 *Sources.* [Cepeda et al., 2008](https://doi.org/10.1111/j.1467-9280.2008.02209.x)
 
@@ -256,7 +252,7 @@ it is between 20 and 40% of that time. For a test in a year, between 5 and 10%.
 
 *Limits.* Those figures were measured with a single review. No study has compared a schedule of many reviews that knows
 the exam date with one that does not. The engine does something simpler: when time is left over, it offers the items
-most likely to be forgotten. That is a design choice, informed by simulation with synthetic learners.
+most likely to be forgotten. That is a design choice.
 
 **A review on the day before** has been tested in a science class. Students answered correctly 86% of what had been
 asked once on the day before the exam, 77% of what had been asked at the end of the lesson and 64% of what had not been
@@ -291,9 +287,9 @@ time to plan the day, not to grade.
 
 ### Ordering overdue reviews
 
-**Design choice, informed by simulation with synthetic learners.** No experiment tests the order in which to clear a
-backlog, and the indirect evidence conflicts. In favor of starting with what is still remembered: it takes less time.
-Against: in the driving theory app and in the language app, giving more weight to what was remembered worst worked well.
+**Design choice.** No experiment tests the order in which to clear a backlog, and the indirect evidence conflicts. In
+favor of starting with what is still remembered: it takes less time. Against: in the driving theory app and in the
+language app, giving more weight to what was remembered worst worked well.
 
 The engine starts with what is best remembered, so that a sudden drop in the available time costs as little recall as
 possible. After an absence of only a few days, starting with the worst-remembered items may do better.
@@ -305,10 +301,9 @@ possible. After an absence of only a few days, starting with the worst-remembere
 
 ### Slowing down new material
 
-**Weak; design choice, informed by simulation with synthetic learners.** When more material enters than can be reviewed,
-the queue grows. A model predicts it and a fifteen-minute experiment with 331 people observed it. No study tests a limit
-on new material or suggests a threshold, and in the driving theory app the method that won always gave new material
-first.
+**Weak; design choice.** When more material enters than can be reviewed, the queue grows. A model predicts it and a
+fifteen-minute experiment with 331 people observed it. No study tests a limit on new material or suggests a threshold,
+and in the driving theory app the method that won always gave new material first.
 
 The engine admits less new material when the learner fails more than the target allows. The aim is to have fewer days on
 which the work does not fit. The limit is not expected to help much if the available time suddenly shrinks. It is on by

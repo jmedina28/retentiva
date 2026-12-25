@@ -9,8 +9,7 @@ Contributions are accepted under the [Mozilla Public License 2.0](LICENSE), the 
 
 - **English** for code, comments, documents, issues and commit messages.
 - **One change per pull request.** The documentation that describes a behavior changes together with it.
-- **Every rule states its support.** A new or changed rule cites published research or says that it is a design choice, which a reproducible
-  simulation may inform. See [Evidence](docs/evidence.md#how-to-read-this-review).
+- **Every rule states its support.** A new or changed rule cites published research or says that it is a design choice. See [Evidence](docs/evidence.md#how-to-read-this-review).
 - **Published identifiers are permanent.** Learners' histories point to them, so they are retired, never renamed or reused.
 - **No personal data** in examples, tests or logs, and no content that cannot be redistributed. Use invented or public domain texts.
 - **No network access** in the engine, and no new dependency without discussing it first.

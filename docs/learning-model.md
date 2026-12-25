@@ -52,10 +52,9 @@ learner who changes the target chooses between 0.80 and 0.95. The host app can s
 using the [forecast](#forecasting-and-calibration).
 
 A higher target means more reviews and less room for new material. A lower one covers more material and leaves more of
-it half known. No known study compares 80, 85 and 90% over several months, so the default is a design choice, informed
-by simulation with synthetic learners. Such simulations lean toward low targets, because they reward reviewing less.
-When a failure costs much more time than a success, for example because the learner rereads a passage, a higher target
-may pay off.
+it half known. No known study compares 80, 85 and 90% over several months, so the default is a design choice. When a
+failure costs much more time than a success, for example because the learner rereads a passage, a higher target may pay
+off.
 
 Changing the target works differently in each direction:
 
@@ -169,11 +168,11 @@ flowchart TD
 
 - **Fixed activities come first.** These are the activities that the [study plan](course-format.md#study-plan) marks as
   `fixed`. Otherwise a backlog of reviews would push out an essay or a listening exercise indefinitely.
-- **Time estimates belong to the learner.** They start from assumed values and move toward measured ones, with
-  successes and failures measured separately, because a failure takes longer.
+- **Time estimates belong to the learner.** They start from assumed values and move toward measured ones, with successes
+  and failures measured separately, because a failure takes longer.
 - **Reviews go from best to worst remembered,** within each [priority](course-format.md#item), so that a sudden drop in
-  available time costs the least recall. This is a design choice, informed by simulation with synthetic learners. The
-  published evidence is indirect and points both ways.
+  available time costs the least recall. This is a design choice. The published evidence is indirect and points both
+  ways.
 - **Leftover minutes go to what is remembered worst.** The learner can stop before that part, because everything due is
   already done.
 - **What does not fit is reported:** how much is left, why, and in how many days it will be cleared. That number comes
@@ -253,19 +252,17 @@ few to reveal small differences.
 
 A rule rests on published research or is a *design choice*. For published research, the table gives the strength of the
 support, from strong to weak, as defined in [Evidence](evidence.md#how-to-read-this-review). *Design choice* means that
-no study settles the question. A design choice may be *informed by simulation*, which means that alternatives are
-compared with synthetic learners. A simulation can expose a bad rule, but cannot prove that a good one works with
-people.
+no study settles the question.
 
 | Rule | Default | Support |
 | --- | --- | --- |
 | Reviews fall on different days | Always | Strong |
 | Memory model | FSRS-6 | Mixed on the shape of forgetting. No known trial of its effect on learning |
 | Schedule adapts to recall (`schedule`) | `adaptive` | Moderate for adapting, weak for waiting until a threshold |
-| Personal factor (`personalize`) | On. 0.5 to 3, from 50 usable answers | Moderate for personalizing. This method is a design choice, informed by simulation |
-| Target retention (`targetRetention`) | 0.85 | Design choice, informed by simulation |
-| Raising the target (`onTargetIncrease`) | `keep-dates` | Design choice, informed by simulation |
-| Workload balancing (`balanceWorkload`) | On | Design choice, informed by simulation |
+| Personal factor (`personalize`) | On. 0.5 to 3, from 50 usable answers | Moderate for personalizing. This method is a design choice |
+| Target retention (`targetRetention`) | 0.85 | Design choice |
+| Raising the target (`onTargetIncrease`) | `keep-dates` | Design choice |
+| Workload balancing (`balanceWorkload`) | On | Design choice |
 | Longest interval (`maxIntervalDays`) | 100 years | Design choice |
 | Failure returns the next day | Always | Design choice |
 | Partial answer returns the next day (`retryPartialNextDay`) | Off | Design choice |
@@ -275,10 +272,10 @@ people.
 | Mastery | Memory span of 16 days | Design choice |
 | Level follows the memory span | See the table above | Mixed. The thresholds are a design choice |
 | Time cost of successes and failures | Measured per learner | Moderate |
-| Order of reviews | Best remembered first | Design choice, informed by simulation |
-| Limit on new material when failing | On | Weak. Design choice, informed by simulation |
-| Leftover minutes | Items remembered worst | Design choice, informed by simulation |
-| Lower target after a break | Offered | Design choice, informed by simulation |
+| Order of reviews | Best remembered first | Design choice |
+| Limit on new material when failing | On | Weak. Design choice |
+| Leftover minutes | Items remembered worst | Design choice |
+| Lower target after a break | Offered | Design choice |
 | Repeat failures in the session | About 20 questions later, until correct once | Moderate. The exact number is a design choice |
 | Different exercises for one item | When available | Moderate |
 | Read before being asked | On, through the reading or the introduction (`introduceFirst`) | Mixed |
@@ -295,5 +292,5 @@ people.
 | Keep items of the same group on different days | They are usually learned on the same day and rarely have room to move apart |
 | Use the exam date to choose reviews | The best gap depends on how far away the test is, but that was measured with a single review. No known study compares long schedules with and without the date |
 
-The first three are design choices, informed by simulation with synthetic learners. The exam date does affect the
-forecast and the phases of the [study plan](course-format.md#study-plan).
+The first three are design choices. The exam date does affect the forecast and the phases of the [study
+plan](course-format.md#study-plan).

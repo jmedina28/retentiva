@@ -21,7 +21,7 @@ readings and passages, are defined in [Course format](course-format.md#overview)
 | No hidden inputs | The engine receives the time, a seed and a place to store data. The same inputs give the same session, so a failure can be replayed |
 | Save first, then show | The learner never sees a result that could still be lost |
 | Languages and subjects are plugged in | The core contains no vocabulary, grammar or subject matter |
-| Every rule states its support | Published research or design choice. A design choice may be informed by simulation. See [Evidence](evidence.md#how-to-read-this-review) |
+| Every rule states its support | Published research or design choice. See [Evidence](evidence.md#how-to-read-this-review) |
 | Offline and private | No network access, accounts or telemetry |
 
 ## Components
@@ -59,9 +59,9 @@ Repetition](https://github.com/open-spaced-repetition). It sits behind an interf
 recompute every item from the stored events.
 
 Three kinds of package stay outside the core: language plug-ins; the validator, which checks a course before
-publication; and the simulator, which runs synthetic learners through months of study to inform the choice of rules. A
-**language plug-in** grades what is specific to a language. It implements the [`Language`](#extension-points) interface,
-and a course names it in the `grader` [rule](course-format.md#rules).
+publication; and the simulator, which runs synthetic learners through months of study to compare rules. A **language
+plug-in** grades what is specific to a language. It implements the [`Language`](#extension-points) interface, and a
+course names it in the `grader` [rule](course-format.md#rules).
 
 ## The event log
 
@@ -235,8 +235,7 @@ services can deliver files late, truncated, out of order or not at all. The rule
    some versions never arrive.
 8. The study is identified inside the file. Files from another study are merged only after asking the learner.
 
-These rules are a design choice, informed by simulation with synthetic learners and a deliberately faulty folder. They
-make no claim about any particular service.
+These rules are a design choice. They make no claim about any particular service.
 
 Due dates are provisional until the other device's events arrive. Merging does not redistribute the workload. The engine
 reports how many events arrived and how many dates changed.
