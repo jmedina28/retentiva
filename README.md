@@ -39,4 +39,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-No license has been granted yet. Until there is one, all rights are reserved by the repository's owner.
+[Mozilla Public License 2.0](LICENSE). Any app can use the engine, including closed-source ones. Whoever distributes a modified version of
+these files shares those files under the same license.

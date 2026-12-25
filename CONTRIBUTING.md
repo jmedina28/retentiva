@@ -1,7 +1,9 @@
 # Contributing
 
-Issues are welcome: a mistake in a document, a source that does not say what we claim, or a case that the design does not cover. Because the
-project has no license yet, please open an issue before sending code.
+Issues are welcome: a mistake in a document, a source that does not say what we claim, or a case that the design does not cover. For anything
+larger than a small fix, please open an issue before sending code.
+
+Contributions are accepted under the [Mozilla Public License 2.0](LICENSE), the license of the project.
 
 ## Ground rules
 
