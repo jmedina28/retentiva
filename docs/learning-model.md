@@ -1,0 +1,299 @@
+# Learning model
+
+This document describes how Retentiva decides when each item comes back, what a learner studies today and how a session
+runs. This document specifies the engine's behavior. It does not state what is implemented; see the status note in the
+[README](../README.md). How an answer gets its result is described in [Grading](grading.md), the fields that set these
+rules in [Course format](course-format.md), and the storage and merging of histories in [Architecture](architecture.md).
+
+An **item** is the smallest thing that is learned and reviewed. The other parts of a course, such as sections and
+passages, are defined in [Course format](course-format.md#overview). The **host app** is the app that embeds the engine.
+A **study day** is the learner's local day, which ends at an hour that the host app sets.
+
+No known study has tested these rules together. The [table of rules](#rules-and-their-support) says what each one rests
+on, and [Evidence](evidence.md) gives the sources and their limits.
+
+## Memory model
+
+The engine uses FSRS-6, the memory model of the open-source project
+[Open Spaced Repetition](https://github.com/open-spaced-repetition). For each item, the model keeps two numbers:
+
+- **Stability:** the days it takes for the probability of recall to fall to 90%.
+- **Difficulty:** how much the item resists gaining stability.
+
+Stability and the days since the last counted answer give the probability of recall today. Each counted answer updates
+both numbers according to its [result](grading.md#result-values).
+
+The engine treats the model as a formula that predicts, not as a law of memory. Research does not agree on the exact
+shape of forgetting, and no known study shows that people learn more with FSRS-6 than with a fixed schedule. The model
+therefore sits behind an interface. Because the engine stores what happened, a different model can recompute every item
+from the same history.
+
+## Personalization
+
+Every learner starts with the model's default parameters. Once there is enough history, the engine estimates one number
+per section, the **personal factor**: how long memories last for this learner, in this section, compared with the
+model's average. The factor multiplies stability.
+
+- It is separate for each section, because one person can retain vocabulary well and legal rules badly.
+- It uses the 200 most recent answers in the section, and applies once at least 50 of them are usable.
+- It stays between 0.5 and 3, which limits the effect of a run of unusual days.
+
+An answer is usable when it belongs to a scheduled review and was given without help. Optional practice is not a fair
+sample, because the learner chose the item, and help hides what the learner would have recalled alone.
+
+The factor cannot separate the learner's memory from the difficulty of the exercises. In a section with many `apply`
+exercises, which are harder, memories may look shorter than they are, by an unknown amount.
+
+## Target retention
+
+The **target retention** is the probability of recall at which an item is due. The default is 0.85. A course can propose
+any value from 0.5 up to, but not including, 1, for the whole course or for a section. The learner has the last word. A
+learner who changes the target chooses between 0.80 and 0.95. The host app can show what each option costs in minutes,
+using the [forecast](#forecasting-and-calibration).
+
+A higher target means more reviews and less room for new material. A lower one covers more material and leaves more of
+it half known. No known study compares 80, 85 and 90% over several months, so the default is a design choice, informed
+by simulation with synthetic learners. Such simulations lean toward low targets, because they reward reviewing less.
+When a failure costs much more time than a success, for example because the learner rereads a passage, a higher target
+may pay off.
+
+Changing the target works differently in each direction:
+
+- **Raising it keeps the dates already assigned.** The new target applies from the next answer to each item. Moving
+  every date at once would pile up reviews on a single day.
+- **Lowering it applies to every item at once,** because it only removes reviews.
+
+The same holds when a new version of the course proposes a different target. With `onTargetIncrease`, a course can make
+increases move the dates too.
+
+## Due dates
+
+### How a date is decided
+
+The date is decided when the learner answers, in this order:
+
+1. The model gives the day on which the probability of recall reaches the target, with the personal factor applied. In a
+   [fixed schedule](#fixed-schedules), the current step gives it.
+2. An `incorrect` answer brings the item back the next day, even if the model would wait longer. With
+   `retryPartialNextDay`, so does a `partial` one.
+3. `maxIntervalDays` caps the interval.
+4. Workload balancing may then move the date slightly.
+5. If the course sets [`struggling`](#items-that-keep-failing), the interval of an item that fails often is
+   limited to the days set there.
+
+The date is stored with the answer, next to a fingerprint of what was known about the item at that moment. A later
+change in the personal factor does not move it. Three things do:
+
+- The target is lowered, or it is raised in a course that sets `onTargetIncrease` to `reschedule`.
+- The host app brings the review forward, for example because an essay showed that the learner misuses a word.
+- The item's history turns out to be different: an answer arrives from another device, a result is amended, something is
+  undone, a faulty question is withdrawn or a passage is revised. The fingerprint no longer matches, and the engine
+  computes the date again, without balancing, so that every device reaches the same result. No other item moves.
+
+### Workload balancing
+
+Among the days that serve almost as well as the ideal one, the engine picks the one with the least review work for the
+minutes the learner has that day. It uses a day off only when there is no other choice.
+
+The purpose is to make reviews fit, not to improve memory: moving a review costs a little recall. The benefit is
+expected mainly for learners who study almost every day.
+
+Balancing also applies to [fixed schedules](#fixed-schedules). It can move their longer steps by a few days, unless
+`balanceWorkload` is `false`.
+
+### Fixed schedules
+
+For material that does not need a memory model, a section can use a list of steps in days. With
+`"schedule": [2, 10, 45]`, an item that is always answered correctly returns after 2 days, then after about 10 and then
+after about 45. The longer steps are approximate because [workload balancing](#workload-balancing) can move them by a
+few days. With `balanceWorkload` set to `false`, they are exact.
+
+| Result | Effect |
+| --- | --- |
+| `correct` or `easy` | The item moves to the next step |
+| `partial` | It repeats its current step or, with `retryPartialNextDay`, returns the next day |
+| `incorrect` | It returns the next day. Once answered correctly, it continues from the second step |
+
+After the last step, `afterLastStep` decides whether the item keeps repeating it or stops coming back.
+
+### Several answers on the same day
+
+Only the first answer of the study day changes an item's memory state. An answer given minutes after seeing the
+solution says little about what the learner will remember next week. Later answers are stored, and if one of them is
+`incorrect`, the item returns the next day with its memory state unchanged. This is a prudent choice, not a proven one.
+
+`sameDayRepeat` can also make every answer count, or make later answers have no effect at all.
+
+## Mastery and exercise levels
+
+Each exercise has a level, and the state of the item decides which level to ask. Levels and mastery both depend on the
+item's **memory span**: the whole days until its probability of recall falls to 90%, with the personal factor applied.
+It ignores the target retention on purpose: with the actual interval, lowering the target would make the learner appear
+to know more.
+
+| Level | Asked when |
+| --- | --- |
+| `recognize` | The item is new |
+| `complete` | The memory span is 10 days or less |
+| `recall` | It is between 11 and 40 days |
+| `apply` | It is over 40 days, and occasionally earlier |
+
+A failure lowers the level by one. If the item has no exercise at its level, the engine uses the nearest. Among those
+that fit, it picks the one that has gone longest without being asked. Some `apply` exercises come early, because there
+is evidence against leaving them all for the end.
+
+An item is **mastered** when its memory span reaches 16 days through a `correct` answer. An `easy` answer counts as
+`correct` here. A `partial` answer never grants mastery. In a section with a fixed schedule, the length of the current
+step takes the place of the memory span, and an item that no longer has to come back is mastered.
+
+## Daily session budget
+
+The learner chooses how many minutes to study, and can set a different number for each day of the week. All active
+courses share those minutes, which the engine fills in a fixed order.
+
+```mermaid
+flowchart TD
+    A["Today's minutes"] --> B["Reserve time for fixed activities"]
+    B --> C["Reviews due today:<br/>by priority, best remembered first"]
+    C --> D{"Do they all fit?"}
+    D -->|no| E["The rest waits until tomorrow.<br/>No new material today"]
+    D -->|yes| F{"Is recall meeting<br/>the target?"}
+    F -->|yes| G["As much new material as fits"]
+    F -->|no| H["Less new material, but some"]
+    G --> I{"Any minutes left?"}
+    H --> I
+    I -->|yes| J["Items that are remembered worst"]
+    I -->|no| K["Plan complete"]
+    J --> K
+```
+
+- **Fixed activities come first.** These are the activities that the [study plan](course-format.md#study-plan) marks as
+  `fixed`. Otherwise a backlog of reviews would push out an essay or a listening exercise indefinitely.
+- **Time estimates belong to the learner.** They start from assumed values and move toward measured ones, with
+  successes and failures measured separately, because a failure takes longer.
+- **Reviews go from best to worst remembered,** within each [priority](course-format.md#item), so that a sudden drop in
+  available time costs the least recall. This is a design choice, informed by simulation with synthetic learners. The
+  published evidence is indirect and points both ways.
+- **Leftover minutes go to what is remembered worst.** The learner can stop before that part, because everything due is
+  already done.
+- **What does not fit is reported:** how much is left, why, and in how many days it will be cleared. That number comes
+  from rehearsing those days, not from a simple division.
+
+## New material
+
+New items enter only when every review due today fits. If the learner is failing more than the target allows, only part
+of the new material that would fit is introduced. Each new item brings more reviews, so adding many while the learner is
+failing makes the queue grow. The learner can turn this limit off.
+
+When no review is pending, something new always enters. Without that guarantee, the limit could permanently block a
+learner who keeps failing.
+
+## Returning after a break
+
+Overdue reviews are spread over the following days within the usual minutes, and nothing new enters until they are
+cleared. The engine also offers to lower the target retention until the learner catches up. Lowering it removes reviews
+at once, and restoring it moves no dates, so the backlog does not come back.
+
+## Items that keep failing
+
+The engine lists the items that fail more often than expected. A plain count of failures would mislead: at a target of
+0.85, an ordinary item reviewed twenty times has about one chance in three of four or more failures. The list therefore
+counts failures beyond the expected number. Such items often need something other than repetition: a better question, a
+split into smaller items or a memory aid.
+
+The optional `struggling` rule, off by default, does not use that list. It applies a simpler test: the item has at least
+the number of failures that the course sets, and at least one failure for every two correct answers. An item that meets
+it returns within the number of days that the course sets, even after a correct answer.
+
+## Session flow
+
+1. **Introduce.** The learner reads the new passage or, if there is no reading, sees the item's introduction, unless
+   `introduceFirst` is `false`. Learners can ask to try first. Those failures do not count, because there is nothing to
+   forget yet.
+2. **Ask.** Other questions come between showing an item and asking about it for the first time, unless the exercise
+   sets [`afterPassage`](course-format.md#exercise).
+3. **Grade.** Feedback is immediate: the correct answer, the quotation that supports it if the exercise has one, and
+   why the other options were wrong. After a failed written answer, the solution is hidden and the learner writes it
+   from memory, because copying it teaches little.
+4. **Repeat failures.** A failed item returns after about twenty other questions, in a different exercise if there is
+   one. If fewer questions remain, others are inserted. One correct answer is enough, because the item comes back on
+   another day. From the first failure, the learner can reread the passage.
+
+Two items of the same `group` are not asked in a row, so that one does not give away the other. When the stored answers
+show that a learner confuses two items, the engine presents them together for comparison.
+
+| Session | Effect on memory |
+| --- | --- |
+| Daily session | Counts |
+| Mock exam | Counts like any other answer, and a blank is `incorrect`. Feedback comes at the end, unless the exam sets `feedback` to `immediate` |
+| Optional practice | Counts in full, successes and failures, or not at all if the learner says so before starting |
+
+Counting only failures in optional practice would bring reviews forward for no good reason, so it is not the default.
+
+## Forecasting and calibration
+
+The forecast rehearses the coming days with the same planner that runs each day and a simulated learner who forgets as
+the model predicts. Chance decides which items are forgotten, because treating all of them alike would make the
+estimates too optimistic. It answers three questions:
+
+- When will the material be finished, with these minutes?
+- How much will be remembered on the day of the exam?
+- What would change with more time, less time or another target?
+
+The result is a range, not an exact figure. A host app that shows it should keep the range and let the learner hide it.
+It helps to decide how much to study, but there is no proof that seeing predictions improves results.
+
+The engine also checks itself. It compares the recall it predicted with the recall it observed, and can report, for
+example, "Of the items expected at 85%, you recalled 83%". It then compares its predictions with two simple baselines:
+the model without personalization, and the learner's own success rate so far. Losing clearly to either means that
+something is wrong. Losing narrowly does not: one person's answers can show that the engine predicts badly, but are too
+few to reveal small differences.
+
+## Rules and their support
+
+A rule rests on published research or is a *design choice*. For published research, the table gives the strength of the
+support, from strong to weak, as defined in [Evidence](evidence.md#how-to-read-this-review). *Design choice* means that
+no study settles the question. A design choice may be *informed by simulation*, which means that alternatives are
+compared with synthetic learners. A simulation can expose a bad rule, but cannot prove that a good one works with
+people.
+
+| Rule | Default | Support |
+| --- | --- | --- |
+| Reviews fall on different days | Always | Strong |
+| Memory model | FSRS-6 | Mixed on the shape of forgetting. No known trial of its effect on learning |
+| Schedule adapts to recall (`schedule`) | `adaptive` | Moderate for adapting, weak for waiting until a threshold |
+| Personal factor (`personalize`) | On. 0.5 to 3, from 50 usable answers | Moderate for personalizing. This method is a design choice, informed by simulation |
+| Target retention (`targetRetention`) | 0.85 | Design choice, informed by simulation |
+| Raising the target (`onTargetIncrease`) | `keep-dates` | Design choice, informed by simulation |
+| Workload balancing (`balanceWorkload`) | On | Design choice, informed by simulation |
+| Longest interval (`maxIntervalDays`) | 100 years | Design choice |
+| Failure returns the next day | Always | Design choice |
+| Partial answer returns the next day (`retryPartialNextDay`) | Off | Design choice |
+| Later answers on the same day (`sameDayRepeat`) | `failures-only` | Design choice |
+| Optional practice (`optionalPractice`) | `count` | Design choice |
+| Items that keep failing return sooner (`struggling`) | Off | Design choice |
+| Mastery | Memory span of 16 days | Design choice |
+| Level follows the memory span | See the table above | Mixed. The thresholds are a design choice |
+| Time cost of successes and failures | Measured per learner | Moderate |
+| Order of reviews | Best remembered first | Design choice, informed by simulation |
+| Limit on new material when failing | On | Weak. Design choice, informed by simulation |
+| Leftover minutes | Items remembered worst | Design choice, informed by simulation |
+| Lower target after a break | Offered | Design choice, informed by simulation |
+| Repeat failures in the session | About 20 questions later, until correct once | Moderate. The exact number is a design choice |
+| Different exercises for one item | When available | Moderate |
+| Read before being asked | On, through the reading or the introduction (`introduceFirst`) | Mixed |
+| Show the correct answer | Immediately | Strong for showing it, unclear for when |
+| Explain why | Always | Moderate |
+
+## Deliberate omissions
+
+| The engine does not | Reason |
+| --- | --- |
+| Search for the best target retention for each learner | The search tends toward low targets, where the exact shape of forgetting matters most |
+| Fit all 21 parameters of the model to each learner | At the default target, it can fill the day of a learner who forgets quickly and leave little room for new material |
+| Reserve a share of the minutes for new material | More material is seen, but more of it stays half known |
+| Keep items of the same group on different days | They are usually learned on the same day and rarely have room to move apart |
+| Use the exam date to choose reviews | The best gap depends on how far away the test is, but that was measured with a single review. No known study compares long schedules with and without the date |
+
+The first three are design choices, informed by simulation with synthetic learners. The exam date does affect the
+forecast and the phases of the [study plan](course-format.md#study-plan).
