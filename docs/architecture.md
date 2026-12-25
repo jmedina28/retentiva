@@ -27,7 +27,7 @@ readings and passages, are defined in [Course format](course-format.md#overview)
 ## Components
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph engine["Retentiva"]
         course --> plan
         course --> grading
