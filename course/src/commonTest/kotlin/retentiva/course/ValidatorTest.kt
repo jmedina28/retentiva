@@ -76,7 +76,7 @@ class ValidatorTest {
             readCourse(writeCourse(course.copy(format = 1))).problems.map { it.inOneLine() }.sorted(),
         )
         val extra = JsonObject(List(1001) { "$it" to JsonPrimitive(it) }.toMap())
-        for (one in listOf(course.copy(format = 1, extra = extra), course.copy(format = 1, name = "\uD83D"))) {
+        for (one in listOf(course.copy(format = 1, extra = extra), course.copy(format = 1, name = HALF_A_CHARACTER))) {
             assertEquals(listOf(ProblemKind.MALFORMED), validate(one).map { it.kind })
         }
         val withoutExercises = validate(course.copy(format = 1, exercises = emptyList())).map { it.inOneLine() }

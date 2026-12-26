@@ -27,6 +27,12 @@ internal expect fun existsInProject(path: String): Boolean
 /** The text with its accents joined to their letters (`NFC`) or following them (`NFD`), as the platform does it. */
 internal expect fun normalize(text: String, form: String): String
 
+/**
+ * The first half of a character that takes two places. It cannot be written in the source: when only part of the tests
+ * is compiled again, the compiler for JavaScript loses it.
+ */
+internal val HALF_A_CHARACTER: String = buildString { append(Char(0xD83D)) }
+
 private fun readCaseFile(name: String) = readProjectFile("course/src/commonTest/cases/$name")
 
 /** The courses that the cases start from. */

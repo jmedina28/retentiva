@@ -193,7 +193,7 @@ class CourseReaderTest {
             assertEquals(ProblemKind.MALFORMED, problem.kind, half)
         }
         // Neither is it if it comes as it is, from a program.
-        assertEquals(ProblemKind.MALFORMED, readCourse("{ \"extra\": \"\uD83D\" }").problems.first().kind)
+        assertEquals(ProblemKind.MALFORMED, readCourse("{ \"extra\": \"$HALF_A_CHARACTER\" }").problems.first().kind)
         assertFalse(ProblemKind.MALFORMED in readCourse("{ \"extra\": \"\uD83D\uDE00\" }").problems.map { it.kind })
     }
 
