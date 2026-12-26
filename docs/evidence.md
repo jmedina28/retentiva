@@ -103,9 +103,9 @@ reviewed here uses FSRS-6, so they support the rules around the model, not the m
 
 **Strong.** This is the best-established finding in the whole list. In the classic meta-analysis, learners recalled
 47.3% after spaced reviews and 36.7% after massed ones, that is, back to back. In classrooms the advantage holds, but it
-is smaller and very uneven: *d* = 0.54 overall and *g* = 0.28 in mathematics. In medical education, a 2026 meta-analysis
-of 13 studies reports 0.78 over standard ways of studying. Among 26,258 physicians, asking again over several months led
-to 58% correct answers, against 43%.
+is smaller and very uneven: *d* = 0.54 overall, and *g* = 0.24 in mathematics courses. In medical education, a 2026
+meta-analysis of 13 studies reports 0.78 over standard ways of studying. Among 26,258 physicians, asking again over
+several months led to 58% correct answers, against 43%.
 
 *Limits.* Of the 271 comparisons in the classic meta-analysis, 240 test memory after less than a day and only one after
 more than a month. The evidence at the scale of weeks comes from classrooms, and there no delay exceeds 42 days. The
@@ -123,8 +123,9 @@ study with physicians compares repeating with not repeating, not with massed rep
 equal: *g* = 0.03, which is no difference. What has been observed is better recall along the way. The claim that
 expansion also saves reviews comes from models and simulations, not from tests of memory.
 
-*Limits.* The studies use word lists with few reviews of each word. When the reviews fall on different days, one study
-favors expanding.
+*Limits.* Most studies use word lists with few reviews of each word. One with texts found no difference either, and
+expanding seems to help more when there are more reviews. When the reviews fall on different days, one study favors
+expanding.
 
 *Sources.* [Latimier et al., 2021](https://doi.org/10.1007/s10648-020-09572-8) ·
 [Kim and Webb, 2022](https://doi.org/10.1111/lang.12479) ·
@@ -158,11 +159,12 @@ random or by difficulty.
 
 Personalization does not always win. In one algebra study, topics reviewed on an adaptive schedule could not be told
 apart from topics that were not reviewed. It is published only as a one-page abstract, without figures. With law
-students there is a single small trial, of 47 people in groups of 28 and 19, in favor of the adaptive method. The
-advantage appeared in the final exam and not in the assignments.
+students there is a single small trial, of 47 people in groups of 28 and 19. It compares two algorithms that both react
+to the answers, and the more elaborate one, SM-2, beat the simpler Leitner system in the final exam and not in the
+assignments. It says nothing about adaptive against fixed schedules.
 
-A single parameter per learner already improves prediction, a result obtained with a different memory model. Whether it
-also improves recall has been examined only in simulation.
+A single parameter per learner already improves prediction, a result obtained with a different memory model. Whether
+that parameter alone also improves recall has been examined only in simulation.
 
 Two further decisions are design choices. The engine personalizes the schedule because an unadjusted one would not suit
 learners who forget differently from what the model assumes. It pairs personalization with a moderate [target
@@ -208,9 +210,10 @@ the figure is the same is a coincidence.
 **Mixed.** There is no agreement on the exact shape of forgetting. A simple exponential usually fits group data poorly,
 but averaging over many people changes the shape of the curve. In one study with individual data the exponential fitted
 each person best, although the analysis that accounts for the flexibility of each curve preferred a power function
-(Averell and Heathcote, 2011). The FSRS-6 curve is not among those compared in these papers. The engine therefore treats
-it as a predictive formula that can be replaced. Near 90% recall the shape hardly matters, because all the candidates
-give almost the same interval. It matters more as the target falls.
+(Averell and Heathcote, 2011). An earlier study with individual data found the opposite: a power function described each
+person much better (Wixted and Ebbesen, 1997). The FSRS-6 curve is not among those compared in these papers. The engine
+therefore treats it as a predictive formula that can be replaced. Near 90% recall the shape hardly matters, because all
+the candidates give almost the same interval. It matters more as the target falls.
 
 *Limits.* Predicting recall well is not the same as deciding well when to review. A memory model should also be compared
 with simple baselines that ignore the interval altogether. In the public
@@ -250,9 +253,10 @@ people who study almost every day.
 **Moderate for the idea.** The best gap between two reviews depends on how far away the test is. For a test in a week,
 it is between 20 and 40% of that time. For a test in a year, between 5 and 10%.
 
-*Limits.* Those figures were measured with a single review. No study has compared a schedule of many reviews that knows
-the exam date with one that does not. The engine does something simpler: when time is left over, it offers the items
-most likely to be forgotten. That is a design choice.
+*Limits.* Those figures were measured with a single review. In classrooms the results differ: one study with
+sixth-graders agrees, and one with primary pupils found no difference between gaps of one and eight days. No study has
+compared a schedule of many reviews that knows the exam date with one that does not. The engine does something simpler:
+when time is left over, it offers the items most likely to be forgotten. That is a design choice.
 
 **A review on the day before** has been tested in a science class. Students answered correctly 86% of what had been
 asked once on the day before the exam, 77% of what had been asked at the end of the lesson and 64% of what had not been
@@ -279,8 +283,8 @@ days of ten minutes led to 35% better recall four days later than a single half 
 ### Counting the cost of a failure
 
 **Moderate.** Failing takes more seconds than answering correctly, and taking that into account changes which practice
-is most efficient. Using speed to decide how well something is known has shown no clear advantage. The engine measures
-time to plan the day, not to grade.
+is most efficient. Whether speed helps to decide how well something is known has not been tested separately: a scheduler
+that used speed and accuracy together beat fixed schedules. The engine measures time to plan the day, not to grade.
 
 *Sources.* [Eglington and Pavlik, 2020](https://doi.org/10.1038/s41539-020-00074-4) ·
 [Mettler et al., 2016](https://doi.org/10.1037/xge0000170)
@@ -343,7 +347,8 @@ helped nor hurt.
 but it is not clear that they are remembered worse afterward. It is prudent not to introduce them on the same day, and
 the course author is the one who can separate them. For two questions about the same passage there is no evidence: the
 engine separates them only so that one does not give away the answer to the other. When a learner confuses two things
-already studied, comparing them side by side does help.
+already studied, comparing them side by side may help. That is an inference from the studies on
+[mixing](#mixing-topics).
 
 *Limits.* The full text of a 2026 meta-analysis (Li et al.) was not accessible.
 
@@ -362,7 +367,8 @@ test comes a day later or more (0.69). After five minutes rereading wins, which 
 *Limits.* The gain is mostly in what was asked. If the answer is not shown and half of the attempts fail, there is no
 advantage. In mathematics the effect is unclear (*g* = 0.18, with an interval that includes zero), and some authors
 argue that it disappears with very complex material. In law there is little: one course in which quizzes with
-corrections raised grades, without random assignment, and one laboratory study against.
+corrections raised grades, without random assignment, and one laboratory study which warns that practicing only some of
+the questions can harm the related ones.
 
 *Sources.* [Rowland, 2014](https://doi.org/10.1037/a0037559) ·
 [Roediger and Karpicke, 2006](https://doi.org/10.1111/j.1467-9280.2006.01693.x) ·
@@ -376,10 +382,11 @@ corrections raised grades, without random assignment, and one laboratory study a
 ### Reading first
 
 **Mixed.** Reading and then testing beats rereading (*d* = 0.74 after a week). When to ask the first question is
-unresolved. In two physiology courses, waiting five days was better than waiting one. With texts, asking immediately led
-to better recall after a week in one experiment and made no difference in another. Coming back on several days erases
-almost all of the difference. The engine asks on the same day because that guarantees that the first question arrives,
-not because it is known to be best.
+unresolved. In two physiology courses, waiting five days was better than waiting one in the final exam, but not a week
+later. With texts, asking immediately led to better recall after a week in one experiment and made no difference in
+another. In a related case, the gap between the first attempts, coming back on several days erased almost all of the
+difference. The engine asks on the same day because that guarantees that the first question arrives, not because it is
+known to be best.
 
 *Sources.* [Latimier et al., 2019](https://doi.org/10.1038/s41539-019-0053-1) ·
 [Cadaret and Yates, 2018](https://doi.org/10.1152/advan.00104.2017) ·
@@ -392,12 +399,13 @@ not because it is known to be best.
 comes back on other days: what matters most is the number of days on which an item is practiced. One correct answer is
 enough, provided that the learner does come back. The repetition should not be immediate. Recall improves with other
 questions in between, and more of them is better. With words in a foreign language, leaving 19 in between instead of
-three raised recall one week later from 20 to 48%, at the cost of more attempts: 103 instead of 87.
+three raised recall one week later from 22 to 46%, at the cost of more attempts: 104 instead of 85.
 
-*Limits.* The result with 19 was measured when the words were learned and when they were reviewed a week later, with 116
-university students. In other work the advantage shrinks as the learner reviews on further days
-([Rawson et al., 2018](https://doi.org/10.1037/xap0000146)). Authors disagree about stopping at one correct answer: some
-advise three on the first day.
+*Limits.* Those 19 or three questions were left both when the words were learned and when they were reviewed a week
+later. The full text was not accessible, so the figures come from the data that its authors published, with 150
+university students in four groups. In other work the advantage shrinks as the learner reviews on further days ([Rawson
+et al., 2018](https://doi.org/10.1037/xap0000146)). Authors disagree about stopping at one correct answer: some advise
+three on the first day.
 
 **Rereading after a failure** has good support when it follows every attempt: 78 to 84% after a week, against 45 to 55%
 without rereading. The engine offers the passage from the first failure.
@@ -415,8 +423,8 @@ without rereading. The engine offers the passage from the first failure.
 **Moderate.** Varying the question prepares learners better for a new one. They tend to believe the opposite, because
 variation feels harder.
 
-*Limits.* The tests come one or two days later. According to other authors, a 2010 study (Butler) found no difference;
-its full text was not accessible. No study says how many variants are needed.
+*Limits.* The tests come immediately or within two days. According to other authors, a 2010 study (Butler) found no
+difference; its full text was not accessible. No study says how many variants are needed.
 
 *Sources.* [Butler et al., 2017](https://doi.org/10.1037/xap0000142) ·
 [Butowska-Buczyńska et al., 2024](https://doi.org/10.1073/pnas.2413511121) ·
@@ -424,18 +432,21 @@ its full text was not accessible. No study says how many variants are needed.
 
 ### One item, one answer
 
-**Moderate.** Learners learn what they are asked, and only that. Asking for one term of a fact strengthens the other
-terms no more than rereading them does. The most important rule for writing a course follows from this: **if two
-questions call for different answers, they are two items.**
+**Moderate.** Learners learn mainly what they are asked. In facts with three terms or more, asking for one term
+strengthens the others no more than rereading them does (*d* = 0.06, with an interval that includes zero). Pairs of
+words are an exception: [asking in one direction helps the other](#both-directions-in-a-language). The most important
+rule for writing a course follows from this: **if two questions call for different answers, they are two items.**
 
 *Sources.* [Pan et al., 2016](https://doi.org/10.1037/edu0000074) ·
 [Pan and Rickard, 2018](https://doi.org/10.1037/bul0000151)
 
 ### From recognizing to applying
 
-**Mixed.** Adapting difficulty to each learner has several trials in its favor. A fixed ladder, the same for everyone,
-does not: in one study it did not even beat notetaking. Starting with facts alone and leaving application questions for
-the end has evidence against it. Tying the rise in level to how long an item is remembered is untested.
+**Mixed.** Adapting difficulty to each learner has several trials in its favor and one with no advantage: in a
+university course it did no better than fixed questions, and rereading beat both, although that lead faded as the delay
+grew. A fixed ladder, the same for everyone, does not: in one study it did not even beat notetaking. Practicing only
+facts did not prepare learners for application questions, while mixed practice did. The order itself was not tested.
+Tying the rise in level to how long an item is remembered is untested.
 
 The engine has four levels: `recognize`, `complete`, `recall` and `apply`. It moves up as the item is remembered for
 longer, moves down after a failure and includes some application questions from early on.
@@ -448,10 +459,11 @@ longer, moves down after a failure and includes some application questions from 
 
 ### Multiple-choice questions
 
-**Moderate.** In classrooms they teach as much as short-answer questions (0.52 for both), provided that the correct
-option is shown afterward and the wrong ones are credible. There are two risks. A wrong option may be remembered as
-true, which showing the correct one reduces. And the right option may later be chosen in similar questions where it no
-longer applies. For that reason, when the options are drawn from related facts, those facts must be asked as well.
+**Moderate.** In classrooms, formats that ask learners to recognize the answer teach as much as formats that ask them to
+recall it (0.52 for both). It matters to show the correct option afterward and to make the wrong ones credible. There
+are two risks. A wrong option may be remembered as true, which showing the correct one reduces. And the right option may
+later be chosen in similar questions where it no longer applies. For that reason, when the options are drawn from
+related facts, those facts must be asked as well.
 
 *Sources.* [Yang et al., 2021](https://doi.org/10.1037/bul0000309) ·
 [Roediger and Marsh, 2005](https://doi.org/10.1037/0278-7393.31.5.1155) ·
@@ -462,8 +474,8 @@ longer applies. For that reason, when the options are drawn from related facts, 
 ### Producing the answer
 
 **Moderate, but small.** Giving the answer beats only thinking it by a small margin (*g* = 0.17). Thinking it also works
-if the correct answer is shown afterward (0.59). If it is not shown, thinking it achieves nothing (0.04). With
-definitions, the advantage of giving the answer seems larger. Writing takes more time.
+if the correct answer is shown afterward (0.59). If it is not shown, no overall benefit was found (0.04), although the
+interval is wide. With definitions, the advantage of giving the answer seems larger. Writing takes more time.
 
 *Sources.* [Yu et al., 2025](https://doi.org/10.1007/s10648-025-10024-4) ·
 [Tauber et al., 2018](https://doi.org/10.1016/j.jarmac.2016.10.004) ·
@@ -472,8 +484,9 @@ definitions, the advantage of giving the answer seems larger. Writing takes more
 ### Both directions in a language
 
 **Moderate.** Asking in one direction helps the other, but each mainly improves its own test: production is learned by
-producing. Alternating the two helped in the harder direction and changed nothing in the easier one. Giving each
-direction its own memory state is an inference from these results, not something they test.
+producing. After a day, practicing both helped in the harder direction. No difference was seen in the easier one, where
+scores were already near the maximum. Giving each direction its own memory state is an inference from these results, not
+something they test.
 
 *Sources.* [Pan and Rickard, 2018](https://doi.org/10.1037/bul0000151) ·
 [Soderstrom, 2026](https://doi.org/10.3390/bs16091705) ·
@@ -482,9 +495,11 @@ direction its own memory state is an inference from these results, not something
 ### From facts to cases
 
 **Mixed.** Practicing with questions helps in another format if the answer is the same (*d* = 0.58). It helps less with
-applying or inferring (0.32). Little reaches what was not asked: some in the classroom studies taken together, and none
-in a recent one. Cases are learned with cases: in medicine, rehearsing with simulated patients prepared students better
-for such patients than written tests did.
+applying or inferring (0.32). These averages may be too high: there are signs of publication bias and, once the authors
+correct for it, no transfer is left when the answer is a different one and the practice was not elaborated. Evidence on
+what was not asked conflicts: a gain in the classroom studies taken together (*g* = 0.32), and none that is reliable in
+the main meta-analysis of transfer or in a recent course. Cases are learned with cases: in medicine, rehearsing with
+simulated patients prepared students better for such patients than written tests did.
 
 *Sources.* [Pan and Rickard, 2018](https://doi.org/10.1037/bul0000151) ·
 [Yang et al., 2021](https://doi.org/10.1037/bul0000309) ·
@@ -506,9 +521,9 @@ for text that must be known verbatim, and it does not replace questions.
 ### Testing before reading
 
 **Mixed.** It helps learners remember exactly what was asked (*g* = 0.54) and hardly anything else (*g* = 0.04). In
-classrooms it helps less than testing afterward (0.19 against 0.54), and the effect fades in about two weeks. It is off
-by default. When a learner requests it, those failures do not count toward the memory estimate, because there is nothing
-to forget yet.
+classrooms it helps less than testing afterward (0.19 against 0.54), and the effect fades in about two weeks. In five
+experiments with texts the order was reversed: testing before reading did better. It is off by default. When a learner
+requests it, those failures do not count toward the memory estimate, because there is nothing to forget yet.
 
 *Sources.* [St. Hilaire et al., 2024](https://doi.org/10.3758/s13423-023-02353-8) ·
 [Pan and Sana, 2021](https://doi.org/10.1037/xap0000345) · [Yang et al., 2021](https://doi.org/10.1037/bul0000309) ·
@@ -532,8 +547,9 @@ engine shows the answer immediately for simplicity. In a mock exam it can come a
 ### Explaining why
 
 **Moderate.** An explanation achieves more than the answer alone (0.49 against 0.32), and saying only "right" or "wrong"
-is almost useless (0.05). The advantage appears in new questions, not when the same one is repeated. Showing the literal
-sentence from the source has not been tested: the engine does it so that anyone can verify the answer.
+is almost useless (0.05). In one study the advantage appeared in new questions and not when the same one was repeated. A
+later meta-analysis finds it in simple recall as well. Showing the literal sentence from the source has not been tested:
+the engine does it so that anyone can verify the answer.
 
 *Sources.* [Van der Kleij et al., 2015](https://doi.org/10.3102/0034654314564881) ·
 [Mertens et al., 2022](https://doi.org/10.1037/edu0000764) · [Butler et al., 2013](https://doi.org/10.1037/a0031026) ·
@@ -542,9 +558,9 @@ sentence from the source has not been tested: the engine does it so that anyone 
 ### Automatic grading
 
 **Moderate.** Learners who graded themselves accepted 42% of their wrong or incomplete answers as right, against 18% for
-a simple program. Treating something as known too early removes reviews. That this leads to less recall weeks later is a
-reasonable inference, but it has not been measured. The program makes mistakes too, and rejected 26% of the correct
-answers. For that reason the learner must be able to contest a grade.
+a simple program. Treating something as known too early removes reviews. Learners who judged their answers less
+accurately recalled less two days later. Whether the loss lasts for weeks has not been measured. The program makes
+mistakes too, and rejected 26% of the correct answers. For that reason the learner must be able to contest a grade.
 
 *Sources.* [Grimaldi and Karpicke, 2014](https://doi.org/10.1037/a0033208) ·
 [Dunlosky and Rawson, 2012](https://doi.org/10.1016/j.learninstruc.2011.08.003) ·
@@ -556,9 +572,10 @@ answers. For that reason the learner must be able to contest a grade.
 confidence and 51% of those given with high confidence. Whether bringing their review forward helps is untested. It is a
 hypothesis, and the stored history makes it possible to check whether it improves prediction.
 
-Asking about doubt is not free either. Requesting a judgment about learning changes what is remembered, almost always
-for the better, and in one study with rules it got in the way. The learner can therefore mark an answer as doubtful, but
-the engine does not ask when it does the grading.
+Asking about doubt is not free either. Requesting a judgment about learning changes what is remembered, on average for
+the better (*g* = 0.22), although not with unrelated words. Asking how confident the learner is in an answer is a
+different request, and in one study it got in the way of learning rules. The learner can therefore mark an answer as
+doubtful, but the engine does not ask when it does the grading.
 
 *Sources.* [Pashler et al., 2005](https://doi.org/10.1037/0278-7393.31.1.3) ·
 [Butler et al., 2008](https://doi.org/10.1037/0278-7393.34.4.918) ·
@@ -623,10 +640,11 @@ section gives recommendations, not engine rules.
 
 ### Streaks, points and badges
 
-**Mixed.** On average, game elements improve learning somewhat (*g* = 0.49), but the boost declines within a few weeks.
-Streaks cut both ways. Seeing one intact encourages: 92% continued, against 65% with no record. Seeing one broken
-discourages: 45%, against 61%. Those tasks lasted minutes. With 60,000 schoolchildren, highlighting streaks raised the
-use of a platform almost as much as a personal reminder.
+**Mixed.** On average, game elements improve learning somewhat (*g* = 0.49), but in one study of programming courses the
+boost declined after four weeks and later recovered in part. Streaks cut both ways. Seeing one intact encourages: 92%
+continued, against 65% with no record. Seeing one broken discourages: 45%, against 61%. Those tasks lasted minutes. With
+60,000 schoolchildren, highlighting streaks and sending personal reminders both raised the use of a platform. Streaks
+also improved mathematics scores compared with no message.
 
 The recommendation is to leave streaks, points and badges off by default. It is a design choice made out of respect for
 the learner, not something that the evidence requires. To show consistency, "18 of the last 30 days" is better than a
@@ -640,11 +658,12 @@ count that returns to zero, because people persist more with goals that allow an
 
 ### Reminders
 
-**Mixed.** A reminder increases study on the day it arrives, and planning when to study helps at first. In another
-study, however, learners studied less on days without a reminder than if there had never been one. With more than 9,000
-university students, a weekly plan and messages did not change grades, and in 247 online courses planning did not change
-how many people finished. A reminder is a convenience, not an improvement in learning. The recommendation is to send at
-most one a day, and only if the learner has not studied. That limit is a design choice.
+**Mixed.** A reminder increases study on the day it arrives. Planning when to study helped children keep going for five
+weeks, but in online courses its effect faded after the first few. In another study, however, learners studied less on
+days without a reminder than if there had never been one. With more than 9,000 university students, a weekly plan and
+messages did not change grades, and in 247 online courses planning did not change how many people finished. A reminder
+is a convenience, not an improvement in learning. The recommendation is to send at most one a day, and only if the
+learner has not studied. That limit is a design choice.
 
 *Sources.* [Breitwieser et al., 2023](https://doi.org/10.1016/j.compedu.2023.104879) ·
 [Nobbe et al., 2024](https://doi.org/10.1038/s41539-024-00253-7) ·
@@ -654,10 +673,10 @@ most one a day, and only if the learner has not studied. That limit is a design 
 ### Showing a forecast
 
 **Mixed.** People are poor judges of how much they will remember, so an external estimate makes sense. Showing
-dashboards and predictions, however, has not been shown to improve grades: in a review of 38 studies, almost all the
-effects are null or small. One paper favors showing learners the model of what they know; its full text was not
-accessible. A forecast is there to help learners decide how much to study. The recommendation is to show it with a
-margin and to let the learner hide it.
+dashboards and predictions, however, has not been shown to improve grades: in a review of 38 studies, most effects on
+achievement are null or small, although participation often rises. One paper favors showing learners the model of what
+they know; its full text was not accessible. A forecast is there to help learners decide how much to study. The
+recommendation is to show it with a margin and to let the learner hide it.
 
 *Sources.* [Kaliisa et al., 2024](https://doi.org/10.1145/3636555.3636884) ·
 [Valle et al., 2021](https://doi.org/10.1007/s11423-021-09998-z) ·
@@ -690,7 +709,7 @@ formal assessment of bias. The most recent sources are from 2026.
 
 Its limits are these:
 
-- **Many papers were read only as abstracts,** because the full text is behind a paywall. The text says so in three
+- **Many papers were read only as abstracts,** because the full text is behind a paywall. The text says so in four
   cases. The others are not marked, and an abstract can omit conditions that change the reading of a figure.
 - **This review has not been peer reviewed or checked by a domain expert.** Check the primary source before relying on a
   figure.

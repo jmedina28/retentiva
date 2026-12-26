@@ -184,8 +184,8 @@ to know more. It ignores `maxIntervalDays` and the workload too.
 | `apply` | It is over 40 days, and occasionally earlier |
 
 A failure lowers the level by one. If the item has no exercise at its level, the engine uses the nearest. Among those
-that fit, it picks the one that has gone longest without being asked. Some `apply` exercises come early, because there
-is evidence against leaving them all for the end.
+that fit, it picks the one that has gone longest without being asked. Some `apply` exercises come early, because
+practicing only facts does not prepare learners for them.
 
 An item is **mastered** when its memory span reaches 16 days through a `correct` answer. An `easy` answer counts as
 `correct` here. A `partial` answer never grants mastery, and an item stays mastered until it is failed. In a section
@@ -258,9 +258,9 @@ it returns within the number of days that the course sets, even after a correct 
    forget yet.
 2. **Ask.** Other questions come between showing an item and asking about it for the first time, unless the exercise
    sets [`afterPassage`](course-format.md#exercise).
-3. **Grade.** Feedback is immediate: the correct answer, the quotation that supports it if the exercise has one, and
-   why the other options were wrong. After a failed written answer, the solution is hidden and the learner writes it
-   from memory, because copying it teaches little.
+3. **Grade.** Feedback is immediate: the correct answer, the quotation that supports it if the exercise has one, and why
+   the other options were wrong. After a failed written answer, the solution is hidden and the learner writes it from
+   memory, because copying it teaches less than putting it into one's own words.
 4. **Repeat failures.** A failed item returns after about twenty other questions, in a different exercise if there is
    one. If fewer questions remain, others are inserted. One correct answer is enough, because the item comes back on
    another day. From the first failure, the learner can reread the passage.
