@@ -228,7 +228,7 @@ is an unknown field, so the data goes in the `extra` of the exercise, item or co
 | `name` | string, not blank | Yes | Name shown to the learner |
 | `language` | string | To publish | Language in which the course is written, such as `en` |
 | `teaches` | string | No | Language that the course teaches, if it teaches one |
-| `version` | string | To publish | Publication date. It is stored with every answer |
+| `version` | string | To publish, or with a [revision](#changes) | Publication date. It is stored with every answer |
 | `license` | string | To publish | What others may do with the course |
 | `attribution` | string | To publish | Who wrote it and where its texts come from |
 | `rules` | [rules](#rules) | No | Rules for the whole course |
@@ -352,7 +352,7 @@ number of exercises.
 | `section` | string | No | Section to which it belongs. It sets the rules of the item |
 | `alsoIn` | array of strings | No | Other sections in which it appears. A word listed under "Home" and "City" is still learned once |
 | `reading` | string | No | Reading from which it comes |
-| `passages` | array of strings | No | Passages of that reading. A [revision](#changes) of any of them affects the item |
+| `passages` | array of strings | No | Passages of that reading. A [revision](#changes) of any of them affects the item. Without it, the item comes from the whole reading |
 | `objective` | string | No | What the learner must know, in one line. It is meant for whoever writes the exercises |
 | `priority` | number | No | `3` essential, `2` normal (the default), `1` a detail |
 | `group` | string | No | Items with the same group give each other away: the two directions of a word, two facts from one sentence. They are not asked one right after the other |
@@ -828,13 +828,13 @@ own. A rule that a section does not mention is taken from the section that conta
 | `targetRetention` | number, at least 0.5 and below 1 | `0.85` | [Probability of recall](learning-model.md#target-retention) at which an item returns. A course can propose any value from 0.5 up to, but not including, 1. A learner who changes it chooses between 0.80 and 0.95 |
 | `schedule` | `"adaptive"`, or an array of positive whole numbers, not empty, each greater than the one before | `"adaptive"` | Whether the memory model sets the dates, or a [fixed list of steps](learning-model.md#fixed-schedules) in days |
 | `afterLastStep` | `"repeat"`, `"stop"` | `"repeat"` | In a fixed schedule, whether an item keeps returning at the last step or stops returning |
-| `maxIntervalDays` | number, at least 1 | 36,500 (about 100 years) | The longest interval between two reviews, before `balanceWorkload` moves the date |
+| `maxIntervalDays` | number, at least 1 | 36,500 (about 100 years) | The longest interval between two reviews. It does not apply to a fixed schedule |
 | `grader` | string | None | Name of the [language plug-in](grading.md#languages-as-plug-ins) for written answers, supplied by the host app, such as `fr`. Without one, only the checks common to all languages apply |
 
 `targetRetention` is a probability, not a percentage: 85% is written `0.85`.
 
-The steps of a fixed schedule are not exact by default. `balanceWorkload` also moves the longer ones by a few days,
-unless it is `false`.
+The steps of a fixed schedule are not exact by default. `balanceWorkload` also moves those of 10 days or more, by up
+to a tenth, unless it is `false`.
 
 ### Advanced rules
 
@@ -846,7 +846,7 @@ The defaults suit most courses. Change these rules only to control the scheduler
 | `personalize` | boolean | `true` | Whether the learner's [personal factor](learning-model.md#personalization) is applied to stability |
 | `onTargetIncrease` | `"keep-dates"`, `"reschedule"` | `"keep-dates"` | Whether raising the target retention moves the reviews that already have a date. [Lowering it](learning-model.md#target-retention) always does |
 | `sameDayRepeat` | `"failures-only"`, `"count"`, `"ignore"` | `"failures-only"` | Which [later answers on the same study day](learning-model.md#several-answers-on-the-same-day) have an effect. `failures-only`: only failures, which bring the item back the next day. `count`: all, like any other answer. `ignore`: none |
-| `optionalPractice` | `"count"`, `"failures-only"` | `"count"` | Whether practice that was not due counts in full, or only when it goes wrong |
+| `optionalPractice` | `"count"`, `"failures-only"` | `"count"` | Whether an answer in a session of [optional practice](learning-model.md#session-flow) counts in full, or only when it goes wrong |
 | `struggling` | `{ "failures", "days" }`, both numbers and both required | Off | Brings back earlier the [items that fail often](learning-model.md#items-that-keep-failing). `failures` is the minimum number of failures for an item to qualify, and `days` is the longest that it then stays away |
 
 [Learning model](learning-model.md) explains what these rules mean for the learner.
@@ -957,7 +957,7 @@ A program cannot tell a fixed typo from an amended law, so the author says which
 | --- | --- | --- | --- |
 | `id` | string | Yes | Identifier |
 | `kind` | `"correction"`, `"revision"` | Yes | `correction`: the text was wrong and what there is to know is the same. `revision`: what there is to know has changed |
-| `since` | string | Yes | First version of the course that contains the new text |
+| `since` | string | Yes | First version of the course that contains the new text. It cannot be later than the `version` of the course |
 | `reading` | string | Yes | Reading that changed |
 | `version` | string | No | Version of the reading: the day on which the text itself changed |
 | `passages` | array of objects | Yes | The passages that changed. Each one has an `id` (string) and a `before` (string, the previous text), both required, and can have `extra` |
@@ -1079,7 +1079,8 @@ opened.
 - An item points to a passage that is not in its reading, or names a passage and no reading. Retired items are exempt,
   because their text may be gone.
 - `afterPassage` or a notice names a passage that is not in the reading. Retired exercises are exempt.
-- `since` in a change is later than the version of the course.
+- `since` in a change is later than the version of the course, or the course has a `revision` and no `version`. Such a
+  revision takes no answers away. If it did, the new ones would not count either.
 
 **Exercises**
 

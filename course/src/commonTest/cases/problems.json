@@ -151,6 +151,9 @@
   { "name": "and one that is in use", "from": "constitution", "edits": [["set", "exercises/0/retired", true]], "problems": ["NO_EXERCISES a1.s1.houses"] },
   { "name": "a retired item does not need one", "from": "complete", "edits": [["remove", "exercises/11"], ["set", "items/4/retired", true]], "problems": [] },
   { "name": "a change of a version that is not out yet", "from": "complete", "edits": [["set", "changes/1/since", "2027-01-16"]], "problems": ["NOT_RELEASED 2027-typo since"] },
+  { "name": "a revision needs the version of the course", "from": "complete", "personal": true, "edits": [["remove", "version"]], "problems": ["NOT_RELEASED 2026-families since"] },
+  { "name": "also if the course is to be published", "from": "complete", "edits": [["remove", "version"]], "problems": ["NEEDED_TO_PUBLISH version", "NOT_RELEASED 2026-families since"] },
+  { "name": "a correction does not need it", "from": "complete", "personal": true, "edits": [["remove", "version"], ["remove", "changes/0"]], "problems": [] },
 
   { "name": "a choice that does not say which option is correct", "from": "constitution", "edits": [["remove", "exercises/1/correct"]], "problems": ["UNANSWERABLE a1.s1.vesting-1 correct"] },
   { "name": "the correct option is one of the options", "from": "constitution", "edits": [["set", "exercises/1/correct", 4]], "problems": ["UNANSWERABLE a1.s1.vesting-1 correct"] },

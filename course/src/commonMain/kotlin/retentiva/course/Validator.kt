@@ -510,12 +510,24 @@ private class Validator(private val result: ReadResult, private val forPublicati
         }
     }
 
+    /** The version of the course can also be there, and be wrong. That is already reported. */
+    private val isWithoutVersion =
+        course.version == null && result.findings.none { it.place.path == listOf("version") }
+
     private fun checkChanges() = changes.forEachIndexed { n, change ->
         val place = result.place("changes", n)
         // It can name a passage that is no longer in the reading. That is how the text of a repealed passage is kept.
         mustExist(readings, change.reading, place + "reading")
-        if (course.version != null && change.since > course.version) {
-            report(
+        when {
+            course.version == null -> if (isWithoutVersion && change.kind == ChangeKind.REVISION) {
+                report(
+                    ProblemKind.NOT_RELEASED,
+                    place + "since",
+                    "It is a revision, and the course does not say its \"version\". Without it, nobody can tell the " +
+                        "answers to this text from those to the earlier one",
+                )
+            }
+            change.since > course.version -> report(
                 ProblemKind.NOT_RELEASED,
                 place + "since",
                 "It belongs to version ${change.since}, and the course is ${course.version}",
