@@ -400,13 +400,12 @@ known to be best.
 comes back on other days: what matters most is the number of days on which an item is practiced. One correct answer is
 enough, provided that the learner does come back. The repetition should not be immediate. Recall improves with other
 questions in between, and more of them is better. With words in a foreign language, leaving 19 in between instead of
-three raised recall one week later from 22 to 46%, at the cost of more attempts: 104 instead of 85.
+three raised recall one week later from 20 to 48%, at the cost of more attempts: 103 instead of 87.
 
-*Limits.* Those 19 or three questions were left both when the words were learned and when they were reviewed a week
-later. The full text was not accessible, so the figures come from the data that its authors published, with 150
-university students in four groups. In other work the advantage shrinks as the learner reviews on further days ([Rawson
-et al., 2018](https://doi.org/10.1037/xap0000146)). Authors disagree about stopping at one correct answer: some advise
-three on the first day.
+*Limits.* The result with 19 was measured when the words were learned and when they were reviewed a week later, with 116
+university students. In other work the advantage shrinks as the learner reviews on further days
+([Rawson et al., 2018](https://doi.org/10.1037/xap0000146)). Authors disagree about stopping at one correct answer: some
+advise three on the first day.
 
 **Rereading after a failure** has good support when it follows every attempt: 78 to 84% after a week, against 45 to 55%
 without rereading. The engine offers the passage from the first failure.
@@ -710,7 +709,7 @@ formal assessment of bias. The most recent sources are from 2026.
 
 Its limits are these:
 
-- **Many papers were read only as abstracts,** because the full text is behind a paywall. The text says so in four
+- **Many papers were read only as abstracts,** because the full text is behind a paywall. The text says so in three
   cases. The others are not marked, and an abstract can omit conditions that change the reading of a figure.
 - **This review has not been peer reviewed or checked by a domain expert.** Check the primary source before relying on a
   figure.
