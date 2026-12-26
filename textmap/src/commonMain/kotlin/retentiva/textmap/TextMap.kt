@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-package retentiva.progress
+package retentiva.textmap
 
 /** What only the modules of the engine use. It can change without notice. */
 @RequiresOptIn("It is only for the modules of the engine, and can change without notice")
@@ -12,8 +12,9 @@ annotation class EngineInternal
 /**
  * A table by text, in the order in which the texts were added.
  *
- * The identifiers of a file can be chosen on purpose so that a table of Kotlin for JavaScript puts all of them in the
- * same place, which would stop a page for minutes. The tables of the platforms do not have that problem.
+ * The identifiers and the names of a file can be chosen on purpose so that a table of Kotlin for JavaScript puts all of
+ * them in the same place, which would stop a page for minutes. The tables of the platforms do not have that problem.
+ * That of Java does with keys that cannot be compared, so a key of several parts is written as a single text.
  */
 @EngineInternal
 interface TextMap<V : Any> {

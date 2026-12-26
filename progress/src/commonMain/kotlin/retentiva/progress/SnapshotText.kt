@@ -4,6 +4,8 @@
 
 package retentiva.progress
 
+import retentiva.textmap.EngineInternal
+
 /*
  * How a snapshot is written: lines with their fields separated by tabs. It is only for the device that wrote it, and
  * can always be thrown away, so it is not part of the format of a history.

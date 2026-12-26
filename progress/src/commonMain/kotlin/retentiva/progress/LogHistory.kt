@@ -4,6 +4,9 @@
 
 package retentiva.progress
 
+import retentiva.textmap.EngineInternal
+import retentiva.textmap.getOrPut
+import retentiva.textmap.textMap
 import kotlin.math.abs
 
 /** What changed in a log when some events were added to it. */

@@ -1,15 +1,20 @@
 # Using the library
 
-How an app keeps a learner's history and asks when each item comes back. It covers the `progress` and `memory` modules,
-in Kotlin and in JavaScript. [Architecture](architecture.md) says why things are this way, [Progress
-format](progress-format.md) what each event has, and [Learning model](learning-model.md) how the dates are decided.
+How an app grades an answer, keeps a learner's history and asks when each item comes back. It covers the `grading`,
+`progress` and `memory` modules, in Kotlin and in JavaScript. [Architecture](architecture.md) says why things are this
+way, [Progress format](progress-format.md) what each event has, [Grading](grading.md) what is right and [Learning
+model](learning-model.md) how the dates are decided.
 
 - [Who does what](#who-does-what)
 - [Names](#names)
 - [Opening a study](#opening-a-study)
+- [Grading an answer](#grading-an-answer)
 - [Recording something](#recording-something)
 - [What is known of an item](#what-is-known-of-an-item)
 - [Correcting and undoing](#correcting-and-undoing)
+- [When the course changes](#when-the-course-changes)
+- [A language plug-in](#a-language-plug-in)
+- [Grading in Kotlin](#grading-in-kotlin)
 - [Settings](#settings)
 - [Another device](#another-device)
 - [A file of another study](#a-file-of-another-study)
@@ -38,9 +43,12 @@ the same.
 | `readCourse(text).course` | `CourseSource.fromFile(text)` | A course |
 | `History(study)` | `StudyHistory.of(study)` | What a learner has done in every course of a study |
 | `ReviewCalendar(history, course, syllabus)` | `StudyCalendar.of(history, course, source)` | When each item of a course comes back |
+| `Grader(course, languages)` | `CourseGrader.of(source, { languages })` | What says whether an answer is right |
+| `Attempt(response, hints = 1)` | An object with the fields of an [`answer`](progress-format.md#answer): `{ response, hints: 1 }` | What the learner did |
+| `Verdict`, with a `Reason` | The same, with the name of the reason as a text | What the response is worth, and why |
 | `Event`, with a `Fact` | A line of text. What happened is an object with the fields of the [format](progress-format.md#kinds-of-event), without `time`, `order` and `device` | Something that happened |
 | `readSavedLines(text)` | The same | Events that were saved one in each line |
-| `readProgress(text)`, `writeProgress(logs)` | `ProgressSource.fromFile(text)`, `history.write()` | A file with a history, for a backup or for another device |
+| `readProgress(text)`, `writeProgress(logs)` | `ProgressSource.fromFile(text)`, `history.write()`, `history.writeLog(course, month)` | A file with a history, for a backup or for another device |
 | `studyDay(time, minutesFromUtc, endsAt)` | `studyDay(time, endsAt)` | The study day of a time |
 | `NEVER` | `null` | The date of an item that does not have to come back |
 | `WholeHistoryNeededException` | An error for which `needsWholeHistory(error)` is `true` | A [snapshot](#opening-sooner) is not enough |
@@ -60,11 +68,13 @@ left half written by a power cut is reported, and the rest is used:
 ```js
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import {
-  CourseSource, ProgressSource, StudyCalendar, StudyHistory, backupsToKeep, countMissing, needsWholeHistory,
-  openSnapshot, readSavedLines, referenceTo, studyDay, writeSnapshot,
+  CourseGrader, CourseSource, ProgressSource, StudyCalendar, StudyHistory, backupsToKeep, countMissing,
+  needsWholeHistory, openSnapshot, readSavedLines, studyDay, writeSnapshot,
 } from './retentiva.mjs';
 
 const course = CourseSource.fromFile(readFileSync('course.json', 'utf8'));
+const [problem] = course.validate(false);
+if (problem) throw new Error(`The course has an error in line ${problem.line}: ${problem.message}`);
 const name = 'us-constitution-congress';
 const study = 's-7f3a9c';
 
@@ -91,6 +101,10 @@ function open() {
 let { history, calendar } = open();
 ```
 
+- **Do not open a course that has errors.** The library does not look for them on its own, and an exercise with one can
+  grade a right answer as wrong. Looking for them once for each version is enough.
+- **What the course says** is in its JSON, also if it came from a folder or from a spreadsheet:
+  `JSON.parse(course.write())`.
 - **Read the log of the whole study too.** It says which imports were undone. Without it, what the learner took out
   comes back the next day.
 - **Read also the courses that are not open.** If not, they would be missing from the next backup.
@@ -98,6 +112,49 @@ let { history, calendar } = open();
 The identifier of the study is created once, at random, and goes with the history to every device of the learner. On a
 new device, first ask whether there is another one, and [take it from its file](#another-device). That of the device is
 created once on each one, and must not be copied to another.
+
+## Grading an answer
+
+The learner has written an answer to the exercise that asks how old a Representative must be:
+
+```js
+const grader = CourseGrader.of(course);
+const graded = grader.grade('a1.s2.age-1', { response: 'at least 25' });
+console.log(graded.result, graded.verdict.reason, graded.verdict.solution);
+for (const { kind, written, expected } of graded.verdict.differences()) {
+  console.log(kind, written?.text, expected?.text);
+}
+```
+
+It is `incorrect`, because it is `DIFFERENT` from the accepted answers. The solution that looks most like it is `25`,
+and the differences say that *at* and *least* are not needed.
+
+- **Save the answer before showing any of this,** as in [Recording something](#recording-something).
+- **`result` is what is recorded,** with the hints, the doubt and the text that was looked at. `verdict` says what the
+  response is worth on its own, and why. If they are not the same, `limit` says what lowered it.
+- **The response has the shape in which it is stored,** which is in [Responses](progress-format.md#responses): a text
+  for a word, a list for the gaps. If it does not, the error says what it has to be. If the learner answered nothing,
+  say `blank: true`.
+- **`verdict` has data, not sentences.** The app chooses the words that the learner reads. [What grading
+  says](grading.md#what-grading-says) has the list of the reasons, of what can lower a result and of the kinds of
+  difference. `confusable` is the position of the one that was given, among the `confusables` of the exercise.
+- **If the exercise has parts,** `partNames` says which ones, and `part('1')` has the same as `verdict` for one of them.
+  The differences are there. A dictation has no more than the results of its words, in `answer.parts`.
+- **What the learner has to judge** goes in `assessment: { knewIt: true, effort: 'hard' }`. The effort can be `none`,
+  `normal`, which is the default, or `hard`. In a question set, it goes by the identifier of the question:
+  `questions: { q4: { assessment: { knewIt: true } } }`.
+- **In a `generated` exercise,** `generated` is what the generator made: the type and its fields, as in a course. Record
+  also its `inputs`. Without them, nobody can grade it again or appeal it.
+- **In a `spot-error`,** `wordAt(exercise, place)` gives the response for the place that was touched, counting the
+  characters of the text from 0. If several words were changed, it gives all of them. It is `null` if there is no word
+  there: wait for another touch.
+- **Ask `canGrade(exercise)` before using an exercise.** It is `false` if it is `external`, or a sentence that no
+  [plug-in](#a-language-plug-in) grades. `missingLanguages` has the plug-ins that the course asks for and the app has
+  not given.
+- **If the app knows the language of the course,** it can say which sign goes before the decimals, to know what `1.000`
+  is: `CourseGrader.of(course, { decimalSign: ',' })`.
+- **`prepare()` goes through the course,** to know its words. If it is not called, the first answer that looks like a
+  slip does it, and takes longer.
 
 ## Recording something
 
@@ -112,11 +169,13 @@ function save(log, lines) {
   return calendar.update(history.add(log, lines));
 }
 
-const answer = { kind: 'answer', item: 'a1.s1.text', exercise: 'a1.s1.text-1', day: today(), result: 'incorrect' };
-const line = calendar.eventFor({ ...answer, response: 'Two', milliseconds: 5200 }, now());
+const answer = { ...graded.answer, day: today(), milliseconds: 5200 };
+const line = calendar.eventFor(answer, now());
 save(name, [line]);
 ```
 
+- **`graded.answer` has what grading knows:** the item, the exercise, the response, the result and the conditions. The
+  app adds the study day, the time taken and the session.
 - **Ask for one event at a time.** Save and add each one before asking for the next. If the answers of a mock exam are
   all prepared at the end, each one still has its own order, but the date of the second is decided without the first.
 - **`calendar.eventFor` is for what happens in a course.** It completes an answer with its date and how it was decided,
@@ -136,10 +195,10 @@ one with `Infinity` is a day off.
 ## What is known of an item
 
 ```js
-const { due, level, memorySpan, isMastered, isFailing } = calendar.state('a1.s1.text');
+const { due, level, memorySpan, isMastered, isFailing } = calendar.state('a1.s2.age');
 console.log(due === today() + 1, level, memorySpan, isMastered, isFailing);
 console.log(calendar.dueOn(today() + 1).map(({ item }) => item));
-for (const { line: event, effect, description } of calendar.historyOf('a1.s1.text')) {
+for (const { line: event, effect, description } of calendar.historyOf('a1.s2.age')) {
   console.log(JSON.parse(event).kind, effect, description);
 }
 ```
@@ -152,12 +211,26 @@ for (const { line: event, effect, description } of calendar.historyOf('a1.s1.tex
 
 ## Correcting and undoing
 
+If the learner says "my answer is also right", `appeal` gives what has to be recorded, or `null` if the result would be
+the same. Offer it if `canAppeal` is `true`. `appeals` lists what was said, for whoever writes the course:
+
+```js
+const amendment = grader.appeal(calendar, line);
+if (amendment) save(name, [calendar.eventFor(amendment, now())]);
+for (const { exercise, response, times } of grader.appeals(history, name)) console.log(exercise, response, times);
+```
+
+- **It is private,** because it has what the learner wrote. Ask before it leaves the device.
+- **In an exercise with several parts,** name the ones that the learner says are right: `appeal(calendar, line, ['2'])`.
+  If the others are still wrong, there is nothing to record yet. When the learner says it of one more, name all of them:
+  `appeal(calendar, line, ['2', '3'])`. The last amendment is the one that holds. In the list of appeals, `parts` has
+  all the parts that were not right.
+- **If the exercise is `generated`,** the function that makes it again goes in fourth place, as [when the course
+  changes](#when-the-course-changes). In `appeals`, too.
+
 Undoing is one more event, which names the other by its line or with `referenceTo`. To undo it, that one is undone:
 
 ```js
-const correction = { kind: 'amendment', item: 'a1.s1.text', answer: referenceTo(line), result: 'correct' };
-save(name, [calendar.eventFor({ ...correction, by: 'learner' }, now())]);
-
 const undo = calendar.eventFor({ kind: 'void', event: line }, now());
 save(name, [undo]);
 save(name, [calendar.eventFor({ kind: 'void', event: undo }, now())]);
@@ -177,6 +250,141 @@ To start a section over, name its items. This also brings back those that had be
 const items = calendar.itemsIn(null);
 save(name, [calendar.eventFor({ kind: 'reset', items }, now())]);
 ```
+
+## When the course changes
+
+With a new version of the course, or of the library, what is accepted now can count for the answers of before:
+
+```js
+function regrade() {
+  const { amendments, notGraded } = grader.regrade(calendar);
+  for (const amendment of amendments) save(name, [calendar.eventFor(amendment, now())]);
+  return { better: amendments.length, notGraded };
+}
+
+console.log(regrade());
+```
+
+- **Results only get better,** and doing it again gives nothing new. [Grading](grading.md#when-the-course-changes) says
+  what is left alone.
+- **Give the grader its [plug-ins](#a-language-plug-in) first.** Without one that the course asks for, what looks like a
+  slip is not graded again.
+- **`notGraded`** is how many answers that were not right could not be graded again. They stay as they were. Those that
+  were left blank or have no response are not counted, nor those of items that the course does not have any more.
+- **If the learner undoes one of these corrections,** it is not made again. Two devices that have graded the history on
+  their own have recorded it twice, and then each one has to be undone.
+- **It looks at every answer that was not right,** so do it once for each version, and after adding the file of another
+  device. It needs the whole history.
+- **If the course has `generated` exercises,** pass a function that makes one again from its identifier and its
+  `inputs`: `regrade(calendar, (exercise, inputs, question) => …)`. In a set, `question` says which one, and `inputs`
+  are its own: those of all its questions are stored as an object, by their identifiers. Without the function,
+  they are among those that could not be graded.
+
+## A language plug-in
+
+A plug-in says what the engine does not know about a language. Every part can be left out, and the course names it in
+its [`grader`](course-format.md#rules) rule:
+
+```js
+const english = {
+  decimalSign: '.',
+  areEquivalent: (written, accepted) => written.replace('colour', 'color') === accepted.replace('colour', 'color'),
+  isAnotherWord: ({ kinds, written }) => kinds.includes('HYPHEN') && written.toLowerCase() === 'its',
+  gradeText: (written, { answers }) => (answers.includes(written)
+    ? { result: 'correct' }
+    : { result: 'incorrect', explanation: 'Look at the verb', solution: answers[0] }),
+};
+const withEnglish = CourseGrader.of(course, { languages: { en: english } });
+console.log(withEnglish.missingLanguages);
+```
+
+`gradeText` is for a sentence or a dictation. It gives an object:
+
+| Field | Meaning |
+| --- | --- |
+| `result` | `correct`, `partial`, `incorrect` or `not-asked` |
+| `explanation` | Optional. A text for the learner. It is what `verdict.explanation` has |
+| `solution` | Optional. The accepted answer that is closest. By default, the engine looks for it |
+| `parts` | Optional, and only in a dictation. A list with the result of each word that was dictated, in order |
+
+The other functions answer `true` or `false`. The kinds of a slip are `ACCENTS`, `HYPHEN` and `TYPO`, and it can have
+several. Each function also gets what was asked: the exercise, its answers and what it trains.
+
+- **It has to give the same on every device,** and the same tomorrow. Do not use what each system does in its own way,
+  such as the lowercase of the language of the phone. If its rules change, [grade again](#when-the-course-changes).
+- **The texts arrive as they were written,** with their capital letters, spaces and accents. `isAnotherWord` gets one
+  slip at a time: the words that have it and what was expected instead.
+
+## Grading in Kotlin
+
+It is the same with other names. The response is a `JsonElement`, and what happened is a `Fact`:
+
+```kotlin
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import retentiva.course.Course
+import retentiva.grading.Asked
+import retentiva.grading.Attempt
+import retentiva.grading.Effort
+import retentiva.grading.Grader
+import retentiva.grading.Grading
+import retentiva.grading.Language
+import retentiva.grading.SelfAssessment
+import retentiva.grading.Slip
+import retentiva.grading.TextGrading
+import retentiva.grading.regrade
+import retentiva.memory.ReviewCalendar
+import retentiva.progress.AnswerResult
+import retentiva.progress.Event
+import retentiva.progress.Fact
+
+object French : Language {
+    override val decimalSign get() = ','
+    override fun isAnotherWord(slip: Slip, asked: Asked) = slip.written == "a" && slip.expected == "à"
+
+    // Without this, sentences and dictations cannot be used, although `gradeText` is there.
+    override val gradesTexts get() = true
+
+    override fun gradeText(written: String, asked: Asked) =
+        if (written in asked.answers) TextGrading(AnswerResult.CORRECT)
+        else TextGrading(AnswerResult.INCORRECT, explanation = "Look at the verb")
+}
+
+/** One way of answering for each kind of screen. [record] saves what happened and adds it, as in the README. */
+class Exercises(course: Course, private val calendar: ReviewCalendar, private val record: (Fact) -> Unit) {
+    private val grader = Grader(course, mapOf("fr" to French))
+
+    fun fillGaps(exercise: String, texts: List<String>, hints: Int, day: Int, milliseconds: Long): Grading {
+        val grading = grader.grade(exercise, Attempt(JsonArray(texts.map(::JsonPrimitive)), hints = hints))
+        record(grading.answerOn(day).copy(milliseconds = milliseconds))
+        return grading
+    }
+
+    fun judge(exercise: String, knewIt: Boolean, wasHard: Boolean, day: Int): Grading {
+        val said = SelfAssessment(knewIt, if (wasHard) Effort.HARD else Effort.NORMAL)
+        return grader.grade(exercise, Attempt(assessment = said)).also { record(it.answerOn(day)) }
+    }
+
+    /** With the numbers of all the gaps that the learner says are right. Gives whether the result has changed. */
+    fun appeal(answer: Event, gaps: Set<Int>): Boolean {
+        val amendment = grader.appeal(calendar, answer, gaps.map { "$it" }.toSet()) ?: return false
+        record(amendment)
+        return true
+    }
+
+    /** The first time that a new version of the course is opened. */
+    fun courseHasChanged() = grader.regrade(calendar).amendments.forEach { record(it) }
+}
+```
+
+- **`gradesTexts` has to be `true`** in a plug-in that has `gradeText`.
+- **A mistake of the app is an `IllegalArgumentException`** that says what is wrong: an exercise that does not exist, a
+  response with another shape, or something that the learner has to judge and nobody has asked.
+- **`appeals`, like `regrade`, is a function outside of the class,** and has to be imported. It takes the log of the
+  course: `grader.appeals(history.log(course.id))`.
+- **A `Generator`** makes again the exercises that are `generated`, for `appeal`, `regrade` and `appeals`.
+- **Use a grader from one thread at a time.** `prepare()` can run in the background as long as nothing else uses that
+  grader until it ends.
 
 ## Settings
 
@@ -213,6 +421,31 @@ one, what the learner did there would be another study, and could only be [broug
 ```js
 const [{ study: known }] = file.logs();
 console.log(known === study);
+```
+
+For a folder that a service synchronizes, write one file for each log and month, and follow the
+[shared folder rules](architecture.md#shared-folder-rules). Bring in what is there before writing, also from the files
+of this device: they may have something that it does not know:
+
+```js
+function share() {
+  const read = (path) => ProgressSource.fromFile(readFileSync(path, 'utf8'));
+  mkdirSync('shared/d-41c8', { recursive: true });
+  for (const file of readdirSync('shared', { recursive: true })) {
+    if (file.endsWith('.jsonl')) merge(read(`shared/${file}`));
+  }
+  for (const log of [null, ...history.courses]) {
+    for (const month of history.months(log)) {
+      let path = `shared/d-41c8/${log === null ? 'study' : Buffer.from(log).toString('hex')}-${month}.jsonl`;
+      // One that cannot be read whole is not written over.
+      while (existsSync(path) && !read(path).isWhole) path = path.replace('.jsonl', '-2.jsonl');
+      const text = history.writeLog(log, month, 'd-41c8', Date.now());
+      if (!existsSync(path) || countMissing(ProgressSource.fromFile(text), read(path)) !== 0) writeFileSync(path, text);
+    }
+  }
+}
+
+share();
 ```
 
 ## A file of another study
@@ -294,7 +527,7 @@ writeQuick();
 console.log(history.isWhole, calendar.dueOn(today()).length);
 
 try {
-  calendar.eventFor({ kind: 'reset', items: ['a1.s1.text'] }, now());
+  calendar.eventFor({ kind: 'reset', items: ['a1.s2.age'] }, now());
 } catch (error) {
   if (!needsWholeHistory(error)) throw error;
   // Nothing has happened. Open everything, and ask again.
@@ -306,7 +539,8 @@ From a snapshot, the app can record answers, introductions, readings, settings a
 something at the end. These need the whole history, and the library says so before anything is saved:
 
 - **What changes the past:** undoing, correcting, starting over, withdrawing an exercise or adding a file.
-- **What looks at every event:** writing a backup, `contentsOf`, `missingFrom`, `historyOf` and `isBackupOverdue`.
+- **What looks at every event:** writing a backup, `contentsOf`, `missingFrom`, `historyOf`, `isBackupOverdue`, `months`,
+  `writeLog`, `regrade` and `appeals`.
 
 A snapshot needs all the calendars of its history, up to date.
 

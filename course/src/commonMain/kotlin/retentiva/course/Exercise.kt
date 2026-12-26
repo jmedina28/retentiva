@@ -237,8 +237,11 @@ internal abstract class SpreadTask<T : Any>(whole: KSerializer<T>) : JsonTransfo
         (0 until whole.descriptor.elementsCount).map(whole.descriptor::getElementName).toSet() - TASK
 
     override fun transformDeserialize(element: JsonElement): JsonElement {
-        val (own, shared) = (element as JsonObject).entries.partition { it.key !in common }
-        return JsonObject(shared.associate { it.toPair() } + (TASK to JsonObject(own.associate { it.toPair() })))
+        val shared = LinkedHashMap<String, JsonElement>()
+        val own = LinkedHashMap<String, JsonElement>()
+        for ((field, value) in element as JsonObject) (if (field in common) shared else own)[field] = value
+        shared[TASK] = JsonObject(own)
+        return JsonObject(shared)
     }
 
     /** First what is asked and then the rest, which is the order that reads best. */

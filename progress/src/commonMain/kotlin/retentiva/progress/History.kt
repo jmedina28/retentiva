@@ -4,6 +4,10 @@
 
 package retentiva.progress
 
+import retentiva.textmap.TextMap
+import retentiva.textmap.getOrPut
+import retentiva.textmap.textMap
+
 /** What changed in a history when some events were added to it. */
 class HistoryChange internal constructor(
     /** How many events were not known. */

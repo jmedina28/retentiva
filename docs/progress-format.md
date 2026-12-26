@@ -312,7 +312,7 @@ What is not recorded here cannot be recovered, so an answer stores what happened
 | `exercise` | identifier | Yes | The exercise |
 | `day` | day | Yes | The study day |
 | `version` | identifier | No | Version of the course with which it was asked. If a [revision](course-format.md#changes) comes later, the answer stops counting. Without a version, here and in any other event, it is taken as earlier than any other |
-| `inputs` | any | No | In a `generated` exercise, what the question was generated from, so that it can be shown again |
+| `inputs` | any | No | In a `generated` exercise, what the question was generated from, so that it can be shown again. In a `question-set`, an object with that of each generated question, by its identifier |
 
 **The response**
 
@@ -407,7 +407,9 @@ that follow it. They show that the answer came after the change, even if its clo
 
 The engine keeps the response so that it can be graded again, shown to the learner or compared with what the learner
 answered to another item. It is written with the words that the learner saw and not with their positions, because a new
-version of the course can move them.
+version of the course can move them. In a `gap-fill` and in a `match` each text is still in the place of its gap or of
+its pair, so if they moved nobody knows it: see [When the course changes](grading.md#when-the-course-changes).
+[Grading](grading.md) takes it with this same shape.
 
 | Exercise type | `response` | `parts` |
 | --- | --- | --- |
@@ -415,9 +417,9 @@ version of the course can move them.
 | `true-false` | `true` or `false` | None |
 | `gap-fill` | An array with what was put in each gap, in order. An empty string if it was left blank | By the number of the gap: `"1"`, `"2"` |
 | `short-answer` | What the learner wrote | In a dictation, by the number of the word |
-| `spot-error` | The word that was pointed out | None |
+| `spot-error` | The word that was pointed out. If it is any part of `wrongWord`, the whole `wrongWord`, as it is in the course | None |
 | `match` | An array with what the learner matched to each pair, or the category given to each entry, in the order of the course. An empty string if it was left out | By the number of the pair or of the entry |
-| `order` | An array with the texts of the steps, in the order that the learner gave them | By the number of the step |
+| `order` | An array with the texts of the steps, in the order that the learner gave them. An empty string in a place that was left empty | By the number of the step |
 | `self-assessed` | What the learner wrote, if anything | None |
 | `question-set` | An object with the response to each question, by its identifier. Unanswered questions are left out | By the identifier of the question |
 | `generated` | That of the type of exercise that was generated | The same |

@@ -504,7 +504,7 @@ list of years or with an option such as "All of the above", set `"keepOrder": tr
 | --- | --- | --- | --- |
 | `text` | string | Yes | The text, with a mark for each gap: `[[1]]`, `[[2]]` and so on |
 | `gaps` | array of arrays of strings, none empty | Yes | Accepted answers for each gap, in order |
-| `distractors` | array of strings | No | Wrong words offered together with the right ones, if the learner taps words instead of typing |
+| `distractors` | array of strings | No | Wrong words offered together with the right ones, if the learner taps words instead of typing. No gap can accept them |
 | `gapOptions` | array of arrays of strings, none empty | No | The options for each gap, in order, if each gap has its own. The options of a gap must include one of its accepted answers |
 | `given` | string | No | What the learner receives to build the word, such as its root |
 | `nearMisses` | array of strings | No | Responses that come close and are graded `partial`. They apply to every gap |
@@ -534,7 +534,7 @@ Gaps that the learner types are graded like a `word` in [Written answers](gradin
 | `answerKind` | `"word"`, `"sentence"`, `"dictation"`, `"number"`, `"exact"` | No | What kind of answer it is, which decides how strictly it is graded. `word` is the default. See [Written answers](grading.md#written-answers) |
 | `validButNotAsked` | array of strings | No | Correct answers that are not the one being practiced. They are graded [`not-asked`](grading.md#result-values) |
 | `trains` | string | No | What the exercise trains specifically. `"accents"` is the only value with an effect: a wrong accent is a wrong answer |
-| `unit` | string | No | Unit of a number, such as `years` |
+| `unit` | string | No | Unit of a number, such as `years`. The learner can write it or leave it out. It is only used if `answerKind` is `number` |
 | `confusables` | array of objects | No | Values that are easily confused with the answer |
 
 | Field of a confusable | Type | Required | Meaning |
@@ -542,6 +542,10 @@ Gaps that the learner types are graded like a `word` in [Written answers](gradin
 | `value` | string | Yes | The other value |
 | `meaning` | string | Yes | What that value is |
 | `citation` | number | No | Position of its citation |
+
+**List what is easily confused.** Two technical words can be one letter apart, such as *sulfate* and *sulfite*, and look
+like a [typing error](grading.md#typing-errors). In `confusables`, it is a mistake, and the learner can read what the
+other one means.
 
 A [language plug-in](grading.md#languages-as-plug-ins) grades `sentence` and `dictation` entirely, so a `grader`
 [rule](#rules) must apply to exercises of those kinds.
@@ -570,7 +574,7 @@ A [language plug-in](grading.md#languages-as-plug-ins) grades `sentence` and `di
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `text` | string | Yes | The text, with one word changed |
-| `wrongWord` | string | Yes | The changed word. It must appear in `text` |
+| `wrongWord` | string | Yes | The changed word, or several in a row. It must be in `text` only once, as whole words. If the same word is there twice, add the one before it or after it |
 | `correctWord` | string | Yes | The original word |
 
 ```json
@@ -937,7 +941,9 @@ identifiers, a few rules apply.
 | An item is added | It is scheduled as new material |
 | An item moves to another section | It keeps all its progress and follows the rules of the new section |
 | An item or an exercise is retired | It is no longer asked. Past answers are kept and still count |
-| An accepted answer is added | Past answers that gave it and were marked wrong become correct |
+| An accepted answer is added | Past answers that gave it and were marked wrong [are graded again](grading.md#when-the-course-changes), and most become correct |
+| An accepted answer is removed | It counts for new answers. Past ones keep their result |
+| Pairs, entries or gaps change places | Past answers are not graded again. The validator warns about it |
 | The text of a reading changes, as a `correction` | Nothing |
 | The text of a reading changes, as a `revision` | For the items that come from those passages, answers given with earlier versions stop counting. The learner sees what changed and is asked again. Nothing else is affected |
 
@@ -1025,8 +1031,8 @@ build it.
 | `validate my-course --personal` | Checks a course that will not be published. It needs no language, version, license, attribution or image descriptions |
 | `validate my-course --published old-course` | Also compares it with the version that is already published |
 
-`validate --help` lists the other options. A [spreadsheet](spreadsheet-import.md#check-and-convert) is checked in the
-same way.
+`validate --help` lists the other options. What is sent to a file or to another program is in UTF-8. A
+[spreadsheet](spreadsheet-import.md#check-and-convert) is checked in the same way.
 
 The validator reads the whole course and reports **every** problem it finds instead of stopping at the first one. Each
 problem says the file, the line, the identifier of the object at fault and the field. An object with the wrong shape
@@ -1089,15 +1095,18 @@ opened.
 
 | Type | Error |
 | --- | --- |
-| `choice` | No correct option is given, `correct` and `correctOptions` are both given, a correct option is not among the options or is given twice, there is a single option, or two options have the same text |
-| `true-false` | `wrongWords` are empty or not in the statement, or the statement is true and has `wrongWords` or `correctWords` |
-| `gap-fill` | A gap has no mark in the text, a mark has no accepted answers, an accepted answer is empty, the options of a gap include none of its accepted answers, or there are options for more gaps than there are |
-| `short-answer` | There are no answers, one of them is empty, or `answerKind` is `sentence` or `dictation` and no `grader` applies |
-| `spot-error` | The changed word is empty or not in the text |
-| `match` | There are no pairs and no categories with entries, both forms are used at once, or an entry names a category that does not exist |
+| `choice` | No correct option is given, `correct` and `correctOptions` are both given, a correct option is not among the options or is given twice, there is a single option, or two options look the same |
+| `true-false` | `wrongWords` are empty, not in the statement or the same as `correctWords`, or the statement is true and has `wrongWords` or `correctWords` |
+| `gap-fill` | A gap has no mark in the text, a mark has no accepted answers, an accepted answer is empty, the options of a gap include none of its accepted answers, there are options for more gaps than there are, a near miss is empty or some gap accepts it, or one of the `distractors` looks the same as an answer that some gap accepts |
+| `short-answer` | There are no answers, one of them is empty, `answerKind` is `sentence` or `dictation` and no `grader` applies, or a text is in two lists that say different things about it: `answers`, `validButNotAsked` and `confusables`. Two texts are the same if [grading](grading.md#what-is-the-same-text) would not tell them apart |
+| `spot-error` | The changed word is empty, not in the text, only a part of another word, more than once in the text or the same as the original one |
+| `match` | There are no pairs and no categories with entries, both forms are used at once, an entry names a category that does not exist, two categories have the same name, or a category or the `right` of a pair is empty |
 | `order` | There are fewer than two steps |
 | `self-assessed` | There is neither an answer nor a citation, or the answer is blank and there is no citation |
 | `question-set` | One of its questions has any of these errors, `passMark` is not between 1 and the number of questions, or `nearPassMark` is greater than `passMark` |
+
+A `gap-fill`, a `match`, an `order` or a `question-set` can have at most 1000 gaps, pairs, entries, steps or questions,
+because an answer with more parts cannot be stored.
 
 **Citations**
 
@@ -1131,9 +1140,10 @@ opened.
 
 Warnings point to choices that usually make a course less effective. They do not prevent it from being published. Each
 kind is reported once, with how many times it happens and where. If it happens in more than half of the cases, the
-places are listed only with `--all`, because then it is a feature of the whole course and not of some places. Sheets
-have four more: about rows and courses [without an identifier](spreadsheet-import.md#identifiers), about answers that
-[seem to have moved](spreadsheet-import.md#identifiers) since the published version, and about cells that [take several
+places are listed only with `--all`, because then it is a feature of the whole course and not of some places. The last
+one appears only if the previous version is supplied. Sheets have four more: about rows and courses [without an
+identifier](spreadsheet-import.md#identifiers), about answers that [seem to have
+moved](spreadsheet-import.md#identifiers) since the published version, and about cells that [take several
 lines](spreadsheet-import.md#saving-the-file). The last two are usually a slip, so some of their places are always
 listed.
 
@@ -1145,6 +1155,7 @@ listed.
 | An option can be ruled out by its length | Among three options or more, the correct one is at least 1.5 times as long as every other option and 15 characters longer, or shorter to the same degree | [Moderate](evidence.md#multiple-choice-questions) for believable options. The threshold is a design choice |
 | The correct option is usually the longest | It happens at least 1.5 times as often as chance would give, in 20 questions or more | The same |
 | An exercise has many gaps | More than four. One missed gap makes the whole answer wrong. With five, someone who knows each one 85% of the time fails more than half of the attempts | [Design choice](evidence.md#all-or-nothing) |
+| The parts of an exercise have moved | The pairs, the entries or the gaps are not in the place that they had in the published version. Their answers are stored in order, so those of before could count for another one, or [cannot be graded again](grading.md#when-the-course-changes). Put them back, and add the new ones at the end | Design choice |
 
 ## File layout
 

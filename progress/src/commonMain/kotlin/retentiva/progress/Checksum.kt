@@ -4,6 +4,8 @@
 
 package retentiva.progress
 
+import retentiva.textmap.EngineInternal
+
 /** The polynomial of gzip and PNG, with its bits reversed. */
 private const val POLYNOMIAL = 0xEDB88320.toInt()
 private const val BITS_OF_A_BYTE = 8

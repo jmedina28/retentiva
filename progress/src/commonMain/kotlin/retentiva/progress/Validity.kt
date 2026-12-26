@@ -4,6 +4,9 @@
 
 package retentiva.progress
 
+import retentiva.textmap.TextMap
+import retentiva.textmap.textMap
+
 /** The imports that were undone, each one with the last void that says so. */
 internal class UndoneImports(private val voids: TextMap<Entry> = textMap()) {
     fun add(import: String, void: Entry) {

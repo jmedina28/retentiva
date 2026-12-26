@@ -6,6 +6,8 @@
 
 package retentiva.progress
 
+import retentiva.textmap.EngineInternal
+
 /*
  * What a JavaScript program sees of a history. Events come and go as text: a line for each one, as it is saved. Do not
  * parse a line and write it again with `JSON.stringify`, because it changes some numbers, and then it is another event.
@@ -169,6 +171,31 @@ class StudyHistory @JsExport.Ignore @EngineInternal constructor(@JsExport.Ignore
     /** A file with everything, for a backup or for another device. */
     fun write(device: String? = null, time: Double? = null): String =
         writeProgress(history.logs(device, time?.toLong()))
+
+    /**
+     * The months of a log that have events, in UTC, such as `2027-01`. With `null`, those of the log of the whole
+     * study.
+     */
+    fun months(course: String?): Array<String> =
+        eventsOf(course).map { monthOf(it.time) }.distinct().sorted().toTypedArray()
+
+    /** A file with one log only, whole or with the events of a month, for a folder that devices share. */
+    fun writeLog(course: String?, month: String? = null, device: String? = null, time: Double? = null): String {
+        val all = eventsOf(course)
+        val events = if (month == null) all else all.filter { monthOf(it.time) == month }
+        // An empty file could take the place of a good one.
+        require(events.isNotEmpty()) {
+            "There is nothing to write: no events in that log or month. A month is written such as 2027-01"
+        }
+        return writeProgress(EventLog(LogHeader(history.study, course, device, time?.toLong()), events))
+    }
+
+    private fun eventsOf(course: String?): List<Event> {
+        // Without an argument it is `undefined`, which would be taken as the log of the whole study.
+        val isGiven = jsTypeOf(course) != "undefined" && (course == null || jsTypeOf(course) == "string")
+        require(isGiven) { "The course must be a string, or null for the whole study" }
+        return history.log(course).events
+    }
 
     /**
      * Whether what the clock says fits the history: `BEFORE_THE_LAST_EVENT`, `LONG_AFTER_THE_LAST_EVENT` or `null`.

@@ -4,6 +4,10 @@
 
 package retentiva.progress
 
+import retentiva.textmap.EngineInternal
+import retentiva.textmap.TextMap
+import retentiva.textmap.textMap
+
 /* What a snapshot keeps of a history. What it has of each calendar is in the module of the memory. */
 
 @EngineInternal

@@ -13,10 +13,10 @@ import retentiva.course.Rules
 import retentiva.course.SameDayRepeat
 import retentiva.course.Schedule
 import retentiva.course.Struggling
-import retentiva.progress.TextMap
-import retentiva.progress.getOrPut
 import retentiva.progress.rounded
-import retentiva.progress.textMap
+import retentiva.textmap.TextMap
+import retentiva.textmap.getOrPut
+import retentiva.textmap.textMap
 
 /** The rules of a section that decide when its items come back. `docs/course-format.md` explains each one. */
 data class ScheduleRules(

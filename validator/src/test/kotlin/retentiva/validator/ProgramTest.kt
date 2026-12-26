@@ -13,6 +13,7 @@ import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContains
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -384,6 +385,60 @@ class ProgramTest {
         assertEquals(CORRECT, outcome.exitCode)
         assertContains(outcome.output, "Rows whose answer used to be that of another row: 2 of 2.")
         assertContains(outcome.output, Regex(" {4}- row 3\\R {4}- row 4"))
+    }
+
+    @Test
+    fun aStreamGoesToAConsoleOnlyIfTheSystemShowsIt() {
+        fun check(expected: Boolean, encoding: String?, ofOutput: String?, native: String?, isTerminal: Boolean) =
+            assertEquals(
+                expected,
+                goesToConsole(encoding, ofOutput, native, isTerminal),
+                "$encoding, output $ofOutput, native $native, terminal $isTerminal",
+            )
+        // A console with an encoding of its own, even if Java does not see it because the input is redirected.
+        check(true, "cp850", "cp850", "Cp1252", false)
+        check(true, "cp437", "cp437", "Cp1252", true)
+        // The errors on the screen and the output in a file.
+        check(true, "cp850", "Cp1252", "Cp1252", false)
+        // The errors in a file and the output on the screen.
+        check(false, "Cp1252", "cp850", "Cp1252", true)
+        check(false, "Cp1252", "cp850", "Cp1252", false)
+        // The same encoding, so only Java can tell.
+        check(true, "UTF-8", "UTF-8", "UTF-8", true)
+        check(false, "UTF-8", "UTF-8", "UTF-8", false)
+        // Something is missing, so only Java can tell.
+        for (isTerminal in listOf(true, false)) {
+            check(isTerminal, null, "cp850", "Cp1252", isTerminal)
+            check(isTerminal, "cp850", "cp850", null, isTerminal)
+            check(isTerminal, null, null, null, isTerminal)
+        }
+        check(true, "Cp1252", null, "Cp1252", true)
+        check(false, "Cp1252", null, "Cp1252", false)
+    }
+
+    /** The tests above give the program streams in UTF-8, so only another process shows what it does on its own. */
+    @Test
+    fun whatIsSentToAFileIsInUtf8() {
+        val id = "日本-ñ-€"
+        val renamed = constitution.readText().replace("a1.s1.text", id)
+        val good = file("good.json", renamed)
+        val broken = file("broken.json", renamed.replace("\"priority\": 1", "\"priority\": 9"))
+        val runs = listOf(listOf(broken), listOf(good, "--write", "-"), listOf(File(folder, "missing.json").path))
+        for (arguments in runs) {
+            val expected = validate(*arguments.toTypedArray())
+            assertContains(expected.output + expected.errors, if (arguments[0].endsWith("missing.json")) "missing" else id)
+            val output = File(folder, "output.txt")
+            val errors = File(folder, "errors.txt")
+            val java = File(System.getProperty("java.home"), "bin/java").path
+            val program = listOf(java, "-cp", System.getProperty("java.class.path"), "retentiva.validator.MainKt")
+            val builder = ProcessBuilder(program + arguments).redirectOutput(output).redirectError(errors)
+            // So that a system in UTF-8 cannot hide a mistake. Windows ignores it and has an encoding of its own.
+            builder.environment()["LC_ALL"] = "C"
+            val process = builder.start()
+            assertEquals(expected.exitCode, process.waitFor())
+            assertContentEquals(expected.output.encodeToByteArray(), output.readBytes(), output.readText())
+            assertContentEquals(expected.errors.encodeToByteArray(), errors.readBytes(), errors.readText())
+        }
     }
 
     /** Old code pages lack some characters, and those come out as question marks. */

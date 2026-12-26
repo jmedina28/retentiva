@@ -7,6 +7,8 @@ package retentiva.course
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialInfo
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.descriptors.SerialDescriptor
@@ -120,6 +122,21 @@ internal object AnyValueSerializer : KSerializer<JsonElement?> {
     override fun serialize(encoder: Encoder, value: JsonElement?) {
         if (value != null) encoder.encodeSerializableValue(JsonElement.serializer(), value)
     }
+}
+
+/** The changes of a phase, read into a table by text: each is named by an identifier that the file chooses. */
+internal object OverridesSerializer : KSerializer<Map<String, ActivityOverride>> {
+    private val asMap = MapSerializer(String.serializer(), ActivityOverride.serializer())
+    override val descriptor: SerialDescriptor get() = asMap.descriptor
+
+    override fun deserialize(decoder: Decoder): Map<String, ActivityOverride> {
+        val written = (decoder as JsonDecoder).decodeJsonElement() as JsonObject
+        return written.entries.associateByText({ it.key }) {
+            decoder.json.decodeFromJsonElement(ActivityOverride.serializer(), it.value)
+        }
+    }
+
+    override fun serialize(encoder: Encoder, value: Map<String, ActivityOverride>) = asMap.serialize(encoder, value)
 }
 
 /**

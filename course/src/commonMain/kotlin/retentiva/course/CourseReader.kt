@@ -37,6 +37,8 @@ private val json = Json {
     prettyPrintIndent = "  "
     classDiscriminator = TYPE
     explicitNulls = false
+    // No field has a second name. Otherwise the library looks for one each time that a field is absent.
+    useAlternativeNames = false
 }
 
 /**
@@ -76,7 +78,8 @@ internal fun readBuilt(course: Course): ReadResult {
 private const val NO_FILE = ""
 
 /** The course as JSON, in a single text that [readCourse] can read. */
-fun writeCourse(course: Course): String = write(json.encodeToJsonElement(Course.serializer(), course))
+// Straight to text: a tree of the whole course takes longer to build than the text to write.
+fun writeCourse(course: Course): String = json.encodeToString(Course.serializer(), course) + "\n"
 
 private fun write(value: JsonElement): String = json.encodeToString(JsonElement.serializer(), value) + "\n"
 
@@ -131,7 +134,7 @@ class ReadResult internal constructor(
         val understood = checkNotNull(course) { "A course that was not fully understood cannot be written" }
         val whole = json.encodeToJsonElement(Course.serializer(), understood) as JsonObject
         val main = whole.toMutableMap()
-        val files = LinkedHashMap<String, String>()
+        val files = mutableListOf<Pair<String, String>>()
         for (list in stretches.map { it.list }.toSet()) {
             var from = 0
             val elements = whole[list] as? JsonArray ?: JsonArray(emptyList())
@@ -139,11 +142,12 @@ class ReadResult internal constructor(
             for (stretch in stretches.filter { it.list == list }) {
                 val own = JsonArray(elements.subList(from, from + stretch.size))
                 from += stretch.size
-                if (stretch.file == mainFile) main[list] = own else files[stretch.file] = write(own)
+                if (stretch.file == mainFile) main[list] = own else files += stretch.file to write(own)
             }
         }
         val inOrder = Course.serializer().descriptor.elementNames.filter { it in main }.associateWith(main::getValue)
-        return mapOf(mainFile to write(JsonObject(inOrder))) + files
+        val all = listOf(mainFile to write(JsonObject(inOrder))) + files
+        return all.associateByText({ it.first }) { it.second }
     }
 }
 
@@ -176,7 +180,7 @@ private class CourseReader(
             val message = "\"$mainFile\" is missing. It is the file that identifies the course"
             report(ProblemKind.FILE, Place(mainFile), message)
         }
-        for (file in (files.keys - mainFile).sortedWith(NaturalOrder)) partFile(file)
+        for (file in files.keys.filter { it != mainFile }.sortedWith(NaturalOrder)) partFile(file)
         // Nothing else is said about a newer format: what looks like a problem here may be something not known yet.
         newerFormat?.let {
             isIdentified = false

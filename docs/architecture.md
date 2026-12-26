@@ -33,6 +33,7 @@ flowchart TB
         course --> plan
         course --> grading
         progress --> memory
+        memory --> grading
         memory --> plan
         memory --> forecast
         plan --> forecast
@@ -50,7 +51,7 @@ flowchart TB
 | `course` | Reads a course and reports every problem in it |
 | `progress` | Owns the event log, backups and merging |
 | `memory` | Derives how well each item is remembered and when it is due, and keeps the snapshot |
-| `grading` | Decides whether an answer is acceptable, and why |
+| `grading` | Decides whether an answer is acceptable, and why. When the course changes, grades the history again |
 | `plan` | Distributes today's minutes |
 | `session` | Runs a session step by step. It can be interrupted at any step |
 | `forecast` | Rehearses the coming days with the same planner that runs each day |
@@ -288,7 +289,7 @@ of this study and how many of its events are new.
 | --- | --- | --- |
 | `Storage` | Where data is kept | A database on Android, files on Windows |
 | `Clock` | The time, the time zone and the hour at which the study day ends | The system clock, or a fixed one in a test |
-| `Language` | A [language plug-in](grading.md#languages-as-plug-ins): equivalent forms, confusable words and, optionally, full grading of a sentence or dictation | *colour* and *color*; *its* and *it's* |
+| `Language` | A [language plug-in](grading.md#languages-as-plug-ins): equivalent forms, slips that make another word, the sign of the decimals and full grading of a sentence or dictation. Each of them is optional | *colour* and *color*; *its* and *it's* |
 | `Generator` | Exercises built on demand, and the introduction of their item | Conjugating a verb |
 | `Media` | Images and audio | The app's resources |
 | `Activities` | Activities that depend on today's state and cannot be described in the course | "Your weakest topic" |

@@ -9,10 +9,10 @@ import retentiva.progress.History
 import retentiva.progress.SnapshotLine
 import retentiva.progress.SnapshotReader
 import retentiva.progress.SnapshotWriter
-import retentiva.progress.TextMap
 import retentiva.progress.historyFrom
-import retentiva.progress.textMap
 import retentiva.progress.writeTo
+import retentiva.textmap.TextMap
+import retentiva.textmap.textMap
 
 /*
  * What has already been computed, so that a study opens without going through years of history. It has nothing that

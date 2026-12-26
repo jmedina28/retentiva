@@ -4,6 +4,9 @@
 
 package retentiva.progress
 
+import retentiva.textmap.TextMap
+import retentiva.textmap.textMap
+
 /**
  * What was asked cannot be known without the whole history, and this one comes from a snapshot. The app reads what it
  * has saved, makes a new [History] and new calendars with everything, and asks again. Nothing has changed.

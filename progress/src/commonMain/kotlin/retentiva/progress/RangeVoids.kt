@@ -4,6 +4,10 @@
 
 package retentiva.progress
 
+import retentiva.textmap.TextMap
+import retentiva.textmap.getOrPut
+import retentiva.textmap.textMap
+
 /** A void of what a device recorded during a period. */
 internal class RangeVoid(val void: Entry, val range: VoidTarget.Range) {
     val first: Double = range.order.first.toDouble()

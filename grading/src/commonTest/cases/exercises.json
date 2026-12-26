@@ -1,0 +1,291 @@
+[
+  {
+    "name": "one option",
+    "exercise": { "type": "choice", "options": ["Congress", { "text": "The President" }, "congress"], "correct": 0 },
+    "given": [
+      { "response": "Congress", "expect": "correct ACCEPTED", "solution": "Congress" },
+      { "response": "The President", "expect": "incorrect DIFFERENT", "solution": "Congress" },
+      { "response": "congress", "expect": "incorrect DIFFERENT" },
+      { "response": "", "expect": "incorrect BLANK" },
+      { "response": "The Senate", "error": "must have the text of its options" },
+      { "response": 0, "error": "must be a text" },
+      { "response": ["Congress"], "error": "must be a text" },
+      { "response": [], "error": "must be a text" },
+      { "response": {}, "error": "must be a text" }
+    ]
+  },
+  {
+    "name": "several options",
+    "exercise": { "type": "choice", "options": ["a", "b", "c"], "correctOptions": [2, 0] },
+    "given": [
+      { "response": ["a", "c"], "expect": "correct ACCEPTED", "solution": ["c", "a"] },
+      { "response": ["c", "a"], "expect": "correct ACCEPTED" },
+      { "response": ["a"], "expect": "incorrect DIFFERENT" },
+      { "response": ["a", "b", "c"], "expect": "incorrect DIFFERENT" },
+      { "response": [], "expect": "incorrect BLANK" },
+      { "response": ["a", "a"], "error": "has the same option twice" },
+      { "response": ["a", "d"], "error": "must have the text of its options" },
+      { "response": "a", "error": "must be a list of texts" },
+      { "response": ["a", 1], "error": "must be a list of texts" }
+    ]
+  },
+  {
+    "name": "true or false",
+    "exercise": { "type": "true-false", "statement": "The Senate has the sole power of impeachment.", "isTrue": false },
+    "given": [
+      { "response": false, "expect": "correct ACCEPTED", "solution": false },
+      { "response": true, "expect": "incorrect DIFFERENT", "solution": false },
+      { "response": "false", "error": "must be true or false" },
+      { "response": 0, "error": "must be true or false" },
+      { "response": {"a": 1}, "error": "must be true or false" }
+    ]
+  },
+  {
+    "name": "gaps that are typed",
+    "exercise": { "type": "gap-fill", "text": "[[1]] [[2]] [[3]]", "gaps": [["Congress", "the Congress"], ["seven"], ["Senate"]], "nearMisses": ["Congresses", "seventh"] },
+    "given": [
+      { "response": ["congress", "Seven ", "senate"], "expect": "correct ACCEPTED", "parts": { "1": "correct", "2": "correct", "3": "correct" }, "solution": ["Congress", "seven", "Senate"] },
+      { "response": ["the congress", "seven", "Senate"], "expect": "correct ACCEPTED", "solution": ["the Congress", "seven", "Senate"] },
+      { "response": ["Congrss", "seven", "Senate"], "expect": "partial PARTS", "parts": { "1": "partial", "2": "correct", "3": "correct" } },
+      { "response": ["Congresses", "seventh", "Senate"], "expect": "partial PARTS", "parts": { "1": "partial", "2": "partial", "3": "correct" }, "reasons": { "1": "NEAR_MISS", "2": "NEAR_MISS", "3": "ACCEPTED" } },
+      { "response": ["Congrss", "eight", "Senate"], "expect": "incorrect PARTS", "parts": { "1": "partial", "2": "incorrect", "3": "correct" } },
+      { "response": ["Congress", "", "Senate"], "expect": "incorrect PARTS", "reasons": { "1": "ACCEPTED", "2": "BLANK", "3": "ACCEPTED" } },
+      { "response": ["", "", ""], "expect": "incorrect BLANK", "parts": { "1": "incorrect", "2": "incorrect", "3": "incorrect" } },
+      { "response": ["Congress", "seven"], "error": "must have 3 texts, one for each gap, and it has 2" },
+      { "response": ["Congress", "seven", "Senate", ""], "error": "must have 3 texts, one for each gap, and it has 4" },
+      { "response": "Congress", "error": "must be a list of texts" },
+      { "response": ["Congress", null, "Senate"], "error": "must be a list of texts" }
+    ]
+  },
+  {
+    "name": "gaps that are filled with words to choose from",
+    "exercise": { "type": "gap-fill", "text": "[[1]] [[2]]", "gaps": [["Senate"], ["House"]], "distractors": ["Senat", "senate", "Hous"], "nearMisses": ["Hous"] },
+    "given": [
+      { "response": ["Senate", "House"], "expect": "correct ACCEPTED" },
+      { "response": ["House", "Senate"], "expect": "incorrect PARTS", "parts": { "1": "incorrect", "2": "incorrect" } },
+      { "response": ["Senat", "House"], "expect": "incorrect PARTS", "parts": { "1": "incorrect", "2": "correct" } },
+      { "response": ["senate", "House"], "expect": "incorrect PARTS", "parts": { "1": "incorrect", "2": "correct" } },
+      { "response": ["Senate", "Hous"], "expect": "partial PARTS", "parts": { "1": "correct", "2": "partial" } },
+      { "response": ["SENATE", "Hosue"], "expect": "partial PARTS", "parts": { "1": "correct", "2": "partial" }, "reasons": { "1": "ACCEPTED", "2": "TYPO" } }
+    ]
+  },
+  {
+    "name": "what another gap accepts was chosen, although it looks like a slip",
+    "exercise": { "type": "gap-fill", "text": "[[1]] [[2]]", "gaps": [["desert"], ["dessert"]], "distractors": ["deserts"] },
+    "given": [
+      { "response": ["dessert", "dessert"], "expect": "incorrect PARTS", "parts": { "1": "incorrect", "2": "correct" }, "reasons": { "1": "DIFFERENT", "2": "ACCEPTED" } }
+    ]
+  },
+  {
+    "name": "gaps with options of their own",
+    "exercise": { "type": "gap-fill", "text": "[[1]] [[2]]", "gaps": [["is", "was"], ["are"]], "gapOptions": [["is", "was", "am"], ["are", "is"]] },
+    "given": [
+      { "response": ["was", "are"], "expect": "correct ACCEPTED", "solution": ["was", "are"] },
+      { "response": ["am", "are"], "expect": "incorrect PARTS", "parts": { "1": "incorrect", "2": "correct" }, "solution": ["is", "are"] },
+      { "response": ["is", "is"], "expect": "incorrect PARTS", "parts": { "1": "correct", "2": "incorrect" } }
+    ]
+  },
+  {
+    "name": "a word that was changed",
+    "exercise": { "type": "spot-error", "text": "and been nine Years a Citizen of the United States, not nine days", "wrongWord": "nine Years", "correctWord": "seven Years" },
+    "given": [
+      { "response": "nine Years", "expect": "correct ACCEPTED", "solution": "nine Years" },
+      { "response": "NINE years", "expect": "correct ACCEPTED" },
+      { "response": "Years", "expect": "correct ACCEPTED" },
+      { "response": "nine", "expect": "incorrect DIFFERENT" },
+      { "response": "Citizen", "expect": "incorrect DIFFERENT" },
+      { "response": "States", "expect": "incorrect DIFFERENT" },
+      { "response": "seven", "error": "must be a word of its text" },
+      { "response": "Yea", "error": "must be a word of its text" },
+      { "response": 3, "error": "must be a text" }
+    ]
+  },
+  {
+    "name": "a word that is there twice, and is written in another way",
+    "exercise": { "type": "spot-error", "text": "The dog saw the cat", "wrongWord": "the", "correctWord": "a" },
+    "given": [
+      { "response": "the", "expect": "correct ACCEPTED" },
+      { "response": "The", "expect": "incorrect DIFFERENT", "solution": "the" },
+      { "response": "dog", "expect": "incorrect DIFFERENT" }
+    ]
+  },
+  {
+    "name": "a text in which only the app knows where a word ends",
+    "exercise": { "type": "spot-error", "text": "わたしは がくせい です。がく", "wrongWord": "がくせい", "correctWord": "せんせい" },
+    "given": [
+      { "response": "がくせい", "expect": "correct ACCEPTED" },
+      { "response": "せい", "expect": "correct ACCEPTED" },
+      { "response": "です", "expect": "incorrect DIFFERENT" },
+      { "response": "わたし", "expect": "incorrect DIFFERENT" },
+      { "response": "がく", "expect": "incorrect DIFFERENT" },
+      { "response": "はが", "error": "must be a word of its text" }
+    ]
+  },
+  {
+    "name": "a changed sign",
+    "exercise": { "type": "spot-error", "text": "a; b, c", "wrongWord": ";", "correctWord": ":" },
+    "given": [
+      { "response": ";", "expect": "correct ACCEPTED" },
+      { "response": "b", "expect": "incorrect DIFFERENT" }
+    ]
+  },
+  {
+    "name": "pairs",
+    "exercise": {
+      "type": "match",
+      "pairs": [{ "left": "Impeaches", "right": "The House" }, { "left": "Tries", "right": "The Senate" }, { "left": "Ratifies", "right": "The Senate" }, { "left": "Presides", "right": "The Chief Justice" }]
+    },
+    "given": [
+      { "response": ["The House", "The Senate", "The Senate", "The Chief Justice"], "expect": "correct ACCEPTED", "parts": { "1": "correct", "2": "correct", "3": "correct", "4": "correct" } },
+      { "response": ["The Senate", "The House", "The Senate", ""], "expect": "incorrect PARTS", "parts": { "1": "incorrect", "2": "incorrect", "3": "correct", "4": "incorrect" }, "reasons": { "1": "DIFFERENT", "2": "DIFFERENT", "3": "ACCEPTED", "4": "BLANK" } },
+      { "response": ["The House", "The Senate", "The Senate"], "error": "must have 4 texts, one for each pair, and it has 3" },
+      { "response": ["The House", "The Senate", "The Senate", "Nobody"], "error": "has something that is not offered" }
+    ]
+  },
+  {
+    "name": "two pairs that start the same",
+    "exercise": {
+      "type": "match",
+      "pairs": [{ "left": "A capital of the ending -s", "right": "Paris" }, { "left": "A capital of the ending -s", "right": "Athens" }, { "left": "Neither", "right": "Rome" }]
+    },
+    "given": [
+      { "response": ["Athens", "Paris", "Rome"], "expect": "correct ACCEPTED", "parts": { "1": "correct", "2": "correct", "3": "correct" } },
+      { "response": ["Paris", "Paris", "Rome"], "expect": "incorrect PARTS", "parts": { "1": "correct", "2": "incorrect", "3": "correct" } },
+      { "response": ["Athens", "Athens", "Rome"], "expect": "incorrect PARTS", "parts": { "1": "incorrect", "2": "correct", "3": "correct" } },
+      { "response": ["Rome", "Paris", "Athens"], "expect": "incorrect PARTS", "parts": { "1": "incorrect", "2": "correct", "3": "incorrect" } }
+    ]
+  },
+  {
+    "name": "what goes with one of several that start the same counts once",
+    "exercise": {
+      "type": "match",
+      "pairs": [{ "left": "It is", "right": "a" }, { "left": "It is", "right": "b" }, { "left": "It is", "right": "c" }]
+    },
+    "given": [
+      { "response": ["b", "a", "b"], "expect": "incorrect PARTS", "parts": { "1": "correct", "2": "correct", "3": "incorrect" } }
+    ]
+  },
+  {
+    "name": "entries in categories",
+    "exercise": {
+      "type": "match", "categories": ["Masculine", "Feminine", "Neuter"],
+      "entries": [{ "text": "pain", "category": 0 }, { "text": "farine", "category": 1 }, { "text": "croissant", "category": 0 }]
+    },
+    "given": [
+      { "response": ["Masculine", "Feminine", "Masculine"], "expect": "correct ACCEPTED" },
+      { "response": ["Masculine", "Masculine", "Neuter"], "expect": "incorrect PARTS", "parts": { "1": "correct", "2": "incorrect", "3": "incorrect" }, "solution": ["Masculine", "Feminine", "Masculine"] },
+      { "response": ["Masculine", "Feminine"], "error": "must have 3 texts, one for each entry, and it has 2" },
+      { "response": ["pain", "Feminine", "Masculine"], "error": "has something that is not offered" }
+    ]
+  },
+  {
+    "name": "steps",
+    "exercise": { "type": "order", "steps": ["sign", { "text": "vote" }, "publish", "vote"] },
+    "given": [
+      { "response": ["sign", "vote", "publish", "vote"], "expect": "correct ACCEPTED", "parts": { "1": "correct", "2": "correct", "3": "correct", "4": "correct" } },
+      { "response": ["vote", "sign", "publish", "vote"], "expect": "incorrect PARTS", "parts": { "1": "incorrect", "2": "incorrect", "3": "correct", "4": "correct" } },
+      { "response": ["sign", "", "publish", "vote"], "expect": "incorrect PARTS", "parts": { "1": "correct", "2": "incorrect", "3": "correct", "4": "correct" } },
+      { "response": ["sign", "sign", "publish", "vote"], "error": "must have each of its steps once" },
+      { "response": ["sign", "vote", "vote"], "error": "must have 4 texts, one for each step, and it has 3" }
+    ]
+  },
+  {
+    "name": "what the learner judges",
+    "exercise": { "type": "self-assessed", "answer": "Congress" },
+    "given": [
+      { "assessment": { "knewIt": true }, "expect": "correct LEARNER", "solution": "Congress" },
+      { "assessment": { "knewIt": true, "effort": "HARD" }, "expect": "partial LEARNER" },
+      { "assessment": { "knewIt": true, "effort": "NONE" }, "expect": "easy LEARNER" },
+      { "assessment": { "knewIt": false, "effort": "NONE" }, "expect": "incorrect LEARNER" },
+      { "response": "The Congress", "assessment": { "knewIt": true }, "expect": "correct LEARNER" },
+      { "response": ["a"], "assessment": { "knewIt": true }, "error": "must be a text" },
+      { "blank": true, "expect": "incorrect BLANK", "solution": "Congress" },
+      { "blank": true, "assessment": { "knewIt": false }, "expect": "incorrect LEARNER" },
+      { "error": "The learner has to judge" }
+    ]
+  },
+  {
+    "name": "an answer that is the citation",
+    "course": { "readings": [{ "id": "r", "title": "R", "passages": [{ "id": "1", "text": "All legislative Powers." }] }] },
+    "exercise": { "type": "self-assessed", "citations": [{ "reading": "r", "passage": "1", "text": "All legislative Powers." }] },
+    "given": [{ "assessment": { "knewIt": true }, "expect": "correct LEARNER", "solution": "All legislative Powers." }]
+  },
+  {
+    "name": "what the engine does not grade",
+    "exercise": { "type": "external", "kind": "essay" },
+    "given": [{ "response": "An essay", "error": "does not grade" }]
+  },
+  {
+    "name": "what a generator makes",
+    "exercise": { "type": "generated", "generator": "conjugation", "parameters": { "verb": "vendre" } },
+    "given": [
+      { "response": "vendrai", "generated": { "type": "short-answer", "answers": ["vendrai"] }, "expect": "correct ACCEPTED" },
+      { "response": ["is", "are"], "generated": { "type": "gap-fill", "text": "[[1]] [[2]]", "gaps": [["is"], ["is"]] }, "expect": "incorrect PARTS", "parts": { "1": "correct", "2": "incorrect" } },
+      { "response": "vendrai", "error": "is generated" },
+      { "response": "vendrai", "generated": { "type": "generated", "generator": "g", "parameters": {} }, "error": "is generated" },
+      { "response": "vendrai", "generated": { "type": "external", "kind": "essay" }, "error": "does not grade" }
+    ]
+  },
+  {
+    "name": "a set in which all the questions have to be right",
+    "exercise": {
+      "type": "question-set", "reading": "r", "passMark": 3,
+      "questions": [
+        { "id": "q1", "type": "true-false", "prompt": "?", "statement": "s", "isTrue": true },
+        { "id": "q2", "type": "short-answer", "prompt": "?", "answers": ["école"] },
+        { "id": "q3", "type": "order", "prompt": "?", "steps": ["a", "b"] }
+      ]
+    },
+    "course": { "readings": [{ "id": "r", "title": "R", "passages": [] }] },
+    "given": [
+      { "response": { "q1": true, "q2": "école", "q3": ["a", "b"] }, "expect": "correct ACCEPTED", "parts": { "q1": "correct", "q2": "correct", "q3": "correct" }, "solution": { "q1": true, "q2": "école", "q3": ["a", "b"] } },
+      { "response": { "q1": true, "q2": "ecole", "q3": ["a", "b"] }, "expect": "partial PARTS", "parts": { "q1": "correct", "q2": "partial", "q3": "correct" } },
+      { "response": { "q1": true, "q3": ["a", "b"] }, "expect": "incorrect PARTS", "parts": { "q1": "correct", "q2": "incorrect", "q3": "correct" }, "reasons": { "q1": "ACCEPTED", "q2": "BLANK", "q3": "ACCEPTED" } },
+      { "response": { "q1": true, "q2": "ecole", "q3": ["b", "a"] }, "expect": "incorrect PARTS", "parts": { "q1": "correct", "q2": "partial", "q3": "incorrect" } },
+      { "response": {}, "expect": "incorrect BLANK", "parts": { "q1": "incorrect", "q2": "incorrect", "q3": "incorrect" } },
+      { "response": { "q4": true }, "error": "for a question that is not in the set" },
+      { "response": { "q1": "true" }, "error": "The response to the question \"q1\" of \"x\" must be true or false" },
+      { "response": ["a"], "error": "must be an object" }
+    ]
+  },
+  {
+    "name": "a set in which some of the questions are enough",
+    "exercise": {
+      "type": "question-set", "reading": "r", "passMark": 3, "nearPassMark": 2,
+      "questions": [
+        { "id": "q1", "type": "true-false", "prompt": "?", "statement": "s", "isTrue": true },
+        { "id": "q2", "type": "true-false", "prompt": "?", "statement": "s", "isTrue": true },
+        { "id": "q3", "type": "short-answer", "prompt": "?", "answers": ["école"] },
+        { "id": "q4", "type": "short-answer", "prompt": "?", "answers": ["voiture"], "validButNotAsked": ["automobile"] }
+      ]
+    },
+    "course": { "readings": [{ "id": "r", "title": "R", "passages": [] }] },
+    "given": [
+      { "response": { "q1": true, "q2": true, "q3": "école" }, "expect": "correct PARTS" },
+      { "response": { "q1": true, "q2": true, "q3": "ecole" }, "expect": "partial PARTS" },
+      { "response": { "q1": true, "q2": true }, "expect": "partial PARTS" },
+      { "response": { "q1": true, "q3": "ecole" }, "expect": "incorrect PARTS" },
+      { "response": { "q1": true, "q2": true, "q4": "automobile" }, "expect": "not-asked PARTS", "parts": { "q1": "correct", "q2": "correct", "q3": "incorrect", "q4": "not-asked" } },
+      { "response": { "q1": true, "q2": true, "q3": "école", "q4": "automobile" }, "expect": "correct PARTS" },
+      { "response": { "q4": "automobile" }, "expect": "incorrect PARTS" },
+      { "response": { "q1": true, "q3": "ecole", "q4": "automobile" }, "expect": "not-asked PARTS" }
+    ]
+  },
+  {
+    "name": "a set with a question that the learner judges and another that is generated",
+    "exercise": {
+      "type": "question-set", "reading": "r", "passMark": 2,
+      "questions": [
+        { "id": "q1", "type": "self-assessed", "prompt": "?", "answer": "a" },
+        { "id": "q2", "type": "generated", "prompt": "?", "generator": "g", "parameters": 1 }
+      ]
+    },
+    "course": { "readings": [{ "id": "r", "title": "R", "passages": [] }] },
+    "given": [
+      { "response": { "q2": "4" }, "questions": { "q1": { "assessment": { "knewIt": true, "effort": "NONE" } }, "q2": { "generated": { "type": "short-answer", "answerKind": "number", "answers": ["4"] } } }, "expect": "correct ACCEPTED", "parts": { "q1": "easy", "q2": "correct" } },
+      { "response": { "q2": "4" }, "questions": { "q2": { "generated": { "type": "short-answer", "answers": ["4"] } } }, "error": "The learner has to judge the question \"q1\"" },
+      { "blank": true, "questions": { "q2": { "generated": { "type": "short-answer", "answers": ["4"] } } }, "expect": "incorrect BLANK", "parts": { "q1": "incorrect", "q2": "incorrect" }, "reasons": { "q1": "BLANK", "q2": "BLANK" } },
+      { "response": {}, "questions": { "q3": { "assessment": { "knewIt": true } } }, "error": "a question that is not in the set" }
+    ]
+  }
+]

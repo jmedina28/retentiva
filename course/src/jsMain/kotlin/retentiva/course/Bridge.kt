@@ -10,8 +10,9 @@ package retentiva.course
  * What a JavaScript program sees. Kotlin lists and enums would reach it as classes of their own, so here they become
  * arrays and strings.
  *
- * Reading takes a time proportional to the size of the course, unless its identifiers were chosen on purpose to slow it
- * down. Whoever opens courses made by strangers should do it in a worker, which can be stopped.
+ * Reading takes a time proportional to the size of the course, also when its names were chosen on purpose to slow it
+ * down. Writing back `extra` and `overrides` with such names costs more, though no more than the limit of fields of an
+ * object allows. Whoever opens courses made by strangers should still do it in a worker, which can be stopped.
  */
 
 /** A file of a course: its path from the folder of the course, such as `items/unit-1.json`, and its text. */
@@ -131,7 +132,8 @@ fun addIdentifiersToSheet(text: String, fileName: String): String? =
 private fun names(mediaFiles: Array<String>?): Set<String>? {
     if (mediaFiles == null) return null
     require(isArray(mediaFiles)) { "\"mediaFiles\" must be an array of names" }
-    return mediaFiles.mapIndexed { n, name -> requireText(name, "The name at position $n of \"mediaFiles\"") }.toSet()
+    return mediaFiles.mapIndexed { n, name -> requireText(name, "The name at position $n of \"mediaFiles\"") }
+        .toTextSet()
 }
 
 private fun isArray(value: dynamic): Boolean = js("Array.isArray(value)") as Boolean
@@ -146,7 +148,7 @@ private fun <T> byName(files: Array<T>, what: String, nameAndText: (T) -> Pair<S
     }
     val repeated = pairs.map { it.first }.repeated().firstOrNull()
     require(repeated == null) { "\"${pairs[repeated!!].first}\" is twice in \"$what\"" }
-    return pairs.toMap()
+    return pairs.associateByText({ it.first }) { it.second }
 }
 
 private fun requireText(value: String, what: String): String {

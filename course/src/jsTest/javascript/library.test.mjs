@@ -125,3 +125,14 @@ test('names chosen to slow the reader down are not accepted', () => {
   const extra = Object.fromEntries(Array.from({ length: 2048 }, (_, n) => [name(n), 0]));
   assert.deepEqual(kinds(CourseSource.fromFile(JSON.stringify({ extra })).validate(false)), ['MALFORMED']);
 });
+
+test('names of files chosen to slow the reader down do not slow it', () => {
+  const name = (n) => n.toString(2).padStart(15, '0').replaceAll('0', 'Aa').replaceAll('1', 'BB');
+  const names = Array.from({ length: 30_000 }, (_, n) => name(n));
+  const media = names.map((one) => `${one}.mp3`);
+  const shown = { id: 'a', introduction: { text: 't', media: media.map((file) => ({ file })) } };
+  const parts = names.map((one) => ({ name: `items/${one}.json`, text: '[]' }));
+  const before = performance.now();
+  assert.deepEqual(CourseSource.fromFolder([main, items([shown]), ...parts], media).validate(false), []);
+  assert.ok(performance.now() - before < 10_000);
+});

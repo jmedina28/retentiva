@@ -14,13 +14,14 @@ import retentiva.progress.History
 import retentiva.progress.HistoryChange
 import retentiva.progress.LogChange
 import retentiva.progress.NEVER
-import retentiva.progress.TextMap
 import retentiva.progress.VoidTarget
 import retentiva.progress.WholeHistoryNeededException
-import retentiva.progress.getOrPut
 import retentiva.progress.readEvent
-import retentiva.progress.textMap
 import retentiva.progress.writeEvent
+import retentiva.textmap.EngineInternal
+import retentiva.textmap.TextMap
+import retentiva.textmap.getOrPut
+import retentiva.textmap.textMap
 
 /** The version of the engine. It is stored with each date, to know which answers a fault affected. */
 const val ENGINE_VERSION: String = "0.1"
@@ -41,7 +42,7 @@ fun interface Workload {
  *     calendar.update(history.add(course, listOf(event)))
  */
 class ReviewCalendar internal constructor(
-    internal val history: History,
+    @property:EngineInternal val history: History,
     val course: String,
     internal val syllabus: Syllabus,
     internal val model: MemoryModel,

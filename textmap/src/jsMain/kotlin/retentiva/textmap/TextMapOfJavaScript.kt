@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-package retentiva.progress
+package retentiva.textmap
 
 /** The table of the browser, which mixes the texts with a number that nobody knows. */
 @JsName("Map")

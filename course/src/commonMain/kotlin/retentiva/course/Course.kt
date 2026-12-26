@@ -297,7 +297,7 @@ data class Phase(
     val name: String,
     @Between(0) val weeksBefore: Whole,
     /** What changes in each activity, named by its identifier. */
-    val overrides: Map<String, ActivityOverride>,
+    val overrides: @Serializable(OverridesSerializer::class) Map<String, ActivityOverride>,
 )
 
 @Serializable

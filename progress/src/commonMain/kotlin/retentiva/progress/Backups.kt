@@ -4,6 +4,8 @@
 
 package retentiva.progress
 
+import retentiva.textmap.textSet
+
 /*
  * Copies of a history, and what the app has to tell the learner about them and about the clock. Nothing here opens a
  * file: the app reads and writes them, and gives their contents.

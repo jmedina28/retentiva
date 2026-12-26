@@ -1,0 +1,20 @@
+[
+  { "name": "nothing", "given": "right", "expect": "correct", "canAppeal": false },
+  { "name": "a hint", "given": "right", "hints": 1, "expect": "partial HINT", "canAppeal": false },
+  { "name": "two hints", "given": "right", "hints": 2, "expect": "incorrect HINTS", "canAppeal": false },
+  { "name": "looking at the text", "given": "right", "lookedAtText": true, "expect": "partial LOOKED_AT_TEXT", "canAppeal": false },
+  { "name": "looking at the text counts as a hint", "given": "right", "lookedAtText": true, "hints": 1, "expect": "incorrect HINTS", "canAppeal": false },
+  { "name": "a doubt", "given": "right", "doubtful": true, "expect": "partial DOUBT", "canAppeal": false },
+  { "name": "a doubt and a hint", "given": "right", "doubtful": true, "hints": 1, "expect": "partial HINT", "canAppeal": false },
+  { "name": "blank", "given": null, "blank": true, "expect": "incorrect", "canAppeal": false },
+  { "name": "blank, although something was written", "given": "right", "blank": true, "expect": "incorrect BLANK", "canAppeal": false },
+  { "name": "a slip", "given": "rigght", "expect": "partial", "canAppeal": true },
+  { "name": "a slip with a hint", "given": "rigght", "hints": 1, "expect": "partial", "canAppeal": false },
+  { "name": "a slip with two hints", "given": "rigght", "hints": 2, "expect": "incorrect HINTS", "canAppeal": false },
+  { "name": "a slip with a doubt", "given": "rigght", "doubtful": true, "expect": "partial", "canAppeal": false },
+  { "name": "wrong", "given": "wrong", "expect": "incorrect", "canAppeal": true },
+  { "name": "wrong with a hint", "given": "wrong", "hints": 1, "expect": "incorrect", "canAppeal": true },
+  { "name": "wrong with two hints", "given": "wrong", "hints": 2, "expect": "incorrect", "canAppeal": false },
+  { "name": "another right answer", "given": "other", "expect": "not-asked", "canAppeal": true },
+  { "name": "another right answer with two hints", "given": "other", "hints": 2, "expect": "not-asked", "canAppeal": false }
+]

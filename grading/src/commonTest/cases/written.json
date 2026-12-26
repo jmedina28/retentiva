@@ -1,0 +1,679 @@
+[
+  {
+    "name": "case, spaces and punctuation are not mistakes",
+    "answers": ["la mer"],
+    "given": {
+      "la mer": "correct ACCEPTED", "  La   MER. ": "correct ACCEPTED", "la\u00a0mer !": "correct ACCEPTED",
+      "la\u3000mer": "correct ACCEPTED", "«la mer»": "correct ACCEPTED", "la\u200b mer\ufeff": "correct ACCEPTED",
+      "ｌａ ｍｅｒ": "correct ACCEPTED", "la\nmer": "correct ACCEPTED",
+      "la mère": "incorrect DIFFERENT", "mer": "incorrect DIFFERENT", "la la mer": "incorrect DIFFERENT",
+      "mer la": "incorrect DIFFERENT", "lamer": "incorrect DIFFERENT", "": "incorrect BLANK", " \u200b ": "incorrect BLANK",
+      "?": "incorrect DIFFERENT"
+    }
+  },
+  {
+    "name": "the same letter can be written in several ways",
+    "answers": ["l'école", "Việt Nam", "Ἀθῆναι", "İstanbul", "ΟΔΟΣ", "5 µm", "한국어", "が", "Ångström", "ﬁn"],
+    "given": {
+      "l'e\u0301cole": "correct ACCEPTED", "Vie\u0302\u0323t Nam": "correct ACCEPTED", "Vie\u0323\u0302t Nam": "correct ACCEPTED",
+      "Α\u0313θη\u0342ναι": "correct ACCEPTED", "i̇stanbul": "correct ACCEPTED", "οδος": "correct ACCEPTED", "οδοσ": "correct ACCEPTED",
+      "5 μm": "correct ACCEPTED", "\u1112\u1161\u11ab\u1100\u116e\u11a8\u110b\u1165": "correct ACCEPTED", "か\u3099": "correct ACCEPTED",
+      "か": "incorrect DIFFERENT", "\u212bngström": "correct ACCEPTED", "ﬁn": "correct ACCEPTED"
+    }
+  },
+  {
+    "name": "an apostrophe can be written in several ways, and can lack its place",
+    "answers": ["l'école"],
+    "given": {
+      "l’école": "correct ACCEPTED", "l´école": "correct ACCEPTED", "l`école": "correct ACCEPTED", "l' école": "correct ACCEPTED",
+      "l'ecole": "partial ACCENTS", "l école": "partial HYPHEN", "lécole": "partial HYPHEN", "l ecole": "partial HYPHEN",
+      "école": "incorrect DIFFERENT", "la école": "incorrect DIFFERENT"
+    }
+  },
+  {
+    "name": "an apostrophe at the end is part of the answer, and a quotation is not",
+    "answers": ["l'", "the dogs' tails", "he said yes"],
+    "given": {
+      "l": "partial HYPHEN", "l’": "correct ACCEPTED", "l' ": "correct ACCEPTED", "d'": "incorrect DIFFERENT",
+      "the dogs tails": "partial HYPHEN", "he said 'yes'": "correct ACCEPTED", "'he said yes'": "correct ACCEPTED"
+    }
+  },
+  {
+    "name": "an accent is part of the word",
+    "answers": ["bibliothèque", "la sœur", "Straße", "ex æquo", "søster", "ёлка", "мой", "مَدْرَسَة", "שָׁלוֹם"],
+    "given": {
+      "bibliotheque": "partial ACCENTS", "BIBLIOTHEQUE": "partial ACCENTS", "bibliothéque": "partial ACCENTS",
+      "la soeur": "partial ACCENTS", "strasse": "partial ACCENTS", "ex aequo": "partial ACCENTS", "soster": "partial ACCENTS",
+      "елка": "partial ACCENTS", "мои": "incorrect DIFFERENT", "мои\u0306": "correct ACCEPTED", "مدرسة": "partial ACCENTS",
+      "שלום": "partial ACCENTS"
+    }
+  },
+  {
+    "name": "if the accent is what the exercise trains, it is wrong",
+    "answers": ["bibliothèque", "là-bas"],
+    "trains": "accents",
+    "given": {
+      "bibliothèque": "correct ACCEPTED", "bibliotheque": "incorrect ACCENTS", "bibliothéque": "incorrect ACCENTS",
+      "bibliothèqe": "partial TYPO", "là bas": "partial HYPHEN", "la bas": "incorrect ACCENTS"
+    }
+  },
+  {
+    "name": "other values of trains change nothing",
+    "answers": ["bibliothèque"], "trains": "vocabulary",
+    "given": { "bibliotheque": "partial ACCENTS" }
+  },
+  {
+    "name": "a hyphen joins two words",
+    "answers": ["grand-mère"],
+    "given": {
+      "grand mère": "partial HYPHEN", "grandmère": "partial HYPHEN", "grand mere": "partial HYPHEN", "grand‑mère": "correct ACCEPTED",
+      "grand–mère": "correct ACCEPTED", "grand- mère": "correct ACCEPTED", "grand -mère": "correct ACCEPTED",
+      "grand - mère": "correct ACCEPTED", "gran dmère": "incorrect DIFFERENT", "grands-mères": "incorrect DIFFERENT"
+    }
+  },
+  {
+    "name": "a hyphen that is not needed",
+    "answers": ["weekend", "week by week"],
+    "given": { "week-end": "partial HYPHEN", "week end": "incorrect DIFFERENT", "week-by-week": "partial HYPHEN" }
+  },
+  {
+    "name": "a hyphen next to a number can be a sign or a range",
+    "answers": ["covid-19", "x-5", "1914-1918", "B-12", "-5 degrees"],
+    "given": {
+      "covid 19": "partial HYPHEN", "covid19": "partial HYPHEN", "x 5": "incorrect DIFFERENT", "x5": "incorrect DIFFERENT",
+      "1914 1918": "incorrect DIFFERENT", "19141918": "incorrect DIFFERENT", "1914–1918": "correct ACCEPTED",
+      "1914 - 1918": "correct ACCEPTED", "B12": "partial HYPHEN", "5 degrees": "incorrect DIFFERENT",
+      "−5 degrees": "correct ACCEPTED"
+    }
+  },
+  {
+    "name": "one typing error in a word is forgiven",
+    "answers": ["bibliothèque"],
+    "given": {
+      "bibliothèqe": "partial TYPO", "bibliothèqque": "partial TYPO", "bibliothèwue": "partial TYPO", "bibiothèque": "partial TYPO",
+      "bibliotèhque": "partial TYPO", "biblothèqe": "incorrect DIFFERENT", "bibliotheqe": "incorrect DIFFERENT",
+      "ibbliothèque": "incorrect DIFFERENT", "ibliothèque": "incorrect DIFFERENT", "bibliothèques": "incorrect DIFFERENT",
+      "bibliothèqu": "incorrect DIFFERENT", "bibliothèqeu": "incorrect DIFFERENT", "bibliothèquz": "incorrect DIFFERENT",
+      "bibliothè": "incorrect DIFFERENT", "biblixyhèque": "incorrect DIFFERENT"
+    }
+  },
+  {
+    "name": "the slightest of the slips decides",
+    "answers": ["perche", "pêche"],
+    "given": { "peche": "partial ACCENTS", "perhce": "partial TYPO" },
+    "solutions": { "peche": "pêche", "perhce": "perche" }
+  },
+  {
+    "name": "unless it is what the exercise trains",
+    "answers": ["pêche", "perche"],
+    "trains": "accents",
+    "given": { "peche": "partial TYPO" },
+    "solutions": { "peche": "perche" }
+  },
+  {
+    "name": "a word can have an error and lack its hyphen",
+    "answers": ["a well-known story"],
+    "given": { "a well knwon story": "partial TYPO", "a well-knwon story": "partial TYPO", "a wellknwon story": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "something that is right but not asked for can look like another word",
+    "answers": ["thon"],
+    "validButNotAsked": ["poisson"],
+    "course": { "readings": [{ "id": "r", "title": "R", "passages": [{ "id": "1", "text": "Le poison est mortel." }] }] },
+    "given": { "poison": "incorrect DIFFERENT", "poissson": "not-asked NOT_ASKED" }
+  },
+  {
+    "name": "in a short word, a letter makes another one",
+    "answers": ["casa", "queso", "the house of cards"],
+    "given": {
+      "cassa": "incorrect DIFFERENT", "cosa": "incorrect DIFFERENT", "queos": "incorrect DIFFERENT", "queeso": "partial TYPO",
+      "quso": "incorrect DIFFERENT", "quieso": "partial TYPO", "teh house of cards": "incorrect DIFFERENT",
+      "the huose of carrds": "partial TYPO"
+    }
+  },
+  {
+    "name": "the first letter can say no, and the last one agrees with something",
+    "answers": ["legal", "importante"],
+    "given": {
+      "ilegal": "incorrect DIFFERENT", "legales": "incorrect DIFFERENT", "importantes": "incorrect DIFFERENT",
+      "importanto": "incorrect DIFFERENT", "imoprtante": "partial TYPO"
+    }
+  },
+  {
+    "name": "in scripts without spaces, one character is another word",
+    "answers": ["中华人民共和国", "대한민국국회의원", "ประชาธิปไตย", "библиотека"],
+    "given": {
+      "中华人民共合国": "incorrect DIFFERENT", "대한민국국외의원": "incorrect DIFFERENT", "ประชาธปไตย": "incorrect DIFFERENT",
+      "библотека": "partial TYPO"
+    }
+  },
+  {
+    "name": "a digit is never forgiven",
+    "answers": ["6 December 1978", "article 155.2", "H₂O"],
+    "given": {
+      "6 December 1987": "incorrect DIFFERENT", "06 december 1978": "correct ACCEPTED", "6 Decmber 1978": "partial TYPO",
+      "7 December 1978": "incorrect DIFFERENT", "article 155,2": "correct ACCEPTED", "article 155.3": "incorrect DIFFERENT",
+      "article 1552": "incorrect DIFFERENT", "H2O": "correct ACCEPTED", "H3O": "incorrect DIFFERENT", "h 2 o": "correct ACCEPTED",
+      "٦ December ١٩٧٨": "correct ACCEPTED"
+    }
+  },
+  {
+    "name": "signs say something",
+    "answers": ["C++", "50 %", "a + b", "a ≠ b", "U.S."],
+    "given": {
+      "C": "incorrect DIFFERENT", "c + +": "correct ACCEPTED", "50%": "correct ACCEPTED", "50": "incorrect DIFFERENT",
+      "a - b": "incorrect DIFFERENT", "a+b": "correct ACCEPTED", "a = b": "incorrect DIFFERENT", "a =\u0338 b": "correct ACCEPTED",
+      "US": "correct ACCEPTED", "US.": "correct ACCEPTED"
+    }
+  },
+  {
+    "name": "a list is not a number with decimals",
+    "answers": ["2, 3", "10:30"],
+    "given": { "2,3": "correct ACCEPTED", "2 3": "correct ACCEPTED", "2 y 3": "incorrect DIFFERENT", "23": "incorrect DIFFERENT", "10 30": "correct ACCEPTED", "1030": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "if only punctuation is asked for, it counts",
+    "answers": ["?", "…"],
+    "given": { "?": "correct ACCEPTED", " ? ": "correct ACCEPTED", "？": "correct ACCEPTED", "!": "incorrect DIFFERENT", "??": "incorrect DIFFERENT", "...": "correct ACCEPTED", ".": "incorrect DIFFERENT", "?'": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "another right answer is not the one asked for",
+    "answers": ["voiture"],
+    "validButNotAsked": ["automobile", "véhicule"],
+    "given": {
+      "Automobile": "not-asked NOT_ASKED", "vehicule": "not-asked NOT_ASKED", "autmobile": "not-asked NOT_ASKED",
+      "voitrue": "partial TYPO", "auto": "incorrect DIFFERENT"
+    }
+  },
+  {
+    "name": "what the author says is easily confused is wrong, also if it looks like a slip",
+    "answers": ["où", "effect"],
+    "confusables": [{ "value": "ou", "meaning": "or" }, { "value": "affect", "meaning": "a verb" }],
+    "given": { "ou": "incorrect CONFUSABLE", "Affect": "incorrect CONFUSABLE", "efect": "partial TYPO" }
+  },
+  {
+    "name": "the course says what is another word",
+    "answers": ["poisson"],
+    "course": { "readings": [{ "id": "r", "title": "R", "passages": [{ "id": "1", "text": "Le poison est mortel." }] }] },
+    "given": { "poison": "incorrect ANOTHER_WORD", "poissson": "partial TYPO", "Poison": "incorrect ANOTHER_WORD" }
+  },
+  {
+    "name": "without the course, it looks like a slip",
+    "answers": ["poisson"],
+    "given": { "poison": "partial TYPO" }
+  },
+  {
+    "name": "an example, an introduction and the answer to another exercise say it too",
+    "answers": ["sesenta"],
+    "course": {
+      "readings": [{ "id": "r", "title": "R", "passages": [{ "id": "1", "text": "Uno.", "examples": ["Son setenta."] }] }],
+      "items": [{ "id": "x" }, { "id": "y", "introduction": { "text": "sexenta", "example": "La sedenta." } }],
+      "exercises": [
+        { "id": "y-1", "item": "y", "type": "gap-fill", "level": "complete", "prompt": "?", "text": "[[1]]", "gaps": [["seventa", "sevventa"]] }
+      ]
+    },
+    "given": {
+      "setenta": "incorrect ANOTHER_WORD", "sexenta": "incorrect ANOTHER_WORD", "sedenta": "incorrect ANOTHER_WORD",
+      "seventa": "incorrect ANOTHER_WORD", "seseenta": "partial TYPO", "seesnta": "partial TYPO"
+    }
+  },
+  {
+    "name": "what another exercise asks for is another word, also if only the accent changes",
+    "answers": ["à"],
+    "course": {
+      "items": [{ "id": "x" }, { "id": "y" }],
+      "exercises": [{ "id": "y-1", "item": "y", "type": "short-answer", "level": "recall", "prompt": "?", "answers": ["a"] }]
+    },
+    "given": { "a": "incorrect ANOTHER_WORD", "á": "partial ACCENTS" }
+  },
+  {
+    "name": "an accent that is missing in a reading does not make another word",
+    "answers": ["école"],
+    "course": { "readings": [{ "id": "r", "title": "R", "passages": [{ "id": "1", "text": "ECOLE MATERNELLE. L'ecole est finie." }] }] },
+    "given": { "ecole": "partial ACCENTS" }
+  },
+  {
+    "name": "an author who also accepts a slip does not make a word of it",
+    "answers": ["receive"],
+    "course": {
+      "items": [{ "id": "x" }, { "id": "y" }],
+      "exercises": [{ "id": "y-1", "item": "y", "type": "short-answer", "level": "recall", "prompt": "?", "answers": ["receive", "recieve", "obtain"] }]
+    },
+    "given": { "recieve": "partial TYPO" }
+  },
+  {
+    "name": "the closest of several answers is the solution",
+    "answers": ["the House of Representatives", "Congress"],
+    "given": { "Congres": "partial TYPO", "Congresss": "partial TYPO", "Congrss": "partial TYPO" },
+    "solutions": { "Congres": "Congress", "the House of Lords": "the House of Representatives", "zzz": "the House of Representatives" }
+  },
+  {
+    "name": "exactly",
+    "kind": "exact",
+    "answers": ["x = 5", "Fe²⁺", "\"a\"", "1.000"],
+    "given": {
+      "X=5": "correct ACCEPTED", "x = 5.": "incorrect DIFFERENT", "x = 05": "incorrect DIFFERENT", "x == 5": "incorrect DIFFERENT",
+      "“a”": "correct ACCEPTED", "a": "incorrect DIFFERENT", "fe²⁺": "correct ACCEPTED", "Fe2+": "incorrect DIFFERENT",
+      "1000": "incorrect DIFFERENT", "1 . 000": "correct ACCEPTED"
+    }
+  },
+  {
+    "name": "a formula can be asked for exactly, with its accents",
+    "kind": "exact", "answers": ["así"],
+    "given": { "ASÍ": "correct ACCEPTED", "asi": "incorrect DIFFERENT", "así.": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "a whole number",
+    "kind": "number", "unit": "years",
+    "answers": ["25", "twenty-five"],
+    "given": {
+      "25": "correct ACCEPTED", " 025 ": "correct ACCEPTED", "25 years": "correct ACCEPTED", "25Years": "correct ACCEPTED", "25.": "correct ACCEPTED",
+      "+25": "correct ACCEPTED", "25,0": "correct ACCEPTED", "25.00": "correct ACCEPTED", "２５": "correct ACCEPTED", "-25": "incorrect DIFFERENT",
+      "25 months": "incorrect DIFFERENT", "years": "incorrect DIFFERENT", "2.5": "incorrect DIFFERENT", "250": "incorrect DIFFERENT",
+      "26": "incorrect DIFFERENT", "2 5": "incorrect DIFFERENT", "25 25": "incorrect DIFFERENT", "25!": "incorrect DIFFERENT",
+      "25%": "incorrect DIFFERENT", "Twenty-Five": "correct ACCEPTED", "twenty five": "correct ACCEPTED", "twenty-fve": "incorrect DIFFERENT",
+      "twenty": "incorrect DIFFERENT"
+    }
+  },
+  {
+    "name": "a number in letters can lack an accent, but not have a typing error",
+    "kind": "number", "answers": ["veintitrés", "sesenta"],
+    "given": { "veintitres": "correct ACCEPTED", "setenta": "incorrect DIFFERENT", "sesennta": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "a unit can be on either side, and is not what is asked",
+    "kind": "number", "unit": "m²", "answers": ["30"],
+    "given": { "30 m2": "correct ACCEPTED", "30m²": "correct ACCEPTED", "m² 30": "correct ACCEPTED", "30 m": "incorrect DIFFERENT", "302": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "an answer can have its unit too",
+    "kind": "number", "unit": "€", "answers": ["5 €"],
+    "given": { "5": "correct ACCEPTED", "€5": "correct ACCEPTED", "5 $": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "the thousands can be separated if there is no doubt",
+    "kind": "number", "answers": ["1234567"],
+    "given": {
+      "1.234.567": "correct ACCEPTED", "1,234,567": "correct ACCEPTED", "1 234 567": "correct ACCEPTED", "1'234'567": "correct ACCEPTED",
+      "1\u202f234\u202f567": "correct ACCEPTED", "12,34,567": "correct ACCEPTED", "1.234,567": "incorrect DIFFERENT", "1.234.56": "incorrect DIFFERENT",
+      "1.234.567,0": "correct ACCEPTED", "1,234,567.8": "incorrect DIFFERENT", "123.4567": "incorrect DIFFERENT"
+    }
+  },
+  {
+    "name": "if there is doubt, it is not right",
+    "kind": "number", "answers": ["1000"],
+    "given": { "1.000": "incorrect DIFFERENT", "1,000": "incorrect DIFFERENT", "1 000": "correct ACCEPTED", "1.000,00": "correct ACCEPTED", "1000,0": "correct ACCEPTED", "0.001": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "an answer that can be read in two ways accepts itself",
+    "kind": "number", "answers": ["1.500"],
+    "given": { "1.500": "correct ACCEPTED", "1500": "incorrect DIFFERENT", "1,5": "incorrect DIFFERENT", "1,500": "incorrect DIFFERENT", "1.5": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "the answers say which sign goes before the decimals",
+    "kind": "number", "answers": ["1.500", "1500,0"],
+    "given": { "1500": "correct ACCEPTED", "1,5": "incorrect DIFFERENT", "1.5": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "the texts of the course say it",
+    "kind": "number", "answers": ["1500"],
+    "course": { "readings": [{ "id": "r", "title": "R", "passages": [{ "id": "1", "text": "Article 3.1. The area is 1.234.567,5 km² or 25.000 miles." }] }] },
+    "given": { "1.500": "correct ACCEPTED", "1,500": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "what could be the number of a section says nothing",
+    "kind": "number", "answers": ["1500"],
+    "course": { "readings": [{ "id": "r", "title": "R", "passages": [{ "id": "1", "text": "It is 3.5 metres long. See 12.05.1978 and 1.2.3." }] }] },
+    "given": { "1.500": "incorrect DIFFERENT", "1,500": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "texts that do not agree say nothing",
+    "kind": "number", "answers": ["1500"],
+    "course": { "readings": [{ "id": "r", "title": "R", "passages": [{ "id": "1", "text": "From 3,5 to 3.7 metres." }] }] },
+    "given": { "1.500": "incorrect DIFFERENT", "1,500": "incorrect DIFFERENT", "1500": "correct ACCEPTED" }
+  },
+  {
+    "name": "the app says it before the texts of the course",
+    "kind": "number", "answers": ["1500"], "decimalSign": ",",
+    "course": { "readings": [{ "id": "r", "title": "R", "passages": [{ "id": "1", "text": "It is 3.5 metres long." }] }] },
+    "given": { "1.500": "correct ACCEPTED", "1,500": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "decimals",
+    "kind": "number", "answers": ["0,5", "3.14159"],
+    "given": {
+      "0.5": "correct ACCEPTED", ".5": "correct ACCEPTED", ",50": "correct ACCEPTED", "5": "incorrect DIFFERENT", "0,05": "incorrect DIFFERENT",
+      "00,5": "correct ACCEPTED", "-0,5": "incorrect DIFFERENT", "3,14159": "correct ACCEPTED", "3.1415": "incorrect DIFFERENT", "1/2": "incorrect DIFFERENT"
+    }
+  },
+  {
+    "name": "a factorial is another number",
+    "kind": "number", "answers": ["5!"],
+    "given": { "5!": "correct ACCEPTED", "5 !": "correct ACCEPTED", "5": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "a value that is easily confused with a number",
+    "kind": "number", "answers": ["7"], "confusables": [{ "value": "9", "meaning": "of a Senator" }],
+    "given": { "9": "incorrect CONFUSABLE", "09": "incorrect CONFUSABLE", "9,0": "incorrect CONFUSABLE", "8": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "numbers inside a text",
+    "answers": ["1.234,5 km", "about 2 000 people"],
+    "given": {
+      "1234,5 km": "correct ACCEPTED", "1,234.5 km": "correct ACCEPTED", "12345 km": "incorrect DIFFERENT",
+      "about 2000 people": "correct ACCEPTED", "about 200 people": "incorrect DIFFERENT", "abuot 2000 people": "partial TYPO"
+    }
+  },
+  {
+    "name": "a minus sign says something",
+    "answers": ["f(-x) = -f(x)", "y = -x", "b² − 4ac", "1 - x", "e^-x", "pH = -log[H+]", "x → -∞", "$5", "A -> B"],
+    "given": {
+      "f(-x) = f(x)": "incorrect DIFFERENT", "y = x": "incorrect DIFFERENT", "b² 4ac": "incorrect DIFFERENT", "1x": "incorrect DIFFERENT",
+      "1 x": "incorrect DIFFERENT", "e^x": "incorrect DIFFERENT", "pH = log[H+]": "incorrect DIFFERENT", "x → ∞": "incorrect DIFFERENT",
+      "-$5": "incorrect DIFFERENT", "A > B": "incorrect DIFFERENT",
+      "f(−x)=−f(x)": "correct ACCEPTED", "y = - x": "correct ACCEPTED", "y=-x": "correct ACCEPTED", "b^2-4ac": "correct ACCEPTED",
+      "1-x": "correct ACCEPTED", "1-x.": "correct ACCEPTED", "ph = - log[h+]": "correct ACCEPTED", "x -> -∞": "correct ACCEPTED", "a → b": "correct ACCEPTED"
+    }
+  },
+  {
+    "name": "between variables a hyphen is not a slip",
+    "answers": ["a - b", "x-y"],
+    "given": { "a-b": "correct ACCEPTED", "x - y": "correct ACCEPTED", "a b": "incorrect DIFFERENT", "ab": "incorrect DIFFERENT", "xy": "incorrect DIFFERENT", "x y": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "between two letters of a longer word, it is",
+    "answers": ["a-t-il", "y a-t-il"],
+    "given": { "a t il": "partial HYPHEN", "at-il": "partial HYPHEN", "y a t il": "partial HYPHEN", "a t'il": "partial HYPHEN" }
+  },
+  {
+    "name": "a hyphen at one end of a short word can be a charge, an ending or a minus sign",
+    "answers": ["AB-", "Cl-", "-s", "-x", "O2-", "-ment", "pre-"],
+    "given": {
+      "ab-": "correct ACCEPTED", "AB": "partial HYPHEN", "cl": "partial HYPHEN", "s": "partial HYPHEN", "x": "partial HYPHEN", "o2": "partial HYPHEN",
+      "AB+": "incorrect DIFFERENT", "ment": "correct ACCEPTED", "pre": "correct ACCEPTED", "Cl⁻": "correct ACCEPTED"
+    }
+  },
+  { "name": "a hyphen that is not needed there", "answers": ["B"], "given": { "B-": "partial HYPHEN", "B+": "incorrect DIFFERENT" } },
+  {
+    "name": "a dash that separates says nothing",
+    "answers": ["Paris - Lyon", "Castilla-La Mancha"],
+    "given": { "Paris, Lyon": "correct ACCEPTED", "paris — lyon": "correct ACCEPTED", "- Paris Lyon": "correct ACCEPTED", "Castilla - La Mancha.": "correct ACCEPTED", "Castilla La Mancha": "partial HYPHEN" }
+  },
+  {
+    "name": "signs of two characters",
+    "answers": ["a = b", "x ≥ 5", "c := 3", "d ≠ e"],
+    "given": {
+      "a != b": "incorrect DIFFERENT", "a := b": "incorrect DIFFERENT", "a ≠ b": "incorrect DIFFERENT", "x >= 5": "correct ACCEPTED", "x > 5": "incorrect DIFFERENT",
+      "c = 3": "incorrect DIFFERENT", "d != e": "correct ACCEPTED", "d = e": "incorrect DIFFERENT"
+    }
+  },
+  {
+    "name": "what a keyboard lacks can be typed in another way",
+    "answers": ["E = mc²", "Ca²⁺", "XIXᵉ siècle", "2½", "2 × 3", "10⁻⁵", "final"],
+    "given": {
+      "E=mc^2": "correct ACCEPTED", "E = mc2": "incorrect DIFFERENT", "Ca2+": "correct ACCEPTED", "Ca+": "incorrect DIFFERENT", "xixe siècle": "correct ACCEPTED",
+      "2 1/2": "correct ACCEPTED", "21/2": "incorrect DIFFERENT", "2*3": "correct ACCEPTED", "2·3": "correct ACCEPTED", "2 3": "incorrect DIFFERENT",
+      "10^-5": "correct ACCEPTED", "10^5": "incorrect DIFFERENT", "ﬁnal": "correct ACCEPTED"
+    }
+  },
+  {
+    "name": "but not where everything is asked for exactly",
+    "kind": "exact",
+    "answers": ["x^2", "x ≥ 5", "$5", "2.0"],
+    "given": { "5$": "incorrect DIFFERENT", "2": "incorrect DIFFERENT", "X^2": "correct ACCEPTED", "x²": "incorrect DIFFERENT", "x >= 5": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "a Roman numeral is a number",
+    "answers": ["siglo XVIII", "Louis XXIII", "civil"],
+    "given": { "siglo XVII": "incorrect DIFFERENT", "siglo xviii": "correct ACCEPTED", "siglo XXIII": "incorrect DIFFERENT", "Louis XXII": "incorrect DIFFERENT", "sigllo XVIII": "partial TYPO", "civvil": "partial TYPO" }
+  },
+  {
+    "name": "a section is not a quantity",
+    "answers": ["Article 5.1", "Python 3.1", "v1.0", "5 €", "50 %"],
+    "given": {
+      "Article 5.10": "incorrect DIFFERENT", "Python 3.10": "incorrect DIFFERENT", "v1": "incorrect DIFFERENT", "article 5.1": "correct ACCEPTED",
+      "5,00 €": "correct ACCEPTED", "€5.00": "correct ACCEPTED", "€ 5": "correct ACCEPTED", "50.0 %": "correct ACCEPTED", "5,10 €": "incorrect DIFFERENT"
+    }
+  },
+  {
+    "name": "the number of a section does not say how decimals are written",
+    "answers": ["50.000 habitantes"],
+    "course": { "readings": [{ "id": "r", "title": "R", "passages": [{ "id": "1", "text": "El artículo 9.3, a las 10.30 horas." }] }] },
+    "given": { "50 habitantes": "incorrect DIFFERENT", "50000 habitantes": "incorrect DIFFERENT", "50.000 habitantes": "correct ACCEPTED" }
+  },
+  {
+    "name": "a percentage does",
+    "answers": ["50.000 habitantes"],
+    "course": { "readings": [{ "id": "r", "title": "R", "passages": [{ "id": "1", "text": "El artículo 9.3 dice que es el 12,5 %." }] }] },
+    "given": { "50 habitantes": "incorrect DIFFERENT", "50000 habitantes": "correct ACCEPTED", "50 000 habitantes": "correct ACCEPTED" }
+  },
+  {
+    "name": "accents, hyphens and the unit of a number",
+    "kind": "number",
+    "unit": "años",
+    "answers": ["16", "dieciséis", "treinta-y-seis"],
+    "given": {
+      "dieciseis": "correct ACCEPTED", "dieciseis años": "correct ACCEPTED", "dieciséis anos": "correct ACCEPTED", "treinta y seis años": "correct ACCEPTED",
+      "diecisei años": "incorrect DIFFERENT", "17 años": "incorrect DIFFERENT"
+    }
+  },
+  {
+    "name": "punctuation around a list",
+    "answers": ["artículos 14, 15 y 16", "2, 3", "x = -5"],
+    "given": { "artículos 14,15 y 16": "correct ACCEPTED", "artículos 14,15 y 16.": "correct ACCEPTED", "2,3.": "correct ACCEPTED", "(2,3)": "correct ACCEPTED", "x = - 5.": "correct ACCEPTED", "artículos 14 y 16": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "abbreviations with spaces and without them",
+    "answers": ["10:30 a. m.", "J. K. Rowling", "Washington, D. C.", "44 a. C.", "EE. UU."],
+    "given": {
+      "10:30 am": "correct ACCEPTED", "10:30 a.m": "correct ACCEPTED", "10:30 pm": "incorrect DIFFERENT", "JK Rowling": "correct ACCEPTED", "J.K. Rowling": "correct ACCEPTED",
+      "Washington DC": "correct ACCEPTED", "44 aC": "correct ACCEPTED", "44 dC": "incorrect DIFFERENT", "EEUU": "correct ACCEPTED", "EE.UU.": "correct ACCEPTED"
+    }
+  },
+  {
+    "name": "the two signs of a degree",
+    "answers": ["n.º 5", "45°", "1.º"],
+    "given": { "n° 5": "correct ACCEPTED", "nº5": "correct ACCEPTED", "45º": "correct ACCEPTED", "45": "incorrect DIFFERENT", "1°": "correct ACCEPTED", "1º": "correct ACCEPTED" }
+  },
+  {
+    "name": "signs of other scripts",
+    "answers": ["ארה״ב", "צ׳ק", "תל־אביב", "كتاب", "paral·lel", "น้ำ"],
+    "given": {
+      "ארה\"ב": "correct ACCEPTED", "צ'ק": "correct ACCEPTED", "תל-אביב": "correct ACCEPTED", "كتــاب": "correct ACCEPTED", "paraŀlel": "correct ACCEPTED",
+      "paral lel": "partial HYPHEN", "parallel": "partial HYPHEN", "น้ํา": "correct ACCEPTED"
+    }
+  },
+  {
+    "name": "capital letters that are written in another way",
+    "answers": ["İstanbul", "Straße", "iyi", "Messe"],
+    "trains": "accents",
+    "given": { "istanbul": "correct ACCEPTED", "STRASSE": "correct ACCEPTED", "İYİ": "correct ACCEPTED", "strasse": "partial ACCENTS", "MESSE": "correct ACCEPTED", "Strase": "partial TYPO" }
+  },
+  {
+    "name": "scripts that do not need spaces",
+    "answers": ["おちゃをのみます", "我 是 学生"],
+    "given": { "おちゃ を のみます": "correct ACCEPTED", "我是学生": "correct ACCEPTED", "我是学生。": "correct ACCEPTED", "我是老师": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "a word of four letters is another word",
+    "answers": ["three", "perro", "queso", "world"],
+    "given": { "tree": "incorrect DIFFERENT", "pero": "incorrect DIFFERENT", "word": "incorrect DIFFERENT", "threee": "partial TYPO", "quueso": "partial TYPO", "wolrd": "partial TYPO" }
+  },
+  {
+    "name": "a date with other separators",
+    "answers": ["12/05/1978"],
+    "given": { "12-05-1978": "correct ACCEPTED", "12.5.1978": "correct ACCEPTED", "05/12/1978": "incorrect DIFFERENT", "12/05/1979": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "an abbreviation without its periods, with its spaces or without them",
+    "answers": ["EE. UU.", "J. K. Rowling", "siglo V a. C.", "z. B.", "и т. д.", "Ph. D.", "U.S.A."],
+    "given": {
+      "EE UU": "correct ACCEPTED", "J K Rowling": "correct ACCEPTED", "JK Rowling": "correct ACCEPTED", "siglo V a C": "correct ACCEPTED", "siglo V aC": "correct ACCEPTED",
+      "z B": "correct ACCEPTED", "zB": "correct ACCEPTED", "и т д": "correct ACCEPTED", "PhD": "correct ACCEPTED", "U S A": "correct ACCEPTED", "USA": "correct ACCEPTED"
+    }
+  },
+  { "name": "a list of letters is not an abbreviation", "answers": ["A, B, C", "Plan A. B", "il y a"], "given": { "A. B. C.": "correct ACCEPTED", "Plan AB": "incorrect DIFFERENT", "il ya": "incorrect DIFFERENT", "ABC": "incorrect DIFFERENT" } },
+  {
+    "name": "an abbreviation and a hyphen",
+    "answers": ["52 av. J.-C.", "J.-P. Sartre", "9 a.m.-5 p.m.", "U.S.-China relations"],
+    "given": {
+      "52 av J-C": "correct ACCEPTED", "52 av. JC": "correct ACCEPTED", "J-P Sartre": "correct ACCEPTED", "JP Sartre": "correct ACCEPTED", "J.P. Sartre": "correct ACCEPTED",
+      "9am-5pm": "correct ACCEPTED", "9 a.m. - 5 p.m.": "correct ACCEPTED", "US-China relations": "correct ACCEPTED", "US China relations": "partial HYPHEN"
+    }
+  },
+  {
+    "name": "the dash of what somebody says",
+    "answers": ["¡Hola!", "¿Vienes?", "«Oui»", "No, gracias.", "Je ne sais pas.", "¿Qué quieres? Nada. No sé."],
+    "given": {
+      "-¡Hola!": "correct ACCEPTED", "–¿Vienes?": "correct ACCEPTED", "- «Oui»": "correct ACCEPTED", "-No, gracias": "correct ACCEPTED", "-je ne sais pas": "correct ACCEPTED",
+      "–¿Qué quieres? –Nada. –No sé.": "correct ACCEPTED"
+    }
+  },
+  {
+    "name": "endings after a word",
+    "answers": ["der Hund, -e", "-ar, -er, -ir", "-No, gracias", "walk, -ing"],
+    "given": {
+      "der Hund -e": "correct ACCEPTED", "der Hund (-e)": "correct ACCEPTED", "der Hund e": "partial HYPHEN", "-ar -er -ir": "correct ACCEPTED", "ar, er, ir": "partial HYPHEN",
+      "no gracias": "correct ACCEPTED", "walk -ing": "correct ACCEPTED"
+    }
+  },
+  {
+    "name": "zeros at the end of the decimals, in words",
+    "answers": ["2,50 euros", "10.00 dollars", "1,80 m", "20.0 °C", "x = 0.50", "5.10 Conclusions", "Section 7.10", "iOS 17.0"],
+    "given": {
+      "2,5 euros": "incorrect DIFFERENT", "10 dollars": "incorrect DIFFERENT", "1,8 m": "incorrect DIFFERENT", "20 °C": "correct ACCEPTED", "x = 0.5": "incorrect DIFFERENT",
+      "Section 7.1": "incorrect DIFFERENT", "iOS 17": "incorrect DIFFERENT", "2,05 euros": "incorrect DIFFERENT"
+    }
+  },
+  {
+    "name": "punctuation after a number in letters",
+    "kind": "number", "unit": "years", "answers": ["16", "sixteen", "twenty-six", "twenty six", "5!"],
+    "given": {
+      "sixteen!": "correct ACCEPTED", "(sixteen)": "correct ACCEPTED", "twenty six,": "correct ACCEPTED", "16 years!": "correct ACCEPTED", "(16 years)": "correct ACCEPTED", "(16)": "correct ACCEPTED",
+      "16!": "incorrect DIFFERENT", "5": "incorrect DIFFERENT", "5!": "correct ACCEPTED"
+    }
+  },
+  { "name": "two scripts in the same text", "answers": ["我喜欢iPhone手机", "X光", "A 型"], "given": { "我喜欢 iPhone 手机": "correct ACCEPTED", "x 光": "correct ACCEPTED", "A型": "correct ACCEPTED", "B型": "incorrect DIFFERENT" } },
+  {
+    "name": "a list of numbers with a slip, or without its commas",
+    "answers": ["artículos 14, 15 y 16", "100, 200, 300", "14, 15 and 16"],
+    "given": {
+      "articulos 14,15 y 16": "partial ACCENTS", "100 200 300": "correct ACCEPTED", "100,200,300": "correct ACCEPTED", "100200300": "incorrect DIFFERENT", "14,15, and 16": "correct ACCEPTED",
+      "14.15 and 16": "incorrect DIFFERENT"
+    }
+  },
+  { "name": "a number is not a list", "answers": ["1,500", "100 200 300"], "given": { "1, 500": "correct ACCEPTED", "1 500": "incorrect DIFFERENT", "100200300": "correct ACCEPTED" } },
+  {
+    "name": "what people type for a formula",
+    "answers": ["Ca²⁺", "SO₄²⁻", "Na⁺", "6.02 × 10²³", "10⁻³", "A ↔ B", "2 · 3", "aᵐ", "2ⁿ", "eˣ", "Mᵐᵉ", "1ᵉʳ"],
+    "given": {
+      "Ca^2+": "correct ACCEPTED", "Ca²+": "correct ACCEPTED", "SO4^2-": "correct ACCEPTED", "SO42-": "correct ACCEPTED", "SO4-": "incorrect DIFFERENT", "Na^+": "correct ACCEPTED", "Na": "incorrect DIFFERENT",
+      "6.02 x 10^23": "correct ACCEPTED", "6.02x10^23": "correct ACCEPTED", "6.02 10^23": "incorrect DIFFERENT", "10^(-3)": "correct ACCEPTED", "A <-> B": "correct ACCEPTED", "2 x 3": "correct ACCEPTED",
+      "a^m": "correct ACCEPTED", "am": "incorrect DIFFERENT", "2^n": "correct ACCEPTED", "2n": "incorrect DIFFERENT", "e^x": "correct ACCEPTED", "Mme": "correct ACCEPTED", "1er": "correct ACCEPTED"
+    }
+  },
+  {
+    "name": "in a formula every hyphen is a minus sign",
+    "answers": ["-cos(x) + C", "mc² - 4", "sin x − cos x", "ingresos − gastos", "y = log a - log b"],
+    "given": {
+      "cos(x) + C": "incorrect DIFFERENT", "-cos x + C": "correct ACCEPTED", "mc^2-4": "correct ACCEPTED", "mc² 4": "incorrect DIFFERENT", "sin x - cos x": "correct ACCEPTED", "sin x cos x": "incorrect DIFFERENT",
+      "ingresos - gastos": "correct ACCEPTED", "ingresos gastos": "incorrect DIFFERENT", "y=log a-log b": "correct ACCEPTED", "y = log a log b": "incorrect DIFFERENT"
+    }
+  },
+  {
+    "name": "and its brackets say something if there is an operation inside",
+    "answers": ["y = 2(x + 1)", "1/(x+1) = 3", "z = sen(x)", "(a + b)²", "(a + b) × c", "(p + q)"],
+    "given": {
+      "y = 2x + 1": "incorrect DIFFERENT", "y=2(x+1)": "correct ACCEPTED", "1/x+1 = 3": "incorrect DIFFERENT", "z = sen x": "correct ACCEPTED", "a + b²": "incorrect DIFFERENT", "(a+b)^2": "correct ACCEPTED",
+      "a + b × c": "incorrect DIFFERENT", "p + q": "correct ACCEPTED"
+    }
+  },
+  {
+    "name": "the prime of a derivative",
+    "answers": ["f'(x) = 2x", "y' = y", "A' ∪ B", "g''", "l'"],
+    "given": { "f(x) = 2x": "incorrect DIFFERENT", "f''(x) = 2x": "incorrect DIFFERENT", "f’(x)=2x": "correct ACCEPTED", "y = y": "incorrect DIFFERENT", "A ∪ B": "incorrect DIFFERENT", "g'": "incorrect DIFFERENT", "g″": "correct ACCEPTED", "l": "partial HYPHEN" }
+  },
+  { "name": "names with a letter and a number", "answers": ["vitamin B-12", "3-D", "x-5"], "given": { "vitamin b12": "partial HYPHEN", "3d": "partial HYPHEN", "x5": "incorrect DIFFERENT" } },
+  { "name": "other dates", "answers": ["12.05.1978", "12/05/78"], "given": { "12. 5. 1978": "correct ACCEPTED", "12-05-78": "correct ACCEPTED", "12.05.78": "incorrect DIFFERENT" } },
+  {
+    "name": "a hyphen between long words is usual also in a formula",
+    "answers": ["ex-president = former president", "Jean-Paul + Marie", "Wi-Fi 6 + Bluetooth", "un T-shirt de 2 m²", "MnO₄⁻", "9 a. m. - 5 p. m."],
+    "given": {
+      "ex president = former president": "partial HYPHEN", "Jean Paul + Marie": "partial HYPHEN", "Wi Fi 6 + Bluetooth": "partial HYPHEN", "un T shirt de 2 m²": "partial HYPHEN", "MnO₄": "incorrect DIFFERENT",
+      "9 am - 5 pm": "correct ACCEPTED", "9 a.m. - 5 p.m.": "correct ACCEPTED"
+    }
+  },
+  { "name": "a letter and a number with spaces are an operation", "answers": ["X - 5", "N - 1"], "given": { "X5": "incorrect DIFFERENT", "N1": "incorrect DIFFERENT", "x-5": "correct ACCEPTED" } },
+  {
+    "name": "a letter that is written with two is not a wrong accent",
+    "trains": "accents", "answers": ["Füße", "œcuménique"],
+    "given": {
+      "Füsse": "partial ACCENTS", "oecuménique": "partial ACCENTS", "Fusse": "incorrect ACCENTS", "Fuße": "incorrect ACCENTS",
+      "oecumenique": "incorrect ACCENTS", "œcumenique": "incorrect ACCENTS"
+    }
+  },
+  {
+    "name": "nor a slip can take away the letter with the accent, if it is what the exercise trains",
+    "trains": "accents", "answers": ["bibliothèque"],
+    "given": {
+      "bibliothque": "incorrect ACCENTS", "bibliothéque": "incorrect ACCENTS", "bibliotheque": "incorrect ACCENTS",
+      "bibliothèqe": "partial TYPO", "bibliohtèque": "partial TYPO"
+    }
+  },
+  {
+    "name": "a number in letters is right or wrong",
+    "kind": "number", "answers": ["twenty five", "veintitrés"],
+    "given": {
+      "twenty-five": "correct ACCEPTED", "veintitres": "correct ACCEPTED",
+      "twenty fiv": "incorrect DIFFERENT", "thirty five": "incorrect DIFFERENT", "twenty": "incorrect DIFFERENT"
+    }
+  },
+  {
+    "name": "the language of the course says how numbers are written, if nothing else does",
+    "kind": "number", "answers": ["1000", "2,500"], "course": { "language": "en-GB" },
+    "given": { "1,000": "correct ACCEPTED", "1.000": "incorrect DIFFERENT", "2500": "correct ACCEPTED", "2.5": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "the same with a comma",
+    "kind": "number", "answers": ["1000"], "course": { "language": "de" },
+    "given": { "1.000": "correct ACCEPTED", "1,000": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "in Switzerland it is not as in Germany",
+    "kind": "number", "answers": ["1000"], "course": { "language": "de-CH" },
+    "given": { "1.000": "incorrect DIFFERENT", "1,000": "incorrect DIFFERENT", "1'000": "correct ACCEPTED" }
+  },
+  {
+    "name": "in Spanish it depends on the country",
+    "kind": "number", "answers": ["1000"], "course": { "language": "es" },
+    "given": { "1.000": "incorrect DIFFERENT", "1,000": "incorrect DIFFERENT", "1 000": "correct ACCEPTED" }
+  },
+  {
+    "name": "what the course shows goes before what its language says",
+    "kind": "number", "answers": ["1000"],
+    "course": { "language": "en", "readings": [{ "id": "r", "title": "R", "passages": [{ "id": "1", "text": "It has 2.500.000 people." }] }] },
+    "given": { "1.000": "correct ACCEPTED", "1,000": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "a word that the course stopped using is still a word",
+    "answers": ["poisson"],
+    "course": {
+      "version": "2027-02-01",
+      "readings": [{ "id": "r", "title": "R", "passages": [{ "id": "1", "text": "Le venin est mortel." }] }],
+      "changes": [{
+        "id": "c", "kind": "correction", "since": "2027-02-01", "reading": "r",
+        "passages": [{ "id": "1", "before": "Le poison est mortel." }]
+      }]
+    },
+    "given": { "poison": "incorrect ANOTHER_WORD", "poissson": "partial TYPO" }
+  },
+  {
+    "name": "if a sign is what is asked for, it is asked for exactly",
+    "kind": "exact", "answers": ["A-", "Cl-", "n!", "f'(x)", "[0, 1)", "Co"],
+    "given": {
+      "a-": "correct ACCEPTED", "A−": "correct ACCEPTED", "f’( x )": "correct ACCEPTED", "CO": "correct ACCEPTED",
+      "A": "incorrect DIFFERENT", "Cl": "incorrect DIFFERENT", "n": "incorrect DIFFERENT", "f(x)": "incorrect DIFFERENT",
+      "(0, 1]": "incorrect DIFFERENT", "0, 1": "incorrect DIFFERENT"
+    }
+  }
+]

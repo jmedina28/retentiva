@@ -8,8 +8,8 @@
  *
  *   node tools/mutate.mjs [the name of a module, or a text that the name of the fault has to include]
  *
- * It covers the course, the history and the calendar. The `validate` program and what is exported to JavaScript have
- * their own tests, and no faults here.
+ * It covers the course, the history, the calendar and grading. The `validate` program and what is exported to
+ * JavaScript have their own tests, and no faults here.
  *
  * Compiling one copy per fault would take half an hour. Instead, a single copy is compiled with every fault inside,
  * each one switched off, and the tests run once per fault with that one switched on. Several processes share the
@@ -20,8 +20,10 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { GRADING_FAULTS } from './grading-faults.mjs';
 import { MEMORY_FAULTS } from './memory-faults.mjs';
 import { PROGRESS_FAULTS } from './progress-faults.mjs';
+import { TEXT_FAULTS } from './text-faults.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const ONLY = process.argv[2] ?? '';
@@ -103,7 +105,15 @@ const COURSE_FAULTS = [
     'types.elementNames.filter { it !in byType.except }',
     'types.elementNames.toList()',
   ],
-  ['with an unknown type nothing else is checked', 'ShapeChecker', 'known += value.keys', 'return'],
+  [
+    'with an unknown type nothing else is checked', 'ShapeChecker',
+    'unknownType(value[TYPE], accepted)',
+    '{ unknownType(value[TYPE], accepted); return }',
+  ],
+  ['a set of texts takes nothing as new', 'ByText', '(text !in this)', 'false'],
+  ['keys of several texts can be mistaken for one another', 'ByText', '"${it.length}:$it"', 'it'],
+  ['a place loses what was marked inside it', 'JsonParser', 'get(step) ?: Bookmark()', 'Bookmark()'],
+  ['what a phase changes is lost', 'Constraints', 'written.entries', 'written.entries.drop(written.size)'],
   [
     'an unknown type is not reported', 'ShapeChecker',
     'fail(ProblemKind.UNKNOWN_TYPE, found + "Must be ${choiceOf(accepted)}")',
@@ -212,8 +222,8 @@ const COURSE_FAULTS = [
   ['the contents of a file that was not read seem not to exist', 'Validator', '!result.isWhole', 'false'],
   [
     'an item seems to have no exercises when a file was not read', 'Validator',
-    'null !in asked && result.isWhole',
-    'null !in asked',
+    '!isSomeItemUnknown && result.isWhole',
+    '!isSomeItemUnknown',
   ],
   [
     'a grader seems to be missing when the main file was not read', 'Validator',
@@ -248,7 +258,11 @@ const COURSE_FAULTS = [
     'wellFormed',
   ],
   ['what is broken is also reported as missing', 'Validator', 'id in brokenIds', 'false'],
-  ['what has no known identifier is also reported as missing', 'Validator', 'null in brokenIds', 'false'],
+  [
+    'what has no known identifier is also reported as missing', 'Validator',
+    'broken.any { it.text("id") == null }',
+    'false',
+  ],
   [
     'the section of a mock exam need not exist', 'Validator',
     'mustExist(sections, part.section, result.place("mockExams", n) + listOf("from", m, "section"))',
@@ -287,12 +301,16 @@ const COURSE_FAULTS = [
   ['a retired item must meet the same demands', 'Validator', 'if (item.retired == true) return@forEachIndexed', 'Unit'],
   ['an item can name any passage', 'Validator', 'passages?.containsKey(id) != true', 'false'],
   ['an item can name a passage and no reading', 'Validator', 'item.reading == null', 'false'],
-  ['an item needs no exercises', 'Validator', 'item.id !in asked && null !in asked && result.isWhole', 'false'],
+  [
+    'an item needs no exercises', 'Validator',
+    'item.id !in asked && !isSomeItemUnknown && result.isWhole',
+    'false',
+  ],
   ['a retired exercise counts as one in use', 'Validator', 'it.retired != true', 'true'],
   [
     'an item whose exercise is broken seems to have none', 'Validator',
     'result.broken["exercises"].orEmpty().map { it.text("item") }',
-    'emptyList()',
+    'emptyList<String?>()',
   ],
   ['the item of an exercise need not exist', 'Validator', 'mustExist(items, exercise.item, place + "item")', 'Unit'],
   [
@@ -316,8 +334,8 @@ const COURSE_FAULTS = [
   ['a dictation needs no grader', 'Validator', 'task.answerKind == AnswerKind.DICTATION', 'false'],
   [
     'a grader seems to be missing when the rules are broken', 'Validator',
-    'isGradedByLanguage && areRulesKnown',
-    'isGradedByLanguage',
+    'isGradedByLanguage(task) && areRulesKnown',
+    'isGradedByLanguage(task)',
   ],
   [
     'an exercise can lack the citation that is required', 'Validator',
@@ -344,7 +362,7 @@ const COURSE_FAULTS = [
     'if (found == null) next = byId[next.parent]',
     'next = null',
   ],
-  ['the rules of a section are forgotten after the first time', 'Validator', 'known[next?.id]', 'null'],
+  ['the rules of a section are forgotten after the first time', 'Validator', 'known[it.id]?.value', 'null'],
   ['the rules of a section do not count', 'Validator', 'byId[section]', 'null'],
   [
     'something can point to a citation that is not there', 'Validator',
@@ -404,8 +422,8 @@ const COURSE_FAULTS = [
   ],
   [
     'two readings with the same identifier are looked into', 'Validator',
-    'all.associateBy(idOf) - repeatedIds',
-    'all.associateBy(idOf)',
+    'all.filter { idOf(it) !in repeatedIds }',
+    'all',
   ],
   [
     'with two equal sections the rules are known', 'Validator',
@@ -432,7 +450,17 @@ const COURSE_FAULTS = [
     'false',
   ],
   ['there can be a single option', 'Validator', 'task.options.size == 1', 'false'],
-  ['two options can be the same', 'Validator', 'task.options.map { it.text }.repeated()', 'emptyList<Int>()'],
+  [
+    'two options can be the same', 'Validator',
+    'task.options.map { WrittenText(it.text).look }.repeated()',
+    'emptyList<Int>()',
+  ],
+  [
+    'nothing has to be wrong in a false statement', 'Validator',
+    'task.wrongWords != null && task.wrongWords == task.correctWords',
+    'false',
+  ],
+  ['the changed word can be the original one', 'Validator', 'task.wrongWord == task.correctWord', 'false'],
   ['the wrong words need not be in the statement', 'Validator', 'task.wrongWords !in task.statement', 'false'],
   [
     'a true statement can have wrong words', 'Validator',
@@ -445,8 +473,8 @@ const COURSE_FAULTS = [
     '(task.wrongWords != null)',
   ],
   ['a short answer needs no answers', 'Validator', 'task.answers.isEmpty()', 'false'],
-  ['an answer can be empty', 'Validator', 'task.answers.any { it.isBlank() }', 'false'],
-  ['a gap can accept an empty answer', 'Validator', 'accepted.any { it.isBlank() }', 'false'],
+  ['an answer can be empty', 'Validator', 'task.answers.any(::isNothing)', 'false'],
+  ['a gap can accept an empty answer', 'Validator', 'accepted.any(::isNothing)', 'false'],
   [
     'there can be options for gaps that do not exist', 'Validator',
     'task.gapOptions.orEmpty().size > task.gaps.size',
@@ -457,6 +485,40 @@ const COURSE_FAULTS = [
     'task.pairs != null && (task.categories != null || task.entries != null)',
     'false',
   ],
+  [
+    'the changed word can be a part of another', 'Validator',
+    'placesOf(task.wrongWord, task.text).take(2).count()',
+    '1',
+  ],
+  [
+    'the changed word can be twice in the text', 'Validator',
+    'placesOf(task.wrongWord, task.text).take(2).count()',
+    'placesOf(task.wrongWord, task.text).take(1).count()',
+  ],
+  ['an exercise can have any number of parts', 'Validator', 'count > MOST_PARTS', 'false'],
+  ['a thousand parts are too many', 'Validator', 'count > MOST_PARTS', 'count >= MOST_PARTS'],
+  ['the right of a pair can be empty', 'Validator', 'isNothing(pair.right)', 'false'],
+  ['two categories can have the same name', 'Validator', 'task.categories.repeated()', 'emptyList<Int>()'],
+  ['a category can have no name', 'Validator', 'isNothing(category)', 'false'],
+  ['parts that moved are not mentioned', 'PublishedComparison', 'displaced.isEmpty()', 'true'],
+  [
+    'a retired exercise can have moved parts', 'PublishedComparison',
+    'one.retired != true && partsOf(one.task).isNotEmpty()',
+    'partsOf(one.task).isNotEmpty()',
+  ],
+  [
+    'a new part in its place has moved', 'PublishedComparison',
+    'part != now.getOrNull(n) && part in still',
+    'part != now.getOrNull(n)',
+  ],
+  ['parts that stay have moved', 'PublishedComparison', 'part != now.getOrNull(n) && part in still', 'part in still'],
+  [
+    'only whole exercises have parts', 'PublishedComparison',
+    'task.questions.associateByText({ it.id }) { partsOf(it.task)[""].orEmpty() }.filterValues { it.isNotEmpty() }',
+    'emptyMap<String, List<String>>()',
+  ],
+  ['the capital letter of a part matters', 'PublishedComparison', 'plain(it.left)', 'it.left'],
+  ['the parts of another course have moved', 'PublishedComparison', 'published.id != now.id', 'false'],
   ['the changed word can be missing', 'Validator', 'task.wrongWord !in task.text', 'false'],
   ['a match needs no pairs', 'Validator', 'task.pairs.isEmpty()', 'false'],
   [
@@ -480,7 +542,7 @@ const COURSE_FAULTS = [
       'the same identifier")',
     'Unit',
   ],
-  ['a gap can lack its mark', 'Validator', 'n + 1 !in marked', 'false'],
+  ['a gap can lack its mark', 'Validator', '"${n + 1}" !in marked', 'false'],
   ['a mark can lack its gap', 'Validator', 'mark - 1 !in task.gaps.indices', 'false'],
   [
     'the options of a gap need not include its answer', 'Validator',
@@ -519,7 +581,7 @@ const COURSE_FAULTS = [
   [
     'what is broken seems to be gone', 'PublishedComparison',
     'result.broken[list].orEmpty().map { it.text("id") }',
-    'emptyList()',
+    'emptyList<String?>()',
   ],
   ['what has no known identifier seems to be gone', 'PublishedComparison', '.takeIf { null !in it }', ''],
   [
@@ -529,7 +591,7 @@ const COURSE_FAULTS = [
   ],
   [
     'a question can disappear', 'PublishedComparison',
-    'questions[exercise.id].orEmpty() - exercise.questionIds()',
+    'questions[exercise.id].orEmpty().filter { it !in kept }',
     'emptyList<String>()',
   ],
   ['an exercise can ask about another item', 'PublishedComparison', 'old.item != exercise.item', 'false'],
@@ -541,7 +603,7 @@ const COURSE_FAULTS = [
   ['two questions can exchange their identifiers', 'PublishedComparison', 'published.formerIdOf(exercise)', 'null'],
   [
     'an exchange is not noticed if the prompt is the same', 'PublishedComparison',
-    'everything.leftByAnother(now, exercise.item)',
+    'everything.leftByAnother(now.key, exercise.item)',
     'null',
   ],
   ['a prompt without words is enough', 'PublishedComparison', 'now.prompt.isEmpty()', 'false'],
@@ -609,7 +671,7 @@ const COURSE_FAULTS = [
   ],
   [
     'an answer that several rows had can have moved', 'PublishedComparison',
-    'ownerOf[answer]?.single()',
+    'ownerOf[answer]?.singleOrNull()',
     'old.entries.firstOrNull { it.value == answer }?.key',
   ],
   ['an answer that another row still has has moved', 'PublishedComparison', 'new[owner] != answer', 'true'],
@@ -635,8 +697,8 @@ const COURSE_FAULTS = [
   ],
   [
     'another column does not make another question', 'PublishedComparison',
-    'if (hasRows) course.items.associate { it.id to it.extra?.toString() } else emptyMap()',
-    'emptyMap()',
+    'if (hasRows) course.items.associateByText { it.id } else emptyMap()',
+    'emptyMap<String, Item>()',
   ],
   ['a question with another identifier is not found', 'PublishedComparison', 'idNow != null', 'false'],
   [
@@ -675,18 +737,18 @@ const COURSE_FAULTS = [
   ['a text can change without saying so', 'PublishedComparison', 'reading.passages[index].text == old.text', 'true'],
   [
     'recording the change is not enough', 'PublishedComparison',
-    'Triple(reading.id, old.id, old.text) in recorded',
+    'keyOf(reading.id, old.id, old.text) in recorded',
     'false',
   ],
   [
     'a change can be recorded for another reading', 'PublishedComparison',
-    'Triple(reading.id, old.id, old.text) in recorded',
-    'recorded.any { it.second == old.id && it.third == old.text }',
+    'keyOf(reading.id, old.id, old.text) in recorded',
+    'recorded.any { it.endsWith(keyOf(old.id, old.text)) }',
   ],
   [
     'a change can record another text', 'PublishedComparison',
-    'Triple(reading.id, old.id, old.text) in recorded',
-    'recorded.any { it.first == reading.id && it.second == old.id }',
+    'keyOf(reading.id, old.id, old.text) in recorded',
+    'recorded.any { it.startsWith(keyOf(reading.id, old.id)) }',
   ],
   ['an old change can record a new one', 'PublishedComparison', 'change.since > before.version', 'true'],
   ['a published change can be edited', 'PublishedComparison', 'old != change', 'false'],
@@ -748,7 +810,7 @@ const COURSE_FAULTS = [
   ['two rows can be the same question', 'Spreadsheet', 'earlier != row.number', 'false'],
   ['misspelled titles become a question', 'Spreadsheet', 'isUntitled && first.hasMisspelledTitles', 'false'],
   ['an extra column needs no name', 'Spreadsheet', '"" in extras', 'false'],
-  ['two extra columns can have the same name', 'Spreadsheet', 'extras.toSet().size < extras.size', 'false'],
+  ['two extra columns can have the same name', 'Spreadsheet', 'extras.toTextSet().size < extras.size', 'false'],
   ['a question can give an empty identifier', 'Spreadsheet', 'id.isEmpty()', 'false'],
   ['a name can give an empty identifier', 'Spreadsheet', 'findings.isEmpty() && courseId.isEmpty()', 'false'],
   [
@@ -915,13 +977,46 @@ const COURSE_FAULTS = [
   ['a space after a quotation mark counts', 'Table', `text.getOrNull(n + 1) == ' ' && separator != ' '`, 'false'],
   ['every cell with several lines is suspicious', 'Table', 'lines > 1 && separator in cell', 'lines > 1'],
   ['every cell with the separator is suspicious', 'Table', 'lines > 1 && separator in cell', 'separator in cell'],
+  // What an exercise says of an answer
+  [
+    'what is not asked for can be asked for', 'Validator',
+    'wrong(listOf("validButNotAsked", n), "It is also one of the \\"answers\\", so it is what is asked for")',
+    'Unit',
+  ],
+  ['what is easily confused can be right', 'Validator', 'other.value in right', 'false'],
+  [
+    'what is easily confused can be another right answer', 'Validator',
+    'right.add(task.validButNotAsked.orEmpty())',
+    'Unit',
+  ],
+  [
+    'what comes close can be right', 'Validator',
+    'wrong(listOf("nearMisses", n), "It is almost right in every gap, and one of them accepts it as right")',
+    'Unit',
+  ],
+  ['a wrong word can be right', 'Validator', 'WrittenText(other).look in exactly', 'false'],
+  ['what is not asked for can be empty', 'Validator', 'wrong(listOf("validButNotAsked", n), EMPTY)', 'Unit'],
+  ['what is easily confused can be empty', 'Validator', 'wrong(listOf("confusables", n, "value"), EMPTY)', 'Unit'],
+  ['what comes close can be empty', 'Validator', 'wrong(listOf("nearMisses", n), EMPTY)', 'Unit'],
+  ['the language does not decide in a sentence', 'Validator', 'if (isGradedByLanguage(task)) return', 'Unit'],
+  ['numbers are compared as words', 'Validator', 'AnswerKind.NUMBER', 'AnswerKind.WORD'],
+  ['exact answers are compared as words', 'Validator', 'ReadAs.EXACTLY', 'ReadAs.WORDS'],
+  [
+    'the answers do not say how decimals are written', 'Validator',
+    'writings.decimalSignIn(answers, areQuantities = how == ReadAs.NUMBERS)',
+    'null',
+  ],
   ['Windows-1252 is read as if it were Latin-1', 'TextDecoder', 'FROM_80_TO_9F[code - 0x80]', 'code.toChar()'],
   ['what is not a text is read as one', 'TextDecoder', 'code in UNDEFINED', 'false'],
 ];
 
 /** The modules, with their faults and the classes that test them. */
-const MODULES = [
-  { name: 'course', faults: COURSE_FAULTS, tests: ['ValidatorTest', 'CourseReaderTest', 'SpreadsheetTest'] },
+const EVERY_MODULE = [
+  {
+    name: 'course',
+    faults: [...COURSE_FAULTS, ...TEXT_FAULTS],
+    tests: ['ValidatorTest', 'CourseReaderTest', 'SpreadsheetTest', 'WrittenTextTest', 'PartsTest'],
+  },
   {
     name: 'progress',
     faults: PROGRESS_FAULTS,
@@ -935,10 +1030,17 @@ const MODULES = [
     faults: MEMORY_FAULTS,
     tests: ['CalendarCasesTest', 'SyllabusTest', 'MemoryModelTest', 'ReviewCalendarTest', 'RandomStudiesTest'],
   },
-].map((one) => {
-  const faults = one.name === ONLY ? one.faults : one.faults.filter(([name]) => name.includes(ONLY));
-  return { ...one, faults };
-}).filter(({ faults }) => faults.length > 0);
+  {
+    name: 'grading',
+    faults: GRADING_FAULTS,
+    tests: ['GradingCasesTest', 'LanguageTest', 'AppealTest', 'RegradingTest', 'CourseWordsTest', 'RandomAnswersTest'],
+  },
+];
+const isModule = EVERY_MODULE.some(({ name }) => name === ONLY);
+const isChosen = (module, fault) => (isModule ? module === ONLY : fault.includes(ONLY));
+const MODULES = EVERY_MODULE
+  .map((one) => ({ ...one, faults: one.faults.filter(([fault]) => isChosen(one.name, fault)) }))
+  .filter(({ faults }) => faults.length > 0);
 
 const sourcesOf = (module, platform = 'common') => `${module}/src/${platform}Main/kotlin/retentiva/${module}`;
 /** Where a file is. Nearly all of them are common to every platform. */
@@ -1026,8 +1128,10 @@ class Mutation${part}Test {
 function prepare(folder) {
   const needed = [
     'settings.gradle.kts', 'build.gradle.kts', 'gradle.properties', 'gradlew', 'gradlew.bat', 'gradle', 'examples',
-    'docs', 'README.md', 'validator/build.gradle.kts', 'course/build.gradle.kts', 'course/src',
-    'progress/build.gradle.kts', 'progress/src', 'memory/build.gradle.kts', 'memory/src',
+    'docs', 'README.md', 'validator/build.gradle.kts', 'textmap/build.gradle.kts', 'textmap/src',
+    'course/build.gradle.kts', 'course/src',
+    'progress/build.gradle.kts', 'progress/src', 'memory/build.gradle.kts', 'memory/src', 'grading/build.gradle.kts',
+    'grading/src',
   ];
   for (const one of needed) {
     cpSync(join(ROOT, one), join(folder, one), { recursive: true });

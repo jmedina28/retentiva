@@ -81,7 +81,7 @@ app that embeds the engine.
 | [Automatic grading](#automatic-grading) | Moderate | Grades automatically whenever possible, and lets the learner contest the result |
 | [Answers given with doubt](#answers-given-with-doubt) | Weak | Lets the learner mark them, and asks only in self-assessed exercises. Bringing them back sooner is a hypothesis |
 | [All or nothing](#all-or-nothing) | Design choice | Counts an incomplete answer as `incorrect`, not `partial`, and stores which parts were right |
-| [Forgiving typos](#forgiving-typos) | Design choice | Forgives them, unless they form another word that the language plug-in can recognize |
+| [Forgiving typos](#forgiving-typos) | Design choice | Forgives one letter in a word of five or more letters, unless it is the first or the last, or it makes another word that the course or the language plug-in knows |
 | [Copying the answer after a failure](#copying-the-answer-after-a-failure) | Against | Does not ask for it. The answer is covered and written again |
 | [Help with struggling items](#help-with-struggling-items) | Mixed | Offers it after the attempt, never before |
 
@@ -599,10 +599,11 @@ part can cause the rest to be forgotten.
 ### Forgiving typos
 
 **Design choice.** Typing on a phone leaves errors even when copying, so a typo does not mean that the answer is
-unknown. No study says how many letters to forgive, and this specification does not fix a number. One study does show
-the danger: of the wrong answers that a program accepted, 65% contained a false fact. The engine never forgives a typo
-that produces a different number or date, or a negation. Nor does it forgive one that forms another word, when a
-[language plug-in](grading.md#languages-as-plug-ins) can recognize the word.
+unknown. No study says how many letters to forgive, so [the number of this specification](grading.md#typing-errors) is
+a choice. One study does show the danger: of the wrong answers that a program accepted, 65% contained a false fact. The
+engine therefore prefers to reject a slip than to accept another answer. It never forgives a digit, a word that is
+missing or the first letter of one, which is where many languages say no. Nor does it forgive what forms another word,
+when the course uses that word or a [language plug-in](grading.md#languages-as-plug-ins) recognizes it.
 
 *Sources.* [Palin et al., 2019](https://doi.org/10.1145/3338286.3340120) ·
 [Grimaldi and Karpicke, 2014](https://doi.org/10.1037/a0033208)

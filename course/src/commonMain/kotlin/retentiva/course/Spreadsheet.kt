@@ -6,6 +6,8 @@ package retentiva.course
 
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import retentiva.textmap.getOrPut
+import retentiva.textmap.textMap
 
 /*
  * A spreadsheet saved as CSV, with one question per row. Each row becomes an item with its exercise.
@@ -355,7 +357,7 @@ private class Spreadsheet(textWithMark: String, private val fileName: String) {
                 "A column called \"extra\" needs a name after it, such as \"extra page\"",
             )
         }
-        if (extras.toSet().size < extras.size) {
+        if (extras.toTextSet().size < extras.size) {
             report(
                 ProblemKind.COLUMN,
                 row.number,
@@ -385,7 +387,7 @@ private class Spreadsheet(textWithMark: String, private val fileName: String) {
 
     /** The questions already read, and what they share. */
     private inner class Contents {
-        val sections = linkedMapOf<String, Section>()
+        val sections = textMap<Section>()
         val items = mutableListOf<Item>()
         val exercises = mutableListOf<Exercise>()
         val places = mutableListOf<Place>()
@@ -393,8 +395,8 @@ private class Spreadsheet(textWithMark: String, private val fileName: String) {
 
         /** Rows with a problem. They are kept in order not to say as well that their questions have disappeared. */
         val broken = mutableListOf<Broken>()
-        private val rowOf = mutableMapOf<String, Int>()
-        private val givenIds = rows.mapNotNull { it.one(Column.ID) }.toSet()
+        private val rowOf = textMap<Int>()
+        private val givenIds = rows.mapNotNull { it.one(Column.ID) }.toTextSet()
 
         fun add(row: Row) {
             val before = items.size
@@ -477,7 +479,7 @@ private class Spreadsheet(textWithMark: String, private val fileName: String) {
             var parent: String? = null
             for (name in sectionNames(written)) {
                 val id = listOfNotNull(parent, identifierFrom(name)).joinToString("/")
-                if (id !in sections) sections[id] = Section(id, name, parent)
+                if (sections[id] == null) sections[id] = Section(id, name, parent)
                 parent = id
             }
             return parent
@@ -522,7 +524,7 @@ private class Spreadsheet(textWithMark: String, private val fileName: String) {
             version = settings["version"],
             license = settings["license"],
             attribution = settings["attribution"],
-            sections = contents.sections.values.toList().ifEmpty { null },
+            sections = ByText(contents.sections).values.toList().ifEmpty { null },
             items = contents.items,
             exercises = contents.exercises,
         )
@@ -592,7 +594,8 @@ private class Spreadsheet(textWithMark: String, private val fileName: String) {
             .flatMap { it.orEmpty().split(',') }
             .map { it.trim() }
             .filter { it.isNotEmpty() }
-            .distinct()
+            .toTextSet()
+            .toList()
 
     private fun isRetired(row: Row): Boolean? {
         val said = row.one(Column.RETIRED) ?: return null
@@ -608,7 +611,7 @@ private class Spreadsheet(textWithMark: String, private val fileName: String) {
             val value = row.cells.getOrNull(n)?.trim()?.takeIf { it.isNotEmpty() }
             value?.let { title!!.extraName to JsonPrimitive(it) }
         }
-        return if (fields.isEmpty()) null else JsonObject(fields.toMap())
+        return if (fields.isEmpty()) null else JsonObject(fields.associateByText({ it.first }) { it.second })
     }
 
     fun withIdentifiers(): String? {

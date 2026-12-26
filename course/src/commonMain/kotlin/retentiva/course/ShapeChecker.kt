@@ -26,6 +26,9 @@ internal class ShapeChecker(private val report: (ProblemKind, List<Any>, String)
     private val path = mutableListOf<Any>()
     private var reported = 0
 
+    /** By class, so that what does not change from one object to another is looked up only once. */
+    private val classes = HashMap<SerialDescriptor, Members>()
+
     /** Whether [value], found at [at], has the right shape. */
     fun fits(
         value: JsonElement,
@@ -120,8 +123,11 @@ internal class ShapeChecker(private val report: (ProblemKind, List<Any>, String)
         for ((name, one) in value) inside(name) { objectValue(one, element) }
     }
 
+    private fun membersOf(shape: SerialDescriptor) = classes.getOrPut(shape) { Members(shape) }
+
     private fun objectValue(value: JsonElement, shape: SerialDescriptor) {
-        val orPlainText = shape.annotations.any { it is OrPlainText }
+        val members = membersOf(shape)
+        val orPlainText = members.orPlainText
         if (orPlainText && value.asText != null) {
             // Alone, it has to meet the same demands as inside an object.
             val n = shape.getElementIndex("text")
@@ -130,38 +136,35 @@ internal class ShapeChecker(private val report: (ProblemKind, List<Any>, String)
         if (value !is JsonObject) {
             return isNot(value, if (orPlainText) "text, or an object in braces" else "an object, in braces")
         }
-        val known = mutableSetOf<String>()
-        val inTheSet = shape.annotations.firstNotNullOfOrNull { it as? InTheSet }?.fields.orEmpty().toSet()
+        var known: TextSet? = members.names
         var who = "This object"
-        for (n in 0 until shape.elementsCount) {
-            val byType = shape.getElementAnnotations(n).firstNotNullOfOrNull { it as? ByType }
-            if (byType == null) field(value, shape, n, known) else {
-                val types = shape.getElementDescriptor(n).getElementDescriptor(1)
-                val accepted = types.elementNames.filter { it !in byType.except }
+        for (member in members.fields) {
+            val types = member.types
+            if (types == null) field(value, member) else {
+                val accepted = member.accepted
                 val type = value[TYPE].asText
                 if (type != null && type in accepted) {
-                    known += TYPE
-                    who = "${if (inTheSet.isEmpty()) "An exercise" else "A question"} of type \"$type\""
-                    val own = types.getElementDescriptor(types.getElementIndex(type))
-                    for (m in 0 until own.elementsCount) field(value, own, m, known)
+                    who = "${if (members.inTheSet.isEmpty()) "An exercise" else "A question"} of type \"$type\""
+                    val own = membersOf(types.getElementDescriptor(types.getElementIndex(type)))
+                    known = members.namesWith(type, own)
+                    for (one in own.fields) field(value, one)
                 } else {
                     unknownType(value[TYPE], accepted)
                     // Without a type nobody knows which fields are left over. Those that every exercise has are still
                     // checked.
-                    known += value.keys
+                    known = null
                 }
             }
         }
-        unknownFields(value, known, who, inTheSet)
+        if (known != null) unknownFields(value, known, who, members.inTheSet)
     }
 
-    private fun field(value: JsonObject, shape: SerialDescriptor, n: Int, known: MutableSet<String>) {
-        val name = shape.getElementName(n)
-        known += name
+    private fun field(value: JsonObject, member: Member) {
+        val name = member.name
         val own = value[name]
         when {
-            own != null -> inside(name) { check(own, shape.getElementDescriptor(n), shape.getElementAnnotations(n)) }
-            !shape.isElementOptional(n) ->
+            own != null -> inside(name) { check(own, member.shape, member.demands) }
+            !member.isOptional ->
                 inside(name) { fail(ProblemKind.MISSING_FIELD, "\"$name\" is required, and it is missing") }
         }
     }
@@ -268,6 +271,36 @@ internal class ShapeChecker(private val report: (ProblemKind, List<Any>, String)
     }
 }
 
+/** What the objects of a class can have. */
+private class Members(shape: SerialDescriptor) {
+    val orPlainText = shape.annotations.any { it is OrPlainText }
+    val inTheSet = shape.annotations.firstNotNullOfOrNull { it as? InTheSet }?.fields.orEmpty().toSet()
+    val fields = List(shape.elementsCount) { Member(shape, it) }
+
+    /** The names that an object can have, if no field depends on its type. */
+    val names = fields.map { it.name }.toTextSet()
+    private val namesByType = HashMap<String, TextSet>()
+
+    /** The names that an object of this [type] can have: [own] are the fields of the type. */
+    fun namesWith(type: String, own: Members): TextSet = namesByType.getOrPut(type) {
+        fields.flatMap { if (it.types == null) listOf(it.name) else listOf(TYPE) + own.names }.toTextSet()
+    }
+}
+
+/** One field of a class. */
+private class Member(whole: SerialDescriptor, n: Int) {
+    val name = whole.getElementName(n)
+    val shape = whole.getElementDescriptor(n)
+    val demands = whole.getElementAnnotations(n)
+    val isOptional = whole.isElementOptional(n)
+    private val byType = demands.firstNotNullOfOrNull { it as? ByType }
+
+    /** The classes of every type, if the field depends on the type. */
+    val types = if (byType == null) null else shape.getElementDescriptor(1)
+    val accepted =
+        if (byType == null || types == null) emptyList() else types.elementNames.filter { it !in byType.except }
+}
+
 private val JsonElement.isBoolean: Boolean
     get() = this is JsonPrimitive && !isString && (content == "true" || content == "false")
 
@@ -303,7 +336,8 @@ internal fun isDate(text: String, yearIsEnough: Boolean): Boolean {
 }
 
 /** How many letters must be added, removed, changed or swapped with the next one to turn one name into the other. */
-internal fun editDistance(one: String, other: String): Int {
+@CourseInternal
+fun editDistance(one: String, other: String): Int {
     val distances = Array(one.length + 1) { i -> IntArray(other.length + 1) { j -> if (i == 0) j else i } }
     for (i in 1..one.length) {
         for (j in 1..other.length) {

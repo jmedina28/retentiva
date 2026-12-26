@@ -11,6 +11,7 @@ import retentiva.course.compareWithPublished
 import retentiva.course.findWarnings
 import retentiva.course.validate
 import retentiva.course.writeCourse
+import java.io.Console
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -41,7 +42,41 @@ internal const val WITH_PROBLEMS = 1
 internal const val NOT_READ = 2
 
 fun main(args: Array<String>) {
-    exitProcess(run(args.toList(), System.`in`, System.out, System.err))
+    val native = System.getProperty("native.encoding")
+    val ofOutput = System.getProperty("stdout.encoding")
+    val ofErrors = System.getProperty("stderr.encoding")
+    val isTerminal = isTerminal(System.console())
+    // A console needs its own encoding. A file or another program gets UTF-8, which loses nothing.
+    fun readable(stream: PrintStream, encoding: String?) =
+        if (goesToConsole(encoding, ofOutput, native, isTerminal)) stream
+        else PrintStream(stream, true, Charsets.UTF_8)
+    exitProcess(run(args.toList(), System.`in`, readable(System.out, ofOutput), readable(System.err, ofErrors)))
+}
+
+/**
+ * Whether a stream goes to a console, from what the system says. A console usually has an encoding that is not the
+ * native one, as in Windows. Otherwise only Java can tell, and it looks at the input and the output, not at the errors.
+ *
+ * One case cannot be told apart: a console that uses the native encoding. There, errors that alone are sent to a file
+ * are taken to be on the screen and stay in that encoding, and if only the input is redirected, the screen gets UTF-8.
+ * Neither matters where the native encoding is UTF-8.
+ */
+internal fun goesToConsole(encoding: String?, ofOutput: String?, native: String?, isTerminal: Boolean): Boolean = when {
+    encoding == null || native == null -> isTerminal
+    encoding != native -> true
+    // The output is in a console with an encoding of its own, and this stream does not have it: it is redirected.
+    ofOutput != null && ofOutput != native -> false
+    else -> isTerminal
+}
+
+/** Since Java 22 there can be a console without a terminal, and only a method that Java 21 lacks says so. */
+private fun isTerminal(console: Console?): Boolean {
+    if (console == null) return false
+    return try {
+        Console::class.java.getMethod("isTerminal").invoke(console) as Boolean
+    } catch (_: NoSuchMethodException) {
+        true
+    }
 }
 
 /** What the program does, without leaving it, so that it can be tested. Returns the exit code. */
@@ -153,7 +188,7 @@ private fun openPublished(path: String, input: InputStream): Course {
 /** Never over something that already exists: it could be the very spreadsheet that is being read. */
 private fun save(target: String, text: String, output: PrintStream) {
     if (target == DASH) {
-        output.write(text.encodeToByteArray())
+        output.print(text)
         output.flush()
         return
     }

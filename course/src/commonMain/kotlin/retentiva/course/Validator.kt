@@ -4,6 +4,9 @@
 
 package retentiva.course
 
+import retentiva.textmap.getOrPut
+import retentiva.textmap.textMap
+
 /*
  * What cannot be seen by looking at one field at a time: that everything that is named exists, that each exercise can
  * be answered and that each citation is, character by character, where it says.
@@ -36,25 +39,23 @@ private class Validator(private val result: ReadResult, private val forPublicati
     private val changes = course.changes.orEmpty()
     private val tree = SectionTree(course)
     private val citationsRules = tree.Rule { it.citations }
+    private val writings = CourseWritings(course)
     private val graders = tree.Rule { it.grader }
 
     /** The passages of each reading. If two have the same identifier, the first one counts. */
-    private val passagesOf = mutableMapOf<String, Map<String, Passage>>()
+    private val passagesOf = textMap<Map<String, Passage>>()
     private val Reading.byPassage: Map<String, Passage>
-        get() = passagesOf.getOrPut(id) { passages.asReversed().associateBy { it.id } }
+        get() = passagesOf.getOrPut(id) { passages.asReversed().associateByText { it.id } }
 
     /**
      * What each passage said before each change, from the oldest to the newest: the reading, the passage and the texts.
      */
-    private val earlierTexts: Map<Pair<String, String>, List<EarlierVersion>> =
-        buildMap<Pair<String, String>, MutableList<EarlierVersion>> {
-            for (change in changes.sortedBy { it.version }) {
-                for (passage in change.passages) {
-                    val texts = getOrPut(change.reading to passage.id) { mutableListOf() }
-                    texts += EarlierVersion(change.version, passage.before)
-                }
+    private val earlierTexts: Map<String, List<EarlierVersion>> =
+        changes.sortedBy { it.version }
+            .flatMap { change -> change.passages.map { change to it } }
+            .groupByText({ (change, passage) -> keyOf(change.reading, passage.id) }) { (change, passage) ->
+                EarlierVersion(change.version, passage.before)
             }
-        }
 
     private class EarlierVersion(val until: String?, val text: String)
 
@@ -93,11 +94,12 @@ private class Validator(private val result: ReadResult, private val forPublicati
      * The elements of a list, by identifier. If two have the same one, nobody knows which is meant, and neither is
      * given.
      */
-    private inner class ById<T>(val list: String, val all: List<T>, private val idOf: (T) -> String) {
-        private val repeatedIds = all.map(idOf).let { ids -> ids.repeated().map { ids[it] } }.toSet()
-        private val byId = all.associateBy(idOf) - repeatedIds
+    private inner class ById<T : Any>(val list: String, val all: List<T>, private val idOf: (T) -> String) {
+        private val repeatedIds = all.map(idOf).let { ids -> ids.repeated().map { ids[it] } }.toTextSet()
+        private val byId = all.filter { idOf(it) !in repeatedIds }.associateByText(idOf)
         private val broken = result.broken[list].orEmpty()
-        private val brokenIds = broken.map { it.text("id") }.toSet()
+        private val brokenIds = broken.mapNotNull { it.text("id") }.toTextSet()
+        private val isSomeIdUnknown = broken.any { it.text("id") == null }
 
         operator fun get(id: String?): T? = byId[id]
 
@@ -106,15 +108,15 @@ private class Validator(private val result: ReadResult, private val forPublicati
          * be this one. And if a file could not be read, it may be there.
          */
         fun mayExist(id: String) =
-            id in byId || id in repeatedIds || id in brokenIds || null in brokenIds || !result.isWhole
+            id in byId || id in repeatedIds || id in brokenIds || isSomeIdUnknown || !result.isWhole
 
         fun reportRepeated() {
             // The rows of a spreadsheet were already compared while reading it.
             if (result.isSpreadsheet) return
-            val seen = mutableSetOf<String?>(null)
+            val seen = TextSet()
             val wellFormed = all.mapIndexed { n, one -> idOf(one) to result.place(list, n) }
             for ((id, place) in wellFormed + broken.map { it.text("id") to it.place }) {
-                if (!seen.add(id) && id != null) {
+                if (id != null && !seen.add(id)) {
                     report(
                         ProblemKind.REPEATED_ID,
                         place + "id",
@@ -197,7 +199,7 @@ private class Validator(private val result: ReadResult, private val forPublicati
             val place = result.place("readings", n)
             mustExist(sections, reading.section, place + "section")
             checkMedia(reading.media, place)
-            val own = mutableSetOf<String>()
+            val own = TextSet()
             reading.passages.forEachIndexed { m, passage ->
                 if (!own.add(passage.id)) {
                     report(
@@ -223,8 +225,10 @@ private class Validator(private val result: ReadResult, private val forPublicati
 
     private fun checkItems() {
         items.reportRepeated()
-        val asked = course.exercises.filter { it.retired != true }.map { it.item }.toSet() +
-            result.broken["exercises"].orEmpty().map { it.text("item") }
+        val inUse = course.exercises.filter { it.retired != true }.map { it.item }
+        val broken = result.broken["exercises"].orEmpty().map { it.text("item") }
+        val asked = (inUse + broken.filterNotNull()).toTextSet()
+        val isSomeItemUnknown = null in broken
         items.all.forEachIndexed { n, item ->
             val place = result.place("items", n)
             mustExist(sections, item.section, place + "section")
@@ -245,7 +249,7 @@ private class Validator(private val result: ReadResult, private val forPublicati
                     }
                 }
             }
-            if (item.id !in asked && null !in asked && result.isWhole) {
+            if (item.id !in asked && !isSomeItemUnknown && result.isWhole) {
                 report(ProblemKind.NO_EXERCISES, place, "It has no exercises in use, so it cannot be asked")
             }
         }
@@ -303,9 +307,7 @@ private class Validator(private val result: ReadResult, private val forPublicati
 
     private fun checkQuestion(task: Task, citations: List<Citation>?, item: Item?, place: Place) {
         checkTask(task, citations, place)
-        val isGradedByLanguage = task is Task.ShortAnswer &&
-            (task.answerKind == AnswerKind.SENTENCE || task.answerKind == AnswerKind.DICTATION)
-        if (isGradedByLanguage && areRulesKnown && item != null && graders[item.section].isNullOrEmpty()) {
+        if (isGradedByLanguage(task) && areRulesKnown && item != null && graders[item.section].isNullOrEmpty()) {
             report(
                 ProblemKind.UNANSWERABLE,
                 place + "answerKind",
@@ -371,7 +373,7 @@ private class Validator(private val result: ReadResult, private val forPublicati
         return earlierTextsOf(citation).firstOrNull { it.until != null && it.until > version }?.text
     }
 
-    private fun earlierTextsOf(citation: Citation) = earlierTexts[citation.reading to citation.passage].orEmpty()
+    private fun earlierTextsOf(citation: Citation) = earlierTexts[keyOf(citation.reading, citation.passage)].orEmpty()
 
     private fun hasUndatedChange(citation: Citation) = earlierTextsOf(citation).any { it.until == null }
 
@@ -387,7 +389,7 @@ private class Validator(private val result: ReadResult, private val forPublicati
         return if (hasTheWords) "$message. $hint" else message
     }
 
-    private val passageWords = mutableMapOf<String, String>()
+    private val passageWords = textMap<String>()
 
     /** Reports whatever keeps the exercise from having a possible answer. */
     private fun checkTask(task: Task, citations: List<Citation>?, place: Place) {
@@ -396,11 +398,15 @@ private class Validator(private val result: ReadResult, private val forPublicati
             val own = if (field is List<*>) place + field.filterNotNull() else place + field
             report(ProblemKind.UNANSWERABLE, own, message)
         }
+        checkParts(task, ::wrong)
         when (task) {
             is Task.Choice -> checkChoice(task, ::wrong)
             is Task.TrueFalse -> {
                 if (task.wrongWords != null && (task.wrongWords.isBlank() || task.wrongWords !in task.statement)) {
                     wrong("wrongWords", "The wrong words are not in the statement")
+                }
+                if (task.wrongWords != null && task.wrongWords == task.correctWords) {
+                    wrong("correctWords", "They are the same as the \"wrongWords\", so nothing is wrong")
                 }
                 if (task.isTrue && (task.wrongWords != null || task.correctWords != null)) {
                     wrong("isTrue", "It says that the statement is true, and also which of its words are wrong")
@@ -409,12 +415,10 @@ private class Validator(private val result: ReadResult, private val forPublicati
             is Task.GapFill -> checkGaps(task, ::wrong)
             is Task.ShortAnswer -> {
                 if (task.answers.isEmpty()) wrong("answers", "It has no answers")
-                if (task.answers.any { it.isBlank() }) wrong("answers", "One of its answers is empty")
+                if (task.answers.any(::isNothing)) wrong("answers", "One of its answers is empty")
+                checkContradictions(task, ::wrong)
             }
-            is Task.SpotError ->
-                if (task.wrongWord.isBlank() || task.wrongWord !in task.text) {
-                    wrong("wrongWord", "The changed word, \"${task.wrongWord}\", is not in the text")
-                }
+            is Task.SpotError -> checkSpotError(task, ::wrong)
             is Task.Match -> checkMatch(task, ::wrong)
             is Task.Order ->
                 if (task.steps.size == 1) wrong("steps", "There is only one step, so there is nothing to put in order")
@@ -443,11 +447,47 @@ private class Validator(private val result: ReadResult, private val forPublicati
         }
     }
 
+    /** Its answer is a text and not a place, so what was changed cannot be somewhere else too. */
+    private fun checkSpotError(task: Task.SpotError, wrong: (Any, String) -> Unit) {
+        val word = "The changed word, \"${task.wrongWord}\","
+        if (task.wrongWord.isBlank() || task.wrongWord !in task.text) {
+            return wrong("wrongWord", "$word is not in the text")
+        }
+        when (placesOf(task.wrongWord, task.text).take(2).count()) {
+            0 -> wrong("wrongWord", "$word is only a part of another one. Write the whole word")
+            1 -> Unit
+            else -> wrong(
+                "wrongWord",
+                "$word is in the text more than once, and nobody could tell which one was pointed at. Add to it the " +
+                    "word that goes before it or after it, here and in the \"correctWord\"",
+            )
+        }
+        if (task.wrongWord == task.correctWord) {
+            wrong("correctWord", "It is the same as the \"wrongWord\", so nothing was changed")
+        }
+    }
+
+    /** What the history stores of an answer has at most as many parts. See `docs/progress-format.md`. */
+    private fun checkParts(task: Task, wrong: (Any, String) -> Unit) {
+        val (field, count) = when (task) {
+            is Task.GapFill -> "gaps" to task.gaps.size
+            is Task.Match ->
+                if (task.pairs != null) "pairs" to task.pairs.size else "entries" to task.entries.orEmpty().size
+            is Task.Order -> "steps" to task.steps.size
+            is Task.QuestionSet -> "questions" to task.questions.size
+            else -> return
+        }
+        if (count > MOST_PARTS) {
+            val message = "There are $count, and an answer cannot be stored with more than $MOST_PARTS. Split the exercise"
+            wrong(field, message)
+        }
+    }
+
     private fun checkChoice(task: Task.Choice, wrong: (Any, String) -> Unit) {
         val field = if (task.correctOptions != null) "correctOptions" else "correct"
         val correct = task.correctOptions ?: listOfNotNull(task.correct)
         if (correct.isEmpty()) wrong(field, "It does not say which option is correct")
-        for (position in correct.toSet()) {
+        for (position in correct.associateByText { "$it" }.values) {
             if (position !in task.options.indices) {
                 wrong(field, "It says that option $position is correct, but ${positionsOf(task.options, "options")}")
             }
@@ -457,14 +497,18 @@ private class Validator(private val result: ReadResult, private val forPublicati
             wrong("correctOptions", "It has both \"correct\" and \"correctOptions\", and it can only have one of them")
         }
         if (task.options.size == 1) wrong("options", "There is only one option, so there is nothing to choose")
-        for (n in task.options.map { it.text }.repeated()) wrong(listOf("options", n), "Two options are the same")
+        for (n in task.options.map { WrittenText(it.text).look }.repeated()) {
+            wrong(listOf("options", n), "Two options are the same")
+        }
     }
 
     private fun checkGaps(task: Task.GapFill, wrong: (Any, String) -> Unit) {
-        val marked = GAP_MARK.findAll(task.text).map { it.groupValues[1].toIntOrNull() ?: 0 }.toSet()
+        // Numbers too can be chosen to fall in the same place, so they are kept as texts.
+        val marked = GAP_MARK.findAll(task.text).map { it.groupValues[1].toIntOrNull() ?: 0 }.toList()
+            .associateByText { "$it" }
         task.gaps.forEachIndexed { n, accepted ->
-            if (n + 1 !in marked) wrong("text", "The mark of gap ${n + 1}, [[${n + 1}]], is not in the text")
-            if (accepted.any { it.isBlank() }) {
+            if ("${n + 1}" !in marked) wrong("text", "The mark of gap ${n + 1}, [[${n + 1}]], is not in the text")
+            if (accepted.any(::isNothing)) {
                 wrong(listOf("gaps", n), "One of the accepted answers of gap ${n + 1} is empty")
             }
             val options = task.gapOptions ?: return@forEachIndexed
@@ -481,9 +525,87 @@ private class Validator(private val result: ReadResult, private val forPublicati
                 "There are options for ${task.gapOptions.orEmpty().size} gaps, but only ${task.gaps.size} gaps",
             )
         }
-        for (mark in marked) {
+        for (mark in marked.values) {
             if (mark - 1 !in task.gaps.indices) {
                 wrong("gaps", "The text has a gap [[$mark]], and nothing says what goes in it")
+            }
+        }
+        checkContradictions(task, wrong)
+    }
+
+    /**
+     * What a text has to have so that somebody who writes it is graded as if it were in a list, whatever the capital
+     * letters, the spaces or the way of writing its numbers.
+     */
+    private inner class Listed(answers: List<String>, private val how: ReadAs, unit: String? = null) {
+        private val decimalSign by lazy {
+            writings.decimalSignIn(answers, areQuantities = how == ReadAs.NUMBERS) ?: writings.ownDecimalSign
+        }
+        private val unit = unit?.let(::WrittenText)
+        private val known = mutableMapOf<WrittenText.Mode?, TextSet>()
+
+        init {
+            add(answers)
+        }
+
+        fun add(texts: List<String>) = texts.forEach { text ->
+            for ((mode, keys) in WrittenText(text).keysIfAccepted(how, unit) { decimalSign }) {
+                known.getOrPut(mode) { TextSet() } += keys
+            }
+        }
+
+        operator fun contains(text: String): Boolean {
+            val written = WrittenText(text)
+            return known.any { (mode, keys) ->
+                written.keysIfWritten(mode, how, unit) { decimalSign }.any { it in keys }
+            }
+        }
+    }
+
+    private fun isGradedByLanguage(task: Task) = task is Task.ShortAnswer &&
+        (task.answerKind == AnswerKind.SENTENCE || task.answerKind == AnswerKind.DICTATION)
+
+    /** Whether there is nothing in a text that somebody could write, such as an accent without its letter. */
+    private fun isNothing(text: String) = WrittenText(text).isBlank
+
+    /** If the same text were in two lists, one of them would say something that is not so. */
+    private fun checkContradictions(task: Task.ShortAnswer, wrong: (Any, String) -> Unit) {
+        if (isGradedByLanguage(task)) return
+        val how = when (task.answerKind) {
+            AnswerKind.NUMBER -> ReadAs.NUMBERS
+            AnswerKind.EXACT -> ReadAs.EXACTLY
+            else -> ReadAs.WORDS
+        }
+        val right = Listed(task.answers, how, task.unit)
+        task.validButNotAsked.orEmpty().forEachIndexed { n, other ->
+            if (isNothing(other)) wrong(listOf("validButNotAsked", n), EMPTY)
+            else if (other in right) {
+                wrong(listOf("validButNotAsked", n), "It is also one of the \"answers\", so it is what is asked for")
+            }
+        }
+        right.add(task.validButNotAsked.orEmpty())
+        task.confusables.orEmpty().forEachIndexed { n, other ->
+            if (isNothing(other.value)) wrong(listOf("confusables", n, "value"), EMPTY)
+            else if (other.value in right) {
+                val message = "It is a wrong answer, and the exercise also says that it is right"
+                wrong(listOf("confusables", n, "value"), message)
+            }
+        }
+    }
+
+    private fun checkContradictions(task: Task.GapFill, wrong: (Any, String) -> Unit) {
+        val accepted = task.gaps.flatten()
+        val right by lazy { Listed(accepted, ReadAs.WORDS) }
+        task.nearMisses.orEmpty().forEachIndexed { n, other ->
+            if (isNothing(other)) wrong(listOf("nearMisses", n), EMPTY)
+            else if (other in right) {
+                wrong(listOf("nearMisses", n), "It is almost right in every gap, and one of them accepts it as right")
+            }
+        }
+        val exactly by lazy { accepted.map { WrittenText(it).look }.toTextSet() }
+        task.distractors.orEmpty().forEachIndexed { n, other ->
+            if (WrittenText(other).look in exactly) {
+                wrong(listOf("distractors", n), "It is a wrong word, and one of the gaps accepts it")
             }
         }
     }
@@ -496,15 +618,32 @@ private class Validator(private val result: ReadResult, private val forPublicati
                     "It has \"pairs\" and also \"categories\" or \"entries\", and only one of the two forms " +
                         "can be used",
                 )
-            task.pairs != null -> if (task.pairs.isEmpty()) wrong("pairs", "It has no pairs")
+            task.pairs != null -> {
+                if (task.pairs.isEmpty()) wrong("pairs", "It has no pairs")
+                task.pairs.forEachIndexed { n, pair ->
+                    if (isNothing(pair.right)) {
+                        wrong(listOf("pairs", n, "right"), "It is empty, and so is the answer of whoever leaves it out")
+                    }
+                }
+            }
             task.categories == null || task.entries.isNullOrEmpty() ->
                 wrong("pairs", "It needs \"pairs\", or \"categories\" with their \"entries\"")
-            else -> task.entries.forEachIndexed { n, entry ->
-                if (entry.category !in task.categories.indices) {
-                    wrong(
-                        listOf("entries", n, "category"),
-                        "It goes in category ${entry.category}, but ${positionsOf(task.categories, "categories")}",
-                    )
+            else -> {
+                for (n in task.categories.repeated()) {
+                    wrong(listOf("categories", n), "Two categories have the same name, so nobody can tell them apart")
+                }
+                task.categories.forEachIndexed { n, category ->
+                    if (isNothing(category)) {
+                        wrong(listOf("categories", n), "It is empty, and so is the answer of whoever leaves it out")
+                    }
+                }
+                task.entries.forEachIndexed { n, entry ->
+                    if (entry.category !in task.categories.indices) {
+                        wrong(
+                            listOf("entries", n, "category"),
+                            "It goes in category ${entry.category}, but ${positionsOf(task.categories, "categories")}",
+                        )
+                    }
                 }
             }
         }
@@ -550,6 +689,10 @@ private class Validator(private val result: ReadResult, private val forPublicati
     }
 
     private companion object {
+        const val EMPTY = "It is empty"
+
+        /** The most fields that an object of the history can have. */
+        const val MOST_PARTS = 1000
         val GAP_MARK = Regex("""\[\[(\d+)\]\]""")
         val IMAGE_EXTENSIONS = listOf("avif", "bmp", "gif", "heic", "jpg", "jpeg", "png", "svg", "tif", "tiff", "webp")
     }
@@ -559,24 +702,25 @@ private class Validator(private val result: ReadResult, private val forPublicati
 private fun positionsOf(list: List<*>, what: String) =
     if (list.isEmpty()) "there are no $what" else "the $what go from 0 to ${list.lastIndex}"
 
-/** The positions of the values that are also earlier in the list. */
-internal fun List<*>.repeated(): List<Int> {
-    val seen = mutableSetOf<Any?>()
-    return indices.filter { !seen.add(this[it]) }
+/** The positions of the values that are also earlier in the list. They are compared as they are written. */
+internal fun List<Any>.repeated(): List<Int> {
+    val seen = TextSet()
+    return indices.filter { !seen.add(this[it].toString()) }
 }
 
 /**
  * The sections, one inside another, and the rules that apply to each. Each section is visited once, however deep it is.
  */
-internal class SectionTree(private val course: Course) {
-    private val byId = course.sections.orEmpty().associateBy { it.id }
+@CourseInternal
+class SectionTree(private val course: Course) {
+    private val byId = course.sections.orEmpty().associateByText { it.id }
 
     /** The sections that contain themselves, directly or through others. */
     val insideThemselves: Set<String> by lazy {
-        val visited = mutableSetOf<String>()
-        val found = mutableSetOf<String>()
+        val visited = TextSet()
+        val found = TextSet()
         for (section in byId.values) {
-            val path = linkedSetOf<String>()
+            val path = TextSet()
             var next: Section? = section
             while (next != null && next.id !in visited && path.add(next.id)) next = byId[next.parent]
             // It stopped at a section of this same path, so the path goes around in circles from there on.
@@ -588,22 +732,25 @@ internal class SectionTree(private val course: Course) {
 
     /** A rule is taken from the section, then from those that contain it, and finally from the course. */
     inner class Rule<T : Any>(private val which: (Rules) -> T?) {
-        private val known = mutableMapOf<String, T?>()
+        private val known = textMap<Known<T>>()
 
         operator fun get(section: String?): T? {
-            val path = linkedSetOf<String>()
+            val path = TextSet()
             var next = byId[section]
             var found: T? = null
-            while (found == null && next != null && next.id !in known && path.add(next.id)) {
+            while (found == null && next != null && known[next.id] == null && path.add(next.id)) {
                 found = next.rules?.let(which)
                 if (found == null) next = byId[next.parent]
             }
-            val value = found ?: known[next?.id] ?: course.rules?.let(which)
-            for (id in path) known[id] = value
+            val value = found ?: next?.let { known[it.id]?.value } ?: course.rules?.let(which)
+            for (id in path) known[id] = Known(value)
             return value
         }
     }
 }
+
+/** What is known of a section, which may be that no rule applies to it. */
+private class Known<T>(val value: T?)
 
 /** The position of the citation that supports each option, pair, step and so on, if it has one. */
 private fun Task.citationPositions(): Map<String, List<Int?>> = when (this) {

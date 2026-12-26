@@ -59,19 +59,19 @@ private fun prepared(text: String): String {
 }
 
 /** Some characters take two places. The second one is [low]. */
-private fun isInvisible(character: Char, low: Char?): Boolean {
+internal fun isInvisible(character: Char, low: Char?): Boolean {
     val code = if (low == null) character.code else 0x10000 + (character.code - 0xD800) * 0x400 + (low.code - 0xDC00)
     return code !in 0xAE..0x34E && code !in 0x20..0x7E && INVISIBLE.any { code in it }
 }
 
 /** `？` and `Ａ` are the wide versions of `?` and `A`, used with Chinese and Japanese. */
-private val WIDE = '\uFF01'..'\uFF5E'
+internal val WIDE = '\uFF01'..'\uFF5E'
 
 /** The one that turns `=` into `≠`. */
-private const val LONG_STROKE = '\u0338'
+internal const val LONG_STROKE = '\u0338'
 
 /** Only for alphabets whose capital letters were in every version of Unicode that is still in use. */
-private fun Char.toLowercase(): String =
+internal fun Char.toLowercase(): String =
     if (this < '\u0590' || this in '\u1E00'..'\u1FFF') lowercase() else toString()
 
 /** An accent that comes after its letter is dropped, unless the two of them are another letter, like `й`. */
@@ -81,7 +81,7 @@ private fun joinAccent(word: StringBuilder, accent: Char) {
 }
 
 /** The period of `U.S.`, `e.g.` and `1.º`, which are the same word as `US`, `eg` and `1º`. */
-private fun isInsideAbbreviation(text: String, n: Int): Boolean {
+internal fun isInsideAbbreviation(text: String, n: Int): Boolean {
     if (text[n] != '.') return false
     val (before, after) = text.getOrNull(n - 1) to text.getOrNull(n + 1)
     return before != null && !isBoundary(before) && after != null && !isBoundary(after) && !after.isDigit
@@ -113,28 +113,28 @@ private fun endOfNumber(text: String, n: Int, step: Int): Int? {
 }
 
 /** A dash is a minus sign only if it touches the number that follows, and nothing that comes before. */
-private fun isMinus(text: String, n: Int): Boolean {
+internal fun isMinus(text: String, n: Int): Boolean {
     val before = text.getOrNull(n - 1)
     val isFree = before == null || isBoundary(before) && before !in DASHES && before !in CLOSING
     return isFree && text.getOrNull(n + 1).isDigit
 }
 
 /** The asterisk of `2*3` or `2 * 3`. Those of bold and italic type touch the text on one side only, or punctuation. */
-private fun isTimes(text: String, n: Int): Boolean {
+internal fun isTimes(text: String, n: Int): Boolean {
     val left = text.getOrNull(n - 1) ?: return false
     val right = text.getOrNull(n + 1) ?: return false
     if (left.isWhitespace() || right.isWhitespace()) return left.isWhitespace() && right.isWhitespace()
     return (!isBoundary(left) || left in ")]") && (!isBoundary(right) || right in "([" || right in DASHES)
 }
 
-private val Char?.isDigit: Boolean get() = this != null && this in '0'..'9'
+internal val Char?.isDigit: Boolean get() = this != null && this in '0'..'9'
 
 private fun isBoundary(character: Char): Boolean =
     character.isWhitespace() || character in PUNCTUATION || character in DASHES || character == '*' ||
         isSymbol(character)
 
 /** Signs that say something: with another one, the question would be another question. */
-private fun isSymbol(character: Char): Boolean = when (character) {
+internal fun isSymbol(character: Char): Boolean = when (character) {
     in "+/=<>%&#@$^~|\\" -> true
     in '\u00A1'..'\u00BF' -> character !in "ªº²³¹¼½¾µ"
     '×', '÷' -> true
@@ -144,7 +144,7 @@ private fun isSymbol(character: Char): Boolean = when (character) {
 }
 
 /** Apostrophes, and accents that stand on their own. They go away without splitting the word: `it's` is `its`. */
-private val NOT_WRITTEN: Set<Char> = (
+internal val NOT_WRITTEN: Set<Char> = (
     "'`\u2018\u2019\u00A8\u00AF\u00B4\u00B8\u02D8\u02D9\u02DA\u02DB\u02DC\u02DD" +
         // What stands for a letter in a transliteration, such as the one of `Qurʾān`.
         "\u02B9\u02BA\u02BB\u02BC\u02BD\u02BE\u02BF" +
@@ -153,7 +153,7 @@ private val NOT_WRITTEN: Set<Char> = (
     ).toSet()
 
 /** What separates words or decorates them, in the scripts that have signs of their own. */
-private val PUNCTUATION: Set<Char> = (
+internal val PUNCTUATION: Set<Char> = (
     ".,;:!?\"()[]{}_¡¿«»·…" + "\u201A\u201B\u201C\u201D\u201E\u201F\u2039\u203A\u2022\u2032\u2033" +
         // Greek, Armenian, Hebrew, Arabic and Indian scripts.
         "\u037E\u0387\u0589\u055B\u055C\u055D\u055E\u05BE\u05C3\u060C\u061B\u061F\u06D4\u0964\u0965" +
@@ -165,7 +165,7 @@ private val PUNCTUATION: Set<Char> = (
         "\u0085\u00A0\u2028\u2029\u2800\u3000"
     ).toSet()
 
-private const val DASHES = "-\u2010\u2011\u2012\u2013\u2014\u2015\u2212"
+internal const val DASHES = "-\u2010\u2011\u2012\u2013\u2014\u2015\u2212"
 
 /** After these, a dash is not the sign of the number that follows: `(1914)-1918`. */
 private const val CLOSING = ")]}%\u201D»"
@@ -177,9 +177,9 @@ private const val THOUSANDS_SEPARATORS = ",. \u00A0\u2009\u202F"
 private const val LONGEST_NUMBER = 40
 
 /** Accents that follow their letter instead of being part of it, as some programs write them. */
-private val LOOSE_ACCENTS = '\u0300'..'\u036F'
+internal val LOOSE_ACCENTS = '\u0300'..'\u036F'
 
-private val WITHOUT_ACCENT: Map<Char, Char> =
+internal val WITHOUT_ACCENT: Map<Char, Char> =
     LETTERS_WITH_ACCENTS.flatMap { letters -> letters.drop(1).map { it to letters.first() } }.toMap()
 
 /**
@@ -190,7 +190,7 @@ internal fun pieces(text: String): List<String> = words(text).flatMap { word ->
     if (word.any(::isWithoutSpaces)) word.map { it.toString() } else listOf(word)
 }
 
-private fun isWithoutSpaces(character: Char): Boolean = when (character) {
+internal fun isWithoutSpaces(character: Char): Boolean = when (character) {
     // Thai, Lao, Burmese and Khmer.
     in '\u0E00'..'\u0EFF', in '\u1000'..'\u109F', in '\u1780'..'\u17FF' -> true
     // Chinese, Japanese and Korean, which does have spaces, but glues to each word what goes with it.

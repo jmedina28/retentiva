@@ -5,6 +5,8 @@
 package retentiva.progress
 
 import kotlinx.serialization.json.JsonPrimitive
+import retentiva.textmap.TextMap
+import retentiva.textmap.textMap
 
 /** The latest order that is known of each thing, and what else has to be known of a log to go on from it. */
 internal class LatestKnown {

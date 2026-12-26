@@ -4,9 +4,10 @@
 
 package retentiva.memory
 
-import retentiva.progress.TextMap
-import retentiva.progress.getOrPut
-import retentiva.progress.textMap
+import retentiva.textmap.TextMap
+import retentiva.textmap.getOrPut
+import retentiva.textmap.textMap
+
 
 /**
  * The last answers of each section, from which the personal factor comes. They are the last ones in the logical order,

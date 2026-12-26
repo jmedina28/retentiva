@@ -1,0 +1,306 @@
+[
+  {
+    "name": "a minus sign says something",
+    "accepted": ["f(-x) = -f(x)", "y = -x", "b² − 4ac", "1 - x", "e^-x", "pH = -log[H+]", "x → -∞", "$5", "A -> B"],
+    "same": ["f(−x)=−f(x)", "y = - x", "y=-x", "b^2-4ac", "1-x", "1-x.", "ph = - log[h+]", "x -> -∞", "a → b"],
+    "different": ["f(-x) = f(x)", "y = x", "b² 4ac", "1x", "1 x", "e^x", "pH = log[H+]", "x → ∞", "-$5", "A > B"]
+  },
+  {
+    "name": "between variables a hyphen is not a slip",
+    "accepted": ["a - b", "x-y"],
+    "same": ["a-b", "x - y"],
+    "different": ["a b", "ab", "xy", "x y"]
+  },
+  {
+    "name": "between two letters of a longer word, it is",
+    "accepted": ["a-t-il", "y a-t-il"],
+    "same": [],
+    "different": ["a t il", "at-il", "y a t il", "a t'il"]
+  },
+  {
+    "name": "a hyphen at one end of a short word can be a charge, an ending or a minus sign",
+    "accepted": ["AB-", "Cl-", "-s", "-x", "O2-", "-ment", "pre-"],
+    "same": ["ab-", "ment", "pre", "Cl⁻"],
+    "different": ["AB", "cl", "s", "x", "o2", "AB+"]
+  },
+  {
+    "name": "a hyphen that is not needed there",
+    "accepted": ["B"],
+    "same": [],
+    "different": ["B-", "B+"]
+  },
+  {
+    "name": "a dash that separates says nothing",
+    "accepted": ["Paris - Lyon", "Castilla-La Mancha"],
+    "same": ["Paris, Lyon", "paris — lyon", "- Paris Lyon", "Castilla - La Mancha."],
+    "different": ["Castilla La Mancha"]
+  },
+  {
+    "name": "signs of two characters",
+    "accepted": ["a = b", "x ≥ 5", "c := 3", "d ≠ e"],
+    "same": ["x >= 5", "d != e"],
+    "different": ["a != b", "a := b", "a ≠ b", "x > 5", "c = 3", "d = e"]
+  },
+  {
+    "name": "what a keyboard lacks can be typed in another way",
+    "accepted": ["E = mc²", "Ca²⁺", "XIXᵉ siècle", "2½", "2 × 3", "10⁻⁵", "final"],
+    "same": ["E=mc^2", "Ca2+", "xixe siècle", "2 1/2", "2*3", "2·3", "10^-5", "ﬁnal"],
+    "different": ["E = mc2", "Ca+", "21/2", "2 3", "10^5"]
+  },
+  {
+    "name": "but not where everything is asked for exactly", "how": "exactly",
+    "accepted": ["x^2", "x ≥ 5", "$5", "2.0"],
+    "same": ["X^2"],
+    "different": ["5$", "2", "x²", "x >= 5"]
+  },
+  {
+    "name": "a Roman numeral is a number",
+    "accepted": ["siglo XVIII", "Louis XXIII", "civil"],
+    "same": ["siglo xviii"],
+    "different": ["siglo XVII", "siglo XXIII", "Louis XXII", "sigllo XVIII", "civvil"]
+  },
+  {
+    "name": "a section is not a quantity",
+    "accepted": ["Article 5.1", "Python 3.1", "v1.0", "5 €", "50 %"],
+    "same": ["article 5.1", "5,00 €", "€5.00", "€ 5", "50.0 %"],
+    "different": ["Article 5.10", "Python 3.10", "v1", "5,10 €"]
+  },
+  {
+    "name": "a slip and the unit", "how": "numbers", "unit": "años",
+    "accepted": ["16"],
+    "same": [],
+    "different": ["17 años"]
+  },
+  {
+    "name": "punctuation around a list",
+    "accepted": ["artículos 14, 15 y 16", "2, 3", "x = -5"],
+    "same": ["artículos 14,15 y 16", "artículos 14,15 y 16.", "2,3.", "(2,3)", "x = - 5."],
+    "different": ["artículos 14 y 16"]
+  },
+  {
+    "name": "abbreviations with spaces and without them",
+    "accepted": ["10:30 a. m.", "J. K. Rowling", "Washington, D. C.", "44 a. C.", "EE. UU."],
+    "same": ["10:30 am", "10:30 a.m", "JK Rowling", "J.K. Rowling", "Washington DC", "44 aC", "EEUU", "EE.UU."],
+    "different": ["10:30 pm", "44 dC"]
+  },
+  {
+    "name": "the two signs of a degree",
+    "accepted": ["n.º 5", "45°", "1.º"],
+    "same": ["n° 5", "nº5", "45º", "1°", "1º"],
+    "different": ["45"]
+  },
+  {
+    "name": "signs of other scripts",
+    "accepted": ["ארה״ב", "צ׳ק", "תל־אביב", "كتاب", "paral·lel", "น้ำ"],
+    "same": ["ארה\"ב", "צ'ק", "תל-אביב", "كتــاب", "paraŀlel", "น้ํา"],
+    "different": ["paral lel", "parallel"]
+  },
+  {
+    "name": "scripts that do not need spaces",
+    "accepted": ["おちゃをのみます", "我 是 学生"],
+    "same": ["おちゃ を のみます", "我是学生", "我是学生。"],
+    "different": ["我是老师"]
+  },
+  {
+    "name": "a word of four letters is another word",
+    "accepted": ["three", "perro", "queso", "world"],
+    "same": [],
+    "different": ["tree", "pero", "word", "threee", "quueso", "wolrd"]
+  },
+  {
+    "name": "a date with other separators",
+    "accepted": ["12/05/1978"],
+    "same": ["12-05-1978", "12.5.1978"],
+    "different": ["05/12/1978", "12/05/1979"]
+  },
+  {
+    "name": "an abbreviation without its periods, with its spaces or without them",
+    "accepted": ["EE. UU.", "J. K. Rowling", "siglo V a. C.", "z. B.", "и т. д.", "Ph. D.", "U.S.A."],
+    "same": ["EE UU", "J K Rowling", "JK Rowling", "siglo V a C", "siglo V aC", "z B", "zB", "и т д", "PhD", "U S A", "USA"],
+    "different": []
+  },
+  {
+    "name": "a list of letters is not an abbreviation",
+    "accepted": ["A, B, C", "Plan A. B", "il y a"],
+    "same": ["A. B. C."],
+    "different": ["Plan AB", "il ya", "ABC"]
+  },
+  {
+    "name": "an abbreviation and a hyphen",
+    "accepted": ["52 av. J.-C.", "J.-P. Sartre", "9 a.m.-5 p.m.", "U.S.-China relations"],
+    "same": ["52 av J-C", "52 av. JC", "J-P Sartre", "JP Sartre", "J.P. Sartre", "9am-5pm", "9 a.m. - 5 p.m.", "US-China relations"],
+    "different": ["US China relations"]
+  },
+  {
+    "name": "the dash of what somebody says",
+    "accepted": ["¡Hola!", "¿Vienes?", "«Oui»", "No, gracias.", "Je ne sais pas.", "¿Qué quieres? Nada. No sé."],
+    "same": ["-¡Hola!", "–¿Vienes?", "- «Oui»", "-No, gracias", "-je ne sais pas", "–¿Qué quieres? –Nada. –No sé."],
+    "different": []
+  },
+  {
+    "name": "endings after a word",
+    "accepted": ["der Hund, -e", "-ar, -er, -ir", "-No, gracias", "walk, -ing"],
+    "same": ["der Hund -e", "der Hund (-e)", "-ar -er -ir", "no gracias", "walk -ing"],
+    "different": ["der Hund e", "ar, er, ir"]
+  },
+  {
+    "name": "zeros at the end of the decimals, in words",
+    "accepted": ["cuesta 5,00 €", "€7.50", "es el 50,0 %", "20.0 °C", "5.10 Conclusions", "Section 7.10", "§ 5.10 BGB", "iOS 17.0", "2,50 euros", "x = 0.50"],
+    "same": ["cuesta 5 €", "7.5 €", "es el 50 %", "20 °C"],
+    "different": ["5.1 Conclusions", "Section 7.1", "§ 5.1 BGB", "iOS 17", "2,5 euros", "x = 0.5", "cuesta 5,01 €"]
+  },
+  {
+    "name": "punctuation after a number in letters", "how": "numbers", "unit": "years",
+    "accepted": ["16", "5!"],
+    "same": ["16 years!", "(16 years)", "(16)", "5!"],
+    "different": ["16!", "5"]
+  },
+  {
+    "name": "two scripts in the same text",
+    "accepted": ["我喜欢iPhone手机", "X光", "A 型"],
+    "same": ["我喜欢 iPhone 手机", "x 光", "A型"],
+    "different": ["B型"]
+  },
+  {
+    "name": "a list of numbers with a slip, or without its commas",
+    "accepted": ["artículos 14, 15 y 16", "100, 200, 300", "14, 15 and 16"],
+    "same": ["100 200 300", "100,200,300", "14,15, and 16"],
+    "different": ["articulos 14,15 y 16", "100200300", "14.15 and 16"]
+  },
+  {
+    "name": "a number is not a list",
+    "accepted": ["1,500", "100 200 300"],
+    "same": ["1, 500", "100200300"],
+    "different": ["1 500"]
+  },
+  {
+    "name": "what people type for a formula",
+    "accepted": ["Ca²⁺", "SO₄²⁻", "Na⁺", "6.02 × 10²³", "10⁻³", "A ↔ B", "2 · 3", "aᵐ", "2ⁿ", "eˣ", "Mᵐᵉ", "1ᵉʳ"],
+    "same": ["Ca^2+", "Ca²+", "SO4^2-", "Na^+", "6.02 x 10^23", "6.02x10^23", "10^(-3)", "A <-> B", "2 x 3", "a^m", "2^n", "e^x", "Mme", "1er"],
+    "different": ["Na", "6.02 10^23", "am", "2n"]
+  },
+  {
+    "name": "in a formula every hyphen is a minus sign",
+    "accepted": ["-cos(x) + C", "mc² - 4", "sin x − cos x", "ingresos − gastos", "y = log a - log b"],
+    "same": ["-cos x + C", "mc^2-4", "sin x - cos x", "ingresos - gastos", "y=log a-log b"],
+    "different": ["cos(x) + C", "mc² 4", "sin x cos x", "ingresos gastos", "y = log a log b"]
+  },
+  {
+    "name": "and its brackets say something if there is an operation inside",
+    "accepted": ["y = 2(x + 1)", "1/(x+1) = 3", "z = sen(x)", "(a + b)²", "(a + b) × c", "(p + q)"],
+    "same": ["y=2(x+1)", "z = sen x", "(a+b)^2", "p + q"],
+    "different": ["y = 2x + 1", "1/x+1 = 3", "a + b²", "a + b × c"]
+  },
+  {
+    "name": "the prime of a derivative",
+    "accepted": ["f'(x) = 2x", "y' = y", "A' ∪ B", "g''", "l'"],
+    "same": ["f’(x)=2x", "g″"],
+    "different": ["f(x) = 2x", "f''(x) = 2x", "y = y", "A ∪ B", "g'", "l"]
+  },
+  {
+    "name": "names with a letter and a number",
+    "accepted": ["vitamin B-12", "3-D", "x-5"],
+    "same": [],
+    "different": ["vitamin b12", "3d", "x5"]
+  },
+  {
+    "name": "other dates",
+    "accepted": ["12.05.1978", "12/05/78"],
+    "same": ["12. 5. 1978", "12-05-78"],
+    "different": ["12.05.78"]
+  },
+  {
+    "name": "two sentences of one word",
+    "accepted": ["Uno. Dos.", "ingresos − gastos"],
+    "same": ["uno dos", "Uno, dos.", "ingresos-gastos", "ingresos - gastos"],
+    "different": ["unodos", "ingresos gastos"]
+  },
+  {
+    "name": "a sign that does not make a formula",
+    "accepted": ["Google+ - red social", "C++ - lenguaje", "80 m² - segunda planta", "5 € (+ IVA)", "mayores de 18 (18+)", "subject + verb (+ object)", "+34 600 11 22 33"],
+    "same": ["Google+, red social", "Google+ (red social)", "C++: lenguaje", "80 m², segunda planta", "5 € + IVA", "mayores de 18, 18+", "subject + verb + object", "(+34) 600 11 22 33"],
+    "different": ["Google, red social", "C, lenguaje", "34 600 11 22 33"]
+  },
+  {
+    "name": "the sum of two words",
+    "accepted": ["a² + b²", "x² - y", "-sen x", "-log(x)", "-No, x"],
+    "same": ["a^2+ b^2", "x^2- y", "- sen x", "-log x", "no, x"],
+    "different": ["sen x", "log x", "a² b²"]
+  },
+  {
+    "name": "charges next to a number",
+    "accepted": ["SO₄²⁻", "PO43-", "NH₄⁺", "MnO₄⁻"],
+    "same": ["SO42-", "SO4 2-", "SO4^2-", "PO₄³⁻", "NH4+"],
+    "different": ["SO4-", "SO₄²⁺", "PO4-", "MnO₄"]
+  },
+  {
+    "name": "minutes and seconds are not the same unit",
+    "how": "numbers", "unit": "'",
+    "accepted": ["90"],
+    "same": ["90'", "90"],
+    "different": ["90\"", "90″"]
+  },
+  {
+    "name": "the unit of an exponent, long endings and an initial without its hyphen",
+    "accepted": ["3 × 10⁸ m/s", "10⁻³ m", "beau, -elle", "hablar, -ando", "J.-P. Sartre"],
+    "same": ["3 × 10⁸m/s", "10^-3m", "beau -elle", "hablar -ando", "J P Sartre", "JP Sartre"],
+    "different": ["10⁸ m/s", "J Sartre"]
+  },
+  {
+    "name": "what is accepted says whether it is a formula, and not what is written",
+    "accepted": ["2 x 3 - a", "a = 3 (C+)", "300 a. C. - 200 a. C."],
+    "same": ["2 × 3 - a", "2×3-a", "a = 3 C+", "300 a.C. - 200 a.C.", "300 a. C.-200 a. C."],
+    "different": ["2 × 3 a"]
+  },
+  {
+    "name": "the unit is the sign of inches",
+    "how": "numbers", "unit": "\"",
+    "accepted": ["5"],
+    "same": ["5\"", "5″", "5", "\"5\""],
+    "different": ["6\"", "5'"]
+  },
+  {
+    "name": "a dash after a letter or a time",
+    "accepted": ["Plan B - 3 pasos", "9 a. m. - 5 p. m.", "Google+ (red social)"],
+    "same": ["Plan B: 3 pasos", "plan b, 3 pasos", "plan b - 3 pasos", "9 am - 5 pm", "9 a.m. - 5 p.m.", "Google+ - red social"],
+    "different": ["Plan 3 pasos", "Google red social"]
+  },
+  {
+    "name": "a power, as keyboards write it",
+    "accepted": ["25 m²", "30 km²", "10²", "x² + y²", "Ca²⁺"],
+    "same": ["25 m2", "30 km2", "25 m^2"],
+    "different": ["102", "x2 + y2", "Ca2", "25 m", "25 m3"]
+  },
+  {
+    "name": "the wave of a Japanese keyboard",
+    "accepted": ["〜ながら"],
+    "same": ["～ながら", "ながら"],
+    "different": ["〜なが"]
+  },
+  {
+    "name": "the Romanian comma, that was a cedilla",
+    "accepted": ["București", "preț", "d\u0326"],
+    "same": ["Bucureşti", "preţ", "Bucures\u0326ti", "PREŢ"],
+    "different": ["Bucuresti", "pret", "d\u0327"]
+  },
+  {
+    "name": "a unit between the sign and the number",
+    "how": "numbers", "unit": "$",
+    "accepted": ["-5"],
+    "same": ["-$5", "-5 $", "$ -5", "−$5"],
+    "different": ["$5", "-€5", "-$"]
+  },
+  {
+    "name": "the percent sign of Arabic",
+    "how": "numbers", "unit": "%",
+    "accepted": ["50"],
+    "same": ["٥٠٪", "50 %"],
+    "different": ["٥١٪"]
+  },
+  {
+    "name": "the opposite of a function",
+    "accepted": ["sin x", "log(x)"],
+    "same": ["sin(x)", "log x"],
+    "different": ["-sin x", "-log(x)"]
+  }
+]

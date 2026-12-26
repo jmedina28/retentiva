@@ -7,6 +7,7 @@ package retentiva.progress
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import retentiva.textmap.EngineInternal
 import kotlin.jvm.JvmField
 
 /*

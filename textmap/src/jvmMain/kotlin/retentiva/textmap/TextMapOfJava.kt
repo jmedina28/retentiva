@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-package retentiva.progress
+package retentiva.textmap
 
 private class JvmTextMap<V : Any> : TextMap<V> {
     // With many texts in the same place, Java compares them instead of going through all of them.

@@ -88,11 +88,11 @@ internal val ONE_OF = mapOf(
  * A missing field has no line. The line given is that of the object that lacks it.
  */
 internal fun locate(places: List<Place>, texts: Map<String, String>): List<Location> {
-    val roots = places.groupBy { it.file }.mapValues { (file, own) ->
+    val roots = places.groupByText({ it.file }) { it }.entries.associateByText({ it.key }) { (file, own) ->
         val root = Bookmark()
         for (place in own) {
             var bookmark = root
-            for (step in place.path) bookmark = bookmark.inside.getOrPut(step) { Bookmark() }
+            for (step in place.path) bookmark = bookmark.add(step)
         }
         texts[file]?.let { visit(it, root) }
         root
@@ -116,7 +116,7 @@ internal fun ReadResult.problemsFrom(findings: List<Finding>): List<Problem> =
         .sortedWith(compareBy({ it.location.file }, { it.location.line ?: 0 }))
 
 private fun location(place: Place, root: Bookmark): Location {
-    val along = place.path.runningFold(root) { bookmark, step -> bookmark.inside.getValue(step) }.drop(1)
+    val along = place.path.runningFold(root) { bookmark, step -> bookmark[step]!! }.drop(1)
     // A file in `items/` is a list, and its folder says of what.
     val isList = place.path.firstOrNull() is Int
     val list = if (isList) place.file.substringBefore('/') else place.path.firstOrNull() as? String

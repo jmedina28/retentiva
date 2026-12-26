@@ -33,10 +33,15 @@ kotlin {
     }
 
     sourceSets {
-        all { languageSettings.optIn("kotlinx.serialization.ExperimentalSerializationApi") }
+        all {
+            languageSettings.optIn("kotlinx.serialization.ExperimentalSerializationApi")
+            languageSettings.optIn("retentiva.course.CourseInternal")
+            languageSettings.optIn("retentiva.textmap.EngineInternal")
+        }
         commonMain.dependencies {
             // Its types are part of the course: the data that only an app understands is a `JsonElement`.
             api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+            implementation(project(":textmap"))
         }
         commonTest.dependencies { implementation(kotlin("test")) }
         jsMain {

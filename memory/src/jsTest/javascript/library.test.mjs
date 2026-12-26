@@ -8,7 +8,7 @@
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -204,6 +204,44 @@ test('a study opens from a snapshot', () => {
   assert.equal(openSnapshot(text, 's', [{ name: 'c', course: courseWith({ schedule: [3] }) }]), null);
 });
 
+test('a log is written on its own, whole or a month of it', () => {
+  const midnight = Date.UTC(2027, 1, 1);
+  const moment = (time) => ({ time, device: 'x' });
+  const { history, record } = open();
+  const lines = [-30_000, 30_000].map((from, n) => {
+    const time = midnight + from;
+    return record(answer(['a', 'b'][n], Math.floor(time / DAY)), moment(time));
+  });
+  history.add('d', open(answer('a', 100)).lines);
+  const minutes = { kind: 'setting', name: 'dailyMinutes', value: 30 };
+  history.add(null, [history.eventFor(minutes, moment(midnight))]);
+  const months = [null, 'c', 'd', 'e'].map((log) => history.months(log));
+  assert.deepEqual(months, [['2027-02'], ['2027-01', '2027-02'], ['1970-04'], []]);
+
+  const other = StudyHistory.of('s');
+  for (const log of [null, ...history.courses]) {
+    for (const month of history.months(log)) other.addFile(ProgressSource.fromFile(history.writeLog(log, month)));
+  }
+  assert.equal(other.write(), history.write());
+  const file = ProgressSource.fromFile(history.writeLog('c', '2027-01', 'y', 5));
+  const [log, ...more] = file.logs();
+  assert.deepEqual([file.isWhole, log.isWhole, more.length], [true, true, 0]);
+  assert.deepEqual([log.study, log.course, log.device, log.time, log.events], ['s', 'c', 'y', 5, [lines[0]]]);
+  assert.deepEqual(ProgressSource.fromFile(history.writeLog('c')).logs()[0].events, lines);
+
+  for (const wrong of [() => history.months(), () => history.writeLog()]) {
+    assert.throws(wrong, /The course must be a string, or null for the whole study/);
+  }
+  assert.throws(() => history.writeLog('e'), /nothing to write/);
+  assert.throws(() => history.writeLog('c', '2027-03'), /nothing to write/);
+  assert.throws(() => history.writeLog('c', '2027-1'), /nothing to write.*such as 2027-01/);
+  assert.deepEqual(history.courses, ['c', 'd']);
+  const snapshot = writeSnapshot([open(answer('a', 100)).calendar], '');
+  const { history: quick } = openSnapshot(snapshot, 's', [{ name: 'c', course }]);
+  assert.throws(() => quick.months('c'), needsWholeHistory);
+  assert.throws(() => quick.writeLog('c'), needsWholeHistory);
+});
+
 test('backups and the clock', () => {
   const { history } = open(answer('a', 100));
   const old = ProgressSource.fromFile(history.write());
@@ -317,7 +355,7 @@ const examplesOf = (document) => readFileSync(`${process.env.ROOT}/${document}`,
   .split('```js\n').slice(1).map((part) => part.split('```')[0]);
 
 test('the example of the README works', () => run(examplesOf('README.md')[1], (start, folder) => {
-  assert.match(start(), /It comes back in 4 days/);
+  assert.match(start(), /^correct: it is what was asked for\. The answer is 25\n/);
   // The second time it had already been answered that day.
   assert.match(start(), /It comes back in 4 days/);
   assert.equal(readSavedLines(readFileSync(join(folder, 'history.jsonl'), 'utf8')).lines.length, 2);
@@ -325,10 +363,18 @@ test('the example of the README works', () => run(examplesOf('README.md')[1], (s
 
 test('the examples of how to use the library work, one after another', () => {
   run(examplesOf('docs/using-the-library.md').join('\n'), (start) => {
-    const [state, due, history, changed, study, contents, backup, snapshot] = start().split('\n');
+    const [
+      graded, less, least, same, state, due, history, appealed, again, plugIns, changed, study, contents, backup,
+      snapshot,
+    ] = start().split('\n');
+    assert.equal(graded, 'incorrect DIFFERENT 25');
+    assert.deepEqual([less, least, same], ['EXTRA at undefined', 'EXTRA least undefined', 'SAME 25 25']);
+    assert.equal(appealed, 'a1.s2.age-1 at least 25 1');
+    assert.equal(again, '{ better: 0, notGraded: 0 }');
+    assert.equal(plugIns, '[]');
     assert.equal(study, 'true');
     assert.equal(state, 'true recognize 1 false true');
-    assert.match(due, /a1\.s1\.text/);
+    assert.match(due, /a1\.s2\.age/);
     assert.match(history, /answer CHANGED/);
     assert.equal(changed, '0 dates have changed');
     assert.match(contents, /^false \[/);
@@ -337,12 +383,63 @@ test('the examples of how to use the library work, one after another', () => {
   });
 });
 
+test('an app that shares its history does not lose what its own files have', () => {
+  const blocks = examplesOf('docs/using-the-library.md');
+  const [opening] = blocks;
+  const [recording] = blocks.find((block) => block.includes('function save')).split('const line =');
+  const grading = blocks.find((block) => block.includes('const graded ='));
+  const merging = blocks.find((block) => block.includes('function merge'));
+  const sharing = blocks.find((block) => block.includes('function share'));
+  const record = (item, time) => `save(name, [calendar.eventFor({ ...answer, item: '${item}', exercise: '${item}-1',
+    day: ${Math.floor(time / DAY)} }, { time: ${time}, device: 'd-41c8' })]);\n`;
+  const january = Date.UTC(2020, 0, 15);
+  run('', (step, folder) => {
+    const share = (...facts) => step([opening, grading, recording, merging, ...facts, sharing].join(''));
+    const own = join(folder, 'shared', 'd-41c8');
+    const textOf = (file) => readFileSync(join(own, file), 'utf8');
+    const files = () => Object.fromEntries(readdirSync(own).map((file) => [file, textOf(file)]));
+    const changedSince = (old) => Object.entries(files()).filter(([file, text]) => old[file] !== text)
+      .map(([file]) => file);
+    const course = Buffer.from('us-constitution-congress').toString('hex');
+    const [first, second] = [`${course}-2020-01.jsonl`, `${course}-2020-02.jsonl`];
+    const saved = join(folder, 'history', `${course}.jsonl`);
+    const eventsOf = (text) => ProgressSource.fromFile(text).logs()[0].events.map((line) => JSON.parse(line).item);
+
+    share(record('a1.s1.text', january), record('a1.s1.text', Date.UTC(2020, 1, 15)));
+    const written = files();
+    assert.deepEqual(Object.keys(written).sort(), [first, second]);
+    share();
+    assert.deepEqual(changedSince(written), []);
+    share(record('a1.s1.vesting', january + 1));
+    assert.deepEqual(changedSince(written), [first]);
+
+    // The app loses an answer that its file has, and then there is another one that the file lacks.
+    const before = readFileSync(saved);
+    share(record('a1.s1.houses', january + 2));
+    writeFileSync(saved, before);
+    share(record('a1.s1.text', january + 3));
+    const all = ['a1.s1.text', 'a1.s1.vesting', 'a1.s1.houses', 'a1.s1.text'];
+    assert.deepEqual(eventsOf(files()[first]), all);
+    assert.equal(readSavedLines(readFileSync(saved, 'utf8')).lines.length, 5);
+
+    const cut = files()[first].slice(0, -40);
+    writeFileSync(join(own, first), cut);
+    share();
+    const beside = files();
+    assert.equal(beside[first], cut);
+    assert.deepEqual(eventsOf(beside[first.replace('.jsonl', '-2.jsonl')]), all);
+    share();
+    assert.deepEqual(changedSince(beside), []);
+  });
+});
+
 /** An app is closed and opened again every day, and what it shows then has to be what it showed. */
 test('an app that follows the guide opens what it had, whole and from a snapshot', () => {
   const blocks = examplesOf('docs/using-the-library.md');
   const [opening] = blocks;
   // Without what it records.
-  const [recording] = blocks[1].split('const line =');
+  const [recording] = blocks.find((block) => block.includes('function save')).split('const line =');
+  const grading = blocks.find((block) => block.includes('const graded ='));
   const quick = blocks.find((block) => block.includes('function openQuick'));
   const merging = blocks.find((block) => block.includes('function merge'));
   const show = `console.log('NOW', JSON.stringify([history.isWhole, calendar.targetRetentionOf(null),
@@ -368,19 +465,19 @@ test('an app that follows the guide opens what it had, whole and from a snapshot
       const all = history.importOf(ProgressSource.fromFile(two.write()), 'two.jsonl', today(), now());
       for (const { course: log, lines } of all) save(log, lines);
       console.log('ID', JSON.parse(all[0].lines[0]).id, history.courses);\n`;
-    const brought = step(opening + recording + bring + show);
+    const brought = step(opening + grading + recording + bring + show);
     assert.match(brought, /'us-constitution-congress', 'Another\/Course'|'Another\/Course', 'us-constitution/);
     assert.equal(shown(brought)[2].length, 3);
     assert.deepEqual(shown(step(openQuick + show)), shown(brought));
     const [, id] = brought.match(/ID (\S+)/);
     const undo = `save(null, [history.undoImport('${id}', now())]);\n`;
-    assert.deepEqual(shown(step(opening + recording + undo + show))[2], states);
+    assert.deepEqual(shown(step(opening + grading + recording + undo + show))[2], states);
     for (const way of [opening, openQuick]) assert.deepEqual(shown(step(way + show)), [true, target, states]);
 
     // What arrives cut is left for later, and what has arrived before changes nothing.
     const cut = `for (const text of [history.write().slice(0, -40), history.write()]) {
       console.log(merge(ProgressSource.fromFile(text)));
     }`;
-    assert.match(step(opening + recording + merging + cut), /null\n0\n/);
+    assert.match(step(opening + grading + recording + merging + cut), /null\n0\n/);
   });
 });

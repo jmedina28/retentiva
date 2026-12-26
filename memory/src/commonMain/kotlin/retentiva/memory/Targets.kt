@@ -7,9 +7,9 @@ package retentiva.memory
 import retentiva.course.OnTargetIncrease
 import retentiva.progress.Entry
 import retentiva.progress.Fact
-import retentiva.progress.TextMap
-import retentiva.progress.getOrPut
-import retentiva.progress.textMap
+import retentiva.textmap.TextMap
+import retentiva.textmap.getOrPut
+import retentiva.textmap.textMap
 
 /*
  * With which target retention each date is decided. The learner can change it at any moment, for the whole course or

@@ -9,7 +9,7 @@
 package retentiva.memory
 
 /*
- * What a JavaScript program sees of a calendar. This library has everything: the course, the history and the memory.
+ * What a JavaScript program sees of a calendar.
  */
 
 import retentiva.course.CourseSource
@@ -20,6 +20,7 @@ import retentiva.progress.PlainHistoryChange
 import retentiva.progress.StudyHistory
 import retentiva.progress.lineFor
 import retentiva.progress.writeEvent
+import retentiva.textmap.EngineInternal
 
 /** What is known now of an item. */
 class PlainItemState internal constructor(
@@ -97,7 +98,9 @@ private fun modelOf(options: CalendarOptions?): MemoryModel = options?.model?.le
  *     await save(line);
  *     calendar.update(history.add('french-bakery', [line]));
  */
-class StudyCalendar internal constructor(@JsExport.Ignore internal val calendar: ReviewCalendar) {
+class StudyCalendar internal constructor(
+    @JsExport.Ignore @property:EngineInternal val calendar: ReviewCalendar,
+) {
     /** The name of the course in the history. */
     val course: String get() = calendar.course
 

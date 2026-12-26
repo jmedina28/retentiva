@@ -15,9 +15,9 @@ import retentiva.progress.Event
 import retentiva.progress.Fact
 import retentiva.progress.NEVER
 import retentiva.progress.SessionKind
-import retentiva.progress.TextMap
 import retentiva.progress.decimalText
-import retentiva.progress.textMap
+import retentiva.textmap.TextMap
+import retentiva.textmap.textMap
 import kotlin.math.abs
 
 /** The memory span with which an item is mastered. */

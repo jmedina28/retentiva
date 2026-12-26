@@ -4,6 +4,9 @@
 
 package retentiva.course
 
+import retentiva.textmap.getOrPut
+import retentiva.textmap.textMap
+
 /*
  * What is not wrong, but usually makes a course less effective. It does not prevent the course from being used.
  *
@@ -104,6 +107,15 @@ enum class WarningKind(
         "",
         isAccident = true,
     ),
+    MOVED_PART(
+        "exercises whose pairs, entries or gaps are not where they were",
+        "An answer is stored in the order that they had. Those of before may count for another pair or another gap, " +
+            "or stay as they were although the course accepts them now. Put them back in their order, and add the " +
+            "new ones at the end.",
+        "A design choice",
+        "",
+        isAccident = true,
+    ),
     LONG_CELL(
         "cells in quotation marks that take several lines and contain the separator",
         "If a quotation mark was left there by mistake, everything up to the next one is now part of that cell, and " +
@@ -116,10 +128,12 @@ enum class WarningKind(
 
 /**
  * What is not wrong with a course, but usually makes it less effective. If the version that was [published] before is
- * known, it also says which answers of a spreadsheet seem to have moved to another row.
+ * known, it also says which answers of a spreadsheet seem to have moved to another row, and which exercises have their
+ * parts in another order.
  */
 fun findWarnings(result: ReadResult, published: Course? = null): List<Warning> =
-    listOfNotNull(published?.let { findMovedAnswers(result, it) }) + result.earlyWarnings + WarningFinder(result).all()
+    listOfNotNull(published?.let { findMovedAnswers(result, it) }, published?.let { findMovedParts(result, it) }) +
+        result.earlyWarnings + WarningFinder(result).all()
 
 /** The same, for a course built by a program. */
 fun findWarnings(course: Course): List<Warning> = findWarnings(readBuilt(course))
@@ -127,13 +141,13 @@ fun findWarnings(course: Course): List<Warning> = findWarnings(readBuilt(course)
 private class WarningFinder(private val result: ReadResult) {
     private val course = result.understood
     private val schedules = SectionTree(course).Rule { it.schedule }
-    private val items = course.items.associateBy { it.id }
+    private val items = course.items.associateByText { it.id }
 
     /** Each exercise in use, with its position in the list. */
     private val inUse = course.exercises
         .withIndex()
         .filter { (_, exercise) -> exercise.retired != true && items[exercise.item]?.retired != true }
-    private val byItem = inUse.groupBy { it.value.item }
+    private val byItem = inUse.groupByText({ it.value.item }) { it }
 
     /** What is asked in each of them, and where. The questions of a set count one by one. */
     private val tasksInUse: List<Pair<Task, Place>> = inUse.flatMap { (index, exercise) ->
@@ -170,7 +184,7 @@ private class WarningFinder(private val result: ReadResult) {
             val answersByType = tasksByType.map { same -> same.map { it.answers() }.filter { it.isNotEmpty() } }
             val comparable = answersByType.filter { it.size > 1 }
             if (comparable.isEmpty()) return@mapNotNull null
-            index to comparable.any { same -> twoShareNothing(same.map { it.flatMap(::pieces).toSet() }) }
+            index to comparable.any { same -> twoShareNothing(same.map { it.flatMap(::pieces).toTextSet() }) }
         }
         return warning(
             WarningKind.DIFFERENT_ANSWERS,
@@ -188,8 +202,9 @@ private class WarningFinder(private val result: ReadResult) {
     private fun visibleElsewhere(): Warning? {
         val visible = mutableListOf<Place>()
         var considered = 0
-        val byReading =
-            inUse.filter { items[it.value.item]?.reading != null }.groupBy { items.getValue(it.value.item).reading }
+        val byReading = inUse
+            .mapNotNull { one -> items[one.value.item]?.reading?.let { it to one } }
+            .groupByText({ it.first }) { it.second }
         for (sameReading in byReading.values) {
             val shown = ShownTexts(sameReading.map { it.value })
             for ((index, exercise) in sameReading) {
@@ -212,13 +227,13 @@ private class WarningFinder(private val result: ReadResult) {
      * others would take too long.
      */
     private class ShownTexts(exercises: List<Exercise>) {
-        private val byWords = mutableMapOf<List<String>, MutableList<Pair<Exercise, String>>>()
+        private val byWords = textMap<MutableList<Pair<Exercise, String>>>()
 
         init {
             for (exercise in exercises) {
                 for (text in exercise.visibleTexts().map(::words)) {
                     val shown = exercise to padded(text)
-                    for (few in text.windowed(WORDS_TO_RECOGNIZE_IT).toSet()) {
+                    for (few in text.windowed(WORDS_TO_RECOGNIZE_IT).map(::asKey).toTextSet()) {
                         byWords.getOrPut(few) { mutableListOf() } += shown
                     }
                 }
@@ -226,10 +241,13 @@ private class WarningFinder(private val result: ReadResult) {
         }
 
         fun exercisesThatSay(answer: List<String>): List<Exercise> =
-            byWords[answer.take(WORDS_TO_RECOGNIZE_IT)]
+            byWords[asKey(answer.take(WORDS_TO_RECOGNIZE_IT))]
                 .orEmpty()
                 .filter { (_, text) -> padded(answer) in text }
                 .map { it.first }
+
+        /** A word has no spaces, so these are the same only if the words are. */
+        private fun asKey(words: List<String>) = words.joinToString(" ")
 
         /** With a space on each side, so that the end of a word is not taken for a whole one. */
         private fun padded(words: List<String>) = words.joinToString(" ", " ", " ")

@@ -10,6 +10,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonUnquotedLiteral
+import retentiva.textmap.textMap
 
 /** The file is not well-formed JSON, and cannot be read any further. */
 internal class MalformedJson(val line: Int, val says: String) : Exception(says)
@@ -19,9 +20,17 @@ internal class MalformedJson(val line: Int, val says: String) : Exception(says)
  * identifier, which one.
  */
 internal class Bookmark {
-    val inside = mutableMapOf<Any, Bookmark>()
+    private val fields = textMap<Bookmark>()
+    private val elements = mutableMapOf<Int, Bookmark>()
     var line: Int? = null
     var id: String? = null
+
+    /** The one inside, for a field of an object or a position of a list. */
+    operator fun get(step: Any): Bookmark? = if (step is Int) elements[step] else fields[step as String]
+
+    fun add(step: Any): Bookmark = get(step) ?: Bookmark().also {
+        if (step is Int) elements[step] = it else fields[step as String] = it
+    }
 }
 
 /**
@@ -72,7 +81,7 @@ internal class JsonParser(private val text: String, private val bookmarks: Bookm
     }
 
     private fun objectValue(bookmark: Bookmark?, depth: Int): JsonElement {
-        val fields = LinkedHashMap<String, JsonElement>()
+        val fields = textMap<JsonElement>()
         position++
         skipSpaces()
         if (character() != '}') {
@@ -82,7 +91,7 @@ internal class JsonParser(private val text: String, private val bookmarks: Bookm
                 if (character() != '"') fail("A field name is expected here, in straight quotation marks")
                 val startsAt = currentLine()
                 val field = string()
-                if (field in fields) repeatedFields += field to startsAt
+                if (fields[field] != null) repeatedFields += field to startsAt
                 else if (fields.size == MOST_FIELDS) {
                     fail("An object cannot have more than $MOST_FIELDS fields. Use a list for anything that long")
                 }
@@ -90,13 +99,13 @@ internal class JsonParser(private val text: String, private val bookmarks: Bookm
                 if (character() != ':') fail("A colon is missing after the field name")
                 position++
                 skipSpaces()
-                fields[field] = value(bookmark?.inside?.get(field), depth + 1)
+                fields[field] = value(bookmark?.get(field), depth + 1)
                 if (!hasMore('}')) break
             }
         }
         position++
         bookmark?.id = fields["id"].asText
-        return JsonObject(fields)
+        return JsonObject(ByText(fields))
     }
 
     private fun arrayValue(bookmark: Bookmark?, depth: Int): JsonElement {
@@ -107,7 +116,7 @@ internal class JsonParser(private val text: String, private val bookmarks: Bookm
             while (true) {
                 skipSpaces()
                 if (character() == ']') fail("Remove the comma before this bracket")
-                values += value(bookmark?.inside?.get(values.size), depth + 1)
+                values += value(bookmark?.get(values.size), depth + 1)
                 if (!hasMore(']')) break
             }
         }
@@ -256,8 +265,9 @@ internal class JsonParser(private val text: String, private val bookmarks: Bookm
         const val DEEPEST = 200
 
         /**
-         * In JavaScript, names chosen on purpose to be stored in the same place would freeze the page. With this limit
-         * they only make it a little slower.
+         * The reader is not slowed down by names chosen on purpose to be stored in the same place, but writing a course
+         * back builds tables of Kotlin, which in JavaScript are. With this limit that only makes it a little slower.
+         * Besides, the limit is part of the format.
          */
         const val MOST_FIELDS = 1000
     }

@@ -33,11 +33,13 @@ kotlin {
     sourceSets {
         all {
             languageSettings.optIn("kotlinx.serialization.ExperimentalSerializationApi")
-            languageSettings.optIn("retentiva.progress.EngineInternal")
+            languageSettings.optIn("retentiva.textmap.EngineInternal")
         }
         commonMain.dependencies {
             // Its types are part of the events: what the learner answered is a `JsonElement`.
             api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+            // Its tables by text are in what it gives to the other modules of the engine.
+            api(project(":textmap"))
         }
         commonTest.dependencies { implementation(kotlin("test")) }
         jsMain {

@@ -4,6 +4,8 @@
 
 package retentiva.course
 
+import retentiva.textmap.textMap
+
 /*
  * What can only be seen by comparing a course with the version that was published before. The progress of its learners
  * is tied to identifiers and to the version of the text that they answered. If those are lost, so is what the learners
@@ -74,9 +76,10 @@ private class Comparison(private val result: ReadResult, private val before: Cou
         mustRemain("mockExams", before.mockExams, now.mockExams, whyDone) { it.id }
         mustRemain("activities", before.studyPlan?.activities, now.studyPlan?.activities, whyDone) { it.id }
         // The questions of a set too: each answer records which ones were right.
-        val questions = before.exercises.associate { it.id to it.questionIds() }
+        val questions = before.exercises.associateByText({ it.id }) { it.questionIds() }
         now.exercises.forEachIndexed { n, exercise ->
-            for (id in questions[exercise.id].orEmpty() - exercise.questionIds().toSet()) {
+            val kept = exercise.questionIds().toTextSet()
+            for (id in questions[exercise.id].orEmpty().filter { it !in kept }) {
                 val message = "The question \"$id\" is gone. If it is no longer useful, retire the whole exercise " +
                     "and add another one"
                 report(ProblemKind.DISAPPEARED, result.place("exercises", n) + "questions", message)
@@ -93,19 +96,21 @@ private class Comparison(private val result: ReadResult, private val before: Cou
     }
 
     /** Those of what is right and of what is wrong. `null` if something has none, because it could be any of them. */
-    private fun presentIds(list: String, right: List<String>): Set<String?>? =
-        (right.toSet() + result.broken[list].orEmpty().map { it.text("id") }).takeIf { null !in it }
+    private fun presentIds(list: String, right: List<String>): Set<String>? =
+        (right + result.broken[list].orEmpty().map { it.text("id") })
+            .takeIf { null !in it }?.filterNotNull()?.toTextSet()
 
     /** In a spreadsheet, each question that is gone may still be there, with another identifier. */
     private fun rowsMustRemain() {
         val present = presentIds("items", now.items.map { it.id }) ?: return
-        val published = before.exercises.associateBy { it.item }
+        val published = before.exercises.associateByText { it.item }
         // An identifier that was already published belongs to another row, even if it asks the same.
-        val publishedIds = before.items.map { it.id }.toSet()
-        val idsNow = now.exercises.filter { it.item !in publishedIds }.associate { words(it.prompt) to it.item }
+        val publishedIds = before.items.map { it.id }.toTextSet()
+        val idsNow =
+            now.exercises.filter { it.item !in publishedIds }.associateByText({ plain(it.prompt) }) { it.item }
         val takesFromQuestion = result.earlyWarnings.any { it.kind == WarningKind.NO_IDENTIFIER }
         for (id in before.items.map { it.id }.filter { it !in present }) {
-            val idNow = published[id]?.let { idsNow[words(it.prompt)] }
+            val idNow = published[id]?.let { idsNow[plain(it.prompt)] }
             val why = when {
                 idNow != null ->
                     "Its question is still there, with the identifier \"$idNow\". Give it back the one it had"
@@ -151,17 +156,17 @@ private class Comparison(private val result: ReadResult, private val before: Cou
     private fun checkTexts() {
         // If a change could not be understood, it may be the one that is missing.
         if (!result.isWhole || !result.broken["changes"].isNullOrEmpty()) return
-        val published = before.readings.orEmpty().associateBy { it.id }
+        val published = before.readings.orEmpty().associateByText { it.id }
         val recorded = now.changes.orEmpty().filter(::isLater).flatMap { change ->
-            change.passages.map { Triple(change.reading, it.id, it.before) }
-        }.toSet()
+            change.passages.map { keyOf(change.reading, it.id, it.before) }
+        }.toTextSet()
         now.readings.orEmpty().forEachIndexed { n, reading ->
             val place = result.place("readings", n) + "passages"
-            val indexes = reading.passages.indices.reversed().associateBy { reading.passages[it].id }
+            val indexes = reading.passages.indices.reversed().associateByText { reading.passages[it].id }
             for (old in published[reading.id]?.passages.orEmpty()) {
                 val index = indexes[old.id]
                 if (index != null && reading.passages[index].text == old.text) continue
-                if (Triple(reading.id, old.id, old.text) in recorded) continue
+                if (keyOf(reading.id, old.id, old.text) in recorded) continue
                 val where = if (index == null) place else place + listOf(index, "text")
                 report(ProblemKind.UNRECORDED_CHANGE, where, whyUnrecorded(old, isGone = index == null))
             }
@@ -180,7 +185,7 @@ private class Comparison(private val result: ReadResult, private val before: Cou
 
     /** A published change tells what happened. To correct it, another one is added. */
     private fun checkChanges() {
-        val published = before.changes.orEmpty().associateBy { it.id }
+        val published = before.changes.orEmpty().associateByText { it.id }
         val (oldTexts, newTexts) = textsOf(before) to textsOf(now)
         now.changes.orEmpty().forEachIndexed { n, change ->
             val place = result.place("changes", n)
@@ -202,7 +207,9 @@ private class Comparison(private val result: ReadResult, private val before: Cou
 
     /** What each passage of each reading says. */
     private fun textsOf(course: Course): Map<String, Map<String, String>> =
-        course.readings.orEmpty().associate { reading -> reading.id to reading.passages.associate { it.id to it.text } }
+        course.readings.orEmpty().associateByText({ it.id }) { reading ->
+            reading.passages.associateByText({ it.id }) { it.text }
+        }
 
     /** A revision makes past answers stop counting, so one that is there by mistake does harm. */
     private fun checkEffect(change: Change, place: Place, old: Map<String, String>, new: Map<String, String>) {
@@ -249,24 +256,27 @@ private fun Exercise.questionIds(): List<String> = (task as? Task.QuestionSet)?.
 
 /** What each exercise asked and asks, to know whether one of them has taken the place of another. */
 private class PublishedQuestions(before: Course, now: Course, private val hasRows: Boolean) {
-    private val byId = before.exercises.associateBy { it.id }
+    private val byId = before.exercises.associateByText { it.id }
     private val asked = askedIn(before)
     private val asksNow = askedIn(now)
-    private val everything = Moves { it }
+    private val everything = Moves { it.key }
     private val questions = Moves { it.question }
     private val prompts = Moves { it.prompt }
 
     /** In a spreadsheet, each item is a row. What its other columns say also tells one question from another. */
     private fun askedIn(course: Course): Map<String, Asked> {
-        val extras = if (hasRows) course.items.associate { it.id to it.extra?.toString() } else emptyMap()
-        return course.exercises.associate { it.id to Asked(it, extras[it.item]) }
+        val rows = if (hasRows) course.items.associateByText { it.id } else emptyMap()
+        return course.exercises.associateByText({ it.id }) { Asked(it, rows[it.item]?.extra?.toString()) }
     }
 
     /** Which exercises have left something that they asked, and what is asked now by one that did not ask it before. */
-    private inner class Moves<K>(private val what: (Asked) -> K) {
-        private val owners = asked.values.groupingBy(what).eachCount()
-        private val leavers = mutableMapOf<K, List<String>>()
-        private val taken = asksNow.filter { (id, new) -> asked[id]?.let(what) != what(new) }.values.map(what).toSet()
+    private inner class Moves(private val what: (Asked) -> String) {
+        private val owners = asked.values.groupByText(what) { it }
+        private val leavers = textMap<List<String>>()
+        private val taken = asksNow.entries
+            .filter { (id, new) -> asked[id]?.let(what) != what(new) }
+            .map { what(it.value) }
+            .toTextSet()
 
         init {
             for ((id, old) in asked) {
@@ -277,12 +287,12 @@ private class PublishedQuestions(before: Course, now: Course, private val hasRow
             }
         }
 
-        fun hasOneOwner(thing: K): Boolean = owners[thing] == 1
+        fun hasOneOwner(thing: String): Boolean = owners[thing]?.size == 1
 
-        fun isTaken(thing: K): Boolean = thing in taken
+        fun isTaken(thing: String): Boolean = thing in taken
 
         /** An exercise that asked this and no longer does. Within an item, nobody loses anything. */
-        fun leftByAnother(thing: K, item: String): String? = leavers[thing]?.firstOrNull { itemOf(it) != item }
+        fun leftByAnother(thing: String, item: String): String? = leavers[thing]?.firstOrNull { itemOf(it) != item }
 
         private fun itemOf(id: String) = byId.getValue(id).item
     }
@@ -299,7 +309,7 @@ private class PublishedQuestions(before: Course, now: Course, private val hasRow
         val before = asked.getValue(exercise.id)
         val now = asksNow.getValue(exercise.id)
         if (now == before) return null
-        val same = everything.leftByAnother(now, exercise.item)
+        val same = everything.leftByAnother(now.key, exercise.item)
         if (same != null || now.prompt.isEmpty()) return same
         // The answer may be another one. But a question that several exercises share, such as "Conjugate", says nothing
         // on its own.
@@ -327,7 +337,7 @@ private class PublishedQuestions(before: Course, now: Course, private val hasRow
     }
 
     private fun haveNoPieceInCommon(before: List<String>, after: List<String>): Boolean {
-        val (one, other) = listOf(before, after).map { texts -> texts.flatMap(::pieces).toSet() }
+        val (one, other) = listOf(before, after).map { texts -> texts.flatMap(::pieces).toTextSet() }
         return one.isNotEmpty() && other.isNotEmpty() && one.none { it in other }
     }
 
@@ -361,23 +371,60 @@ private class PublishedQuestions(before: Course, now: Course, private val hasRow
 internal fun findMovedAnswers(result: ReadResult, published: Course): Warning? {
     val now = result.understood
     if (!result.isSpreadsheet || result.findings.isNotEmpty() || now.id != published.id) return null
-    val (before, after) = listOf(published, now).map { course -> course.exercises.associateBy { it.id } }
+    val (before, after) = listOf(published, now).map { course -> course.exercises.associateByText { it.id } }
     val sameQuestion = now.exercises.withIndex().filter { (_, exercise) ->
         exercise.retired != true && before[exercise.id]?.let { plain(it.prompt) } == plain(exercise.prompt)
     }
     val movedIds = listOf(::wholeAnswer, ::firstAnswer).flatMap { answerOf ->
-        val (old, new) = listOf(before, after).map { exercises -> exercises.mapValues { answerOf(it.value) } }
-        val ownerOf = old.entries.groupBy({ it.value }, { it.key }).filterValues { it.size == 1 }
-        new.filter { (id, answer) ->
-            val owner = ownerOf[answer]?.single()
+        val (old, new) = listOf(before, after).map { exercises ->
+            exercises.values.associateByText({ it.id }) { answerOf(it) }
+        }
+        val ownerOf = old.entries.groupByText({ it.value }) { it.key }
+        new.entries.filter { (id, answer) ->
+            val owner = ownerOf[answer]?.singleOrNull()
             answer.isNotEmpty() && owner != null && owner != id && new[owner] != answer
-        }.keys
-    }.toSet()
+        }.map { it.key }
+    }.toTextSet()
     val moved = sameQuestion.filter { it.value.id in movedIds }
     if (moved.isEmpty()) return null
     return Warning(WarningKind.MOVED_ANSWER, moved.size, sameQuestion.size) {
         result.locate(moved.map { result.place("exercises", it.index) })
     }
+}
+
+/**
+ * Exercises whose pairs, entries or gaps have changed places. The history has what was answered in each place, and not
+ * in which pair or gap.
+ */
+internal fun findMovedParts(result: ReadResult, published: Course): Warning? {
+    val now = result.understood
+    if (published.id != now.id) return null
+    val before = published.exercises.associateByText { it.id }
+    val known = now.exercises.withIndex().filter { (_, one) -> one.retired != true && partsOf(one.task).isNotEmpty() }
+        .filter { before[it.value.id] != null }
+    val displaced = known.filter { (_, exercise) ->
+        val old = partsOf(before.getValue(exercise.id).task)
+        partsOf(exercise.task).any { (question, parts) -> haveMoved(old[question].orEmpty(), parts) }
+    }
+    if (displaced.isEmpty()) return null
+    return Warning(WarningKind.MOVED_PART, displaced.size, known.size) {
+        result.locate(displaced.map { result.place("exercises", it.index) })
+    }
+}
+
+/** What tells apart each of the parts that are answered in order: those of the exercise, or those of each question. */
+private fun partsOf(task: Task): Map<String, List<String>> = when (task) {
+    is Task.QuestionSet ->
+        task.questions.associateByText({ it.id }) { partsOf(it.task)[""].orEmpty() }.filterValues { it.isNotEmpty() }
+    is Task.GapFill -> mapOf("" to task.gaps.map { plain(it.firstOrNull().orEmpty()) })
+    is Task.Match ->
+        mapOf("" to (task.pairs?.map { plain(it.left) } ?: task.entries.orEmpty().map { plain(it.text) }))
+    else -> emptyMap()
+}
+
+private fun haveMoved(before: List<String>, now: List<String>): Boolean {
+    val still = now.toTextSet()
+    return before.withIndex().any { (n, part) -> part != now.getOrNull(n) && part in still }
 }
 
 private fun wholeAnswer(exercise: Exercise): String = plain(exercise.task.content(exercise.citations.orEmpty()))
@@ -388,6 +435,9 @@ private fun firstAnswer(exercise: Exercise): String =
 
 /** What an exercise asks and expects, without what does not change it: capital letters, accents and punctuation. */
 private data class Asked(val prompt: String, val question: String, val content: String) {
+    /** The three as one, to look it up in a table. */
+    val key = keyOf(prompt, question, content)
+
     /** The question is everything that is shown with it: the same prompt with another image is another question. */
     constructor(exercise: Exercise, extra: String?) : this(
         plain(exercise.prompt),

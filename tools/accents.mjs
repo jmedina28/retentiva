@@ -35,6 +35,23 @@ if (process.versions.unicode !== UNICODE) {
 
 const isAccent = (character) => character >= '\u0300' && character <= '\u036f';
 
+/**
+ * The letters that Unicode also writes in several pieces, in any script, by what follows the first piece. Two programs
+ * can write the same letter in different ways, and nobody sees the difference. Capital letters are written in lowercase
+ * first. Korean syllables are taken apart with a sum, and the ideographs that are there only for old programs stay.
+ */
+const inPieces = new Map();
+for (let code = 0xc0; code <= 0xffff; code++) {
+  const isLeftOut = code >= 0xac00 && code <= 0xdfff || code >= 0xf900 && code <= 0xfaff;
+  const letter = String.fromCharCode(code);
+  const isCapital = letter.toLowerCase() !== letter && code < 0x2000;
+  if (isLeftOut || isCapital || letter.normalize('NFD') === letter) continue;
+  const [base, ...rest] = letter.normalize('NFD').toLowerCase();
+  // The accents of a letter can come in any order.
+  const marks = rest.every(isAccent) ? rest.sort().join('') : rest.join('');
+  inPieces.set(marks, (inPieces.get(marks) ?? '') + letter + base);
+}
+
 /** What a lowercase letter becomes. */
 function withoutAccents(letter) {
   const base = [...letter.normalize('NFD')].filter((character) => !isAccent(character)).join('').toLowerCase();
@@ -91,6 +108,14 @@ const pieces = OF_THEIR_OWN.map((letter) => {
   const [base, accent] = letter.normalize('NFD');
   return `    "${base}${number(accent)}" to '${letter}',`;
 });
+const isMark = (character) => /\p{M}/u.test(character);
+const legible = (character) => (isMark(character) ? number(character) : written(character));
+const IN_A_LINE = 24;
+const allInPieces = [...inPieces].sort(([one], [other]) => (one < other ? -1 : 1)).flatMap(([marks, letters]) => {
+  const lines = [];
+  for (let n = 0; n < letters.length; n += IN_A_LINE) lines.push(letters.slice(n, n + IN_A_LINE));
+  return lines.map((some) => `    "${[...marks].map(number).join('')}" to "${[...some].map(legible).join('')}",`);
+});
 const signs = crossed.map(([base, sign]) => `    '${base}' to '${written(sign)}',`);
 const hexadecimal = (code) => `0x${code.toString(16).toUpperCase().padStart(4, '0')}`;
 const ranges = invisible.map(([first, last]) => `    ${hexadecimal(first)}..${hexadecimal(last)},`);
@@ -112,6 +137,14 @@ ${rows.join('\n')}
 /** Letters that are not accented ones, even though they can be written as a letter and an accent. */
 internal val LETTERS_IN_TWO_PIECES: Map<String, Char> = mapOf(
 ${pieces.join('\n')}
+)
+
+/**
+ * The letters that can be written in several pieces: what follows the first piece and, one after another, each letter
+ * and its first piece.
+ */
+internal val WRITTEN_IN_PIECES: List<Pair<String, String>> = listOf(
+${allInPieces.join('\n')}
 )
 
 /** Signs that can be written as another one followed by a long stroke, U+0338, and what the two of them are. */
