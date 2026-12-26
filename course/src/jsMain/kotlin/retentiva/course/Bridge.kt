@@ -60,6 +60,10 @@ class PlainWarning internal constructor(
 
 /** A course that has been read, with or without problems. */
 class CourseSource private constructor(private val result: ReadResult) {
+    /** The course itself, for the other modules. `null` if part of it could not be understood. */
+    @JsExport.Ignore
+    val course: Course? get() = result.course
+
     fun validate(forPublication: Boolean): Array<PlainProblem> = plain(validate(result, forPublication))
 
     fun compareWith(published: CourseSource): Array<PlainProblem> {

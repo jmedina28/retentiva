@@ -3,33 +3,36 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /*
- * Do the tests notice when the course is read or validated wrongly? This program breaks the code on purpose, one fault
- * at a time, in a separate copy, and runs the tests. If none of them fails, a test is missing.
+ * Do the tests notice when the code is wrong? This program breaks it on purpose, one fault at a time, in a separate
+ * copy, and runs the tests. If none of them fails, a test is missing.
  *
- *   node tools/mutate.mjs [only the faults whose name includes this text]
+ *   node tools/mutate.mjs [the name of a module, or a text that the name of the fault has to include]
  *
- * It covers what is common to every platform: reading, writing and validating courses and spreadsheets. The `validate`
- * program and what is exported to JavaScript have their own tests, and no faults here.
+ * It covers the course, the history and the calendar. The `validate` program and what is exported to JavaScript have
+ * their own tests, and no faults here.
  *
  * Compiling one copy per fault would take half an hour. Instead, a single copy is compiled with every fault inside,
- * each one switched off, and the tests run once per fault with that one switched on. It uses Gradle offline.
+ * each one switched off, and the tests run once per fault with that one switched on. Several processes share the
+ * faults. It uses Gradle offline.
  */
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { MEMORY_FAULTS } from './memory-faults.mjs';
+import { PROGRESS_FAULTS } from './progress-faults.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
-const SOURCES = 'course/src/commonMain/kotlin/retentiva/course';
-const TESTS = 'course/src/jvmTest/kotlin/retentiva/course';
 const ONLY = process.argv[2] ?? '';
+/** How many processes for each module. */
+const PARTS = Math.max(1, Math.floor(availableParallelism() / 4));
 
 /**
  * What is broken, in which file, the code that is replaced and its replacement. The code appears only once, and is an
  * expression or a whole `if`.
  */
-const FAULTS = [
+const COURSE_FAULTS = [
   // The shape of each field
   ['an amount can be too small', 'ShapeChecker', 'number < least', 'false'],
   ['an amount can be too large', 'ShapeChecker', 'number > most', 'false'],
@@ -490,6 +493,12 @@ const FAULTS = [
     'Unit',
   ],
   ['a change can belong to a version that is not out', 'Validator', 'change.since > course.version', 'false'],
+  ['a revision does not need the version of the course', 'Validator',
+    'isWithoutVersion && change.kind == ChangeKind.REVISION', 'false'],
+  ['a correction needs the version of the course too', 'Validator',
+    'isWithoutVersion && change.kind == ChangeKind.REVISION', 'isWithoutVersion'],
+  ['a version that is wrong is also missing', 'Validator',
+    'isWithoutVersion && change.kind == ChangeKind.REVISION', 'change.kind == ChangeKind.REVISION'],
   [
     'the sections of an activity need not exist', 'Validator',
     'mustAllExist(sections, activity.from, result.place("activities", n) + "from")',
@@ -908,7 +917,34 @@ const FAULTS = [
   ['every cell with the separator is suspicious', 'Table', 'lines > 1 && separator in cell', 'separator in cell'],
   ['Windows-1252 is read as if it were Latin-1', 'TextDecoder', 'FROM_80_TO_9F[code - 0x80]', 'code.toChar()'],
   ['what is not a text is read as one', 'TextDecoder', 'code in UNDEFINED', 'false'],
-].filter(([name]) => name.includes(ONLY));
+];
+
+/** The modules, with their faults and the classes that test them. */
+const MODULES = [
+  { name: 'course', faults: COURSE_FAULTS, tests: ['ValidatorTest', 'CourseReaderTest', 'SpreadsheetTest'] },
+  {
+    name: 'progress',
+    faults: PROGRESS_FAULTS,
+    tests: [
+      'EventLineTest', 'ProgressFileTest', 'BackupsTest', 'SafeFileTest', 'RandomEventsTest', 'DocumentationTest',
+      'HistorySnapshotTest', 'HistoryTest', 'HostileFileTest',
+    ],
+  },
+  {
+    name: 'memory',
+    faults: MEMORY_FAULTS,
+    tests: ['CalendarCasesTest', 'SyllabusTest', 'MemoryModelTest', 'ReviewCalendarTest', 'RandomStudiesTest'],
+  },
+].map((one) => {
+  const faults = one.name === ONLY ? one.faults : one.faults.filter(([name]) => name.includes(ONLY));
+  return { ...one, faults };
+}).filter(({ faults }) => faults.length > 0);
+
+const sourcesOf = (module, platform = 'common') => `${module}/src/${platform}Main/kotlin/retentiva/${module}`;
+/** Where a file is. Nearly all of them are common to every platform. */
+const pathOf = (module, file) => ['common', 'jvm'].map((platform) => `${sourcesOf(module, platform)}/${file}.kt`)
+  .find((path) => existsSync(join(ROOT, path)));
+const testsOf = (module) => `${module}/src/jvmTest/kotlin/retentiva/${module}`;
 
 /** Finds a piece of code in a file, even if there it is split over several lines, or its texts are. */
 const pattern = (code) => {
@@ -932,13 +968,13 @@ function withSwitch(code, replacement, n) {
   return isStatement ? `${isOn} { ${replacement} } else { ${code} }` : `(${isOn} ${replacement} else ${code})`;
 }
 
-/** The source files, with every fault inside and switched off. */
-function broken() {
+/** The source files of a module, with every fault inside and switched off. */
+function broken({ name: module, faults }) {
   const files = {};
-  const original = (file) => readFileSync(join(ROOT, SOURCES, `${file}.kt`), 'utf8');
+  const original = (file) => readFileSync(join(ROOT, pathOf(module, file)), 'utf8');
   // The longest ones go first. If the code of a fault is inside that of another one, it is also replaced in the copy
   // that the outer one keeps.
-  const inOrder = FAULTS.map((fault, n) => [...fault, n + 1]).sort((one, other) => other[2].length - one[2].length);
+  const inOrder = faults.map((fault, n) => [...fault, n + 1]).sort((one, other) => other[2].length - one[2].length);
   const lost = inOrder
     .map(([name, file, code]) => [name, file, [...original(file).matchAll(pattern(code))].length])
     .filter(([, , times]) => times !== 1);
@@ -949,27 +985,30 @@ function broken() {
     files[file] = (files[file] ?? original(file))
       .replaceAll(pattern(code), (found) => withSwitch(found, replacement, n));
   }
+  // One inside another can be hidden by the switch of the one that it contains. Write it whole.
+  const hidden = inOrder.filter(([, file, , , n]) => !files[file].includes(`if (fault == ${n})`));
+  if (hidden.length > 0) throw new Error(`These were not put in: ${hidden.map(([name]) => name).join(', ')}`);
   return files;
 }
 
-/** Runs every test once per fault, and once without any. */
-const RUNNER = `package retentiva.course
+/** Runs every test once per fault, and once without any. Each part has its own faults. */
+const runner = ({ name, tests, faults }, part) => `package retentiva.${name}
 
 import java.lang.reflect.InvocationTargetException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class MutationTest {
+class Mutation${part}Test {
     @Test
     fun everyFaultMakesSomeTestFail() {
         assertEquals(null, testThatFails(0), "Something fails without any fault")
-        val unnoticed = (1..System.getProperty("faults").toInt()).filter { testThatFails(it) == null }
-        java.io.File(System.getProperty("unnoticed")).writeText(unnoticed.joinToString("\\n"))
+        val unnoticed = (${part + 1}..${faults.length} step ${PARTS}).filter { testThatFails(it) == null }
+        java.io.File(System.getProperty("unnoticed") + "-${part}").writeText(unnoticed.joinToString("\\n"))
     }
 
     private fun testThatFails(number: Int): String? {
         fault = number
-        for (tests in listOf(ValidatorTest::class.java, CourseReaderTest::class.java, SpreadsheetTest::class.java)) {
+        for (tests in listOf(${tests.map((test) => `${test}::class.java`).join(', ')})) {
             for (test in tests.declaredMethods.filter { it.isAnnotationPresent(org.junit.Test::class.java) }) {
                 try {
                     test.invoke(tests.getDeclaredConstructor().newInstance())
@@ -987,44 +1026,59 @@ class MutationTest {
 function prepare(folder) {
   const needed = [
     'settings.gradle.kts', 'build.gradle.kts', 'gradle.properties', 'gradlew', 'gradlew.bat', 'gradle', 'examples',
-    'docs', 'validator/build.gradle.kts', 'course/build.gradle.kts', 'course/src',
+    'docs', 'README.md', 'validator/build.gradle.kts', 'course/build.gradle.kts', 'course/src',
+    'progress/build.gradle.kts', 'progress/src', 'memory/build.gradle.kts', 'memory/src',
   ];
   for (const one of needed) {
     cpSync(join(ROOT, one), join(folder, one), { recursive: true });
   }
-  for (const [file, text] of Object.entries(broken())) writeFileSync(join(folder, SOURCES, `${file}.kt`), text);
-  // Which one is switched on. With 0, none.
-  writeFileSync(join(folder, SOURCES, 'Fault.kt'), 'package retentiva.course\n\ninternal var fault = 0\n');
-  mkdirSync(join(folder, TESTS), { recursive: true });
-  writeFileSync(join(folder, TESTS, 'MutationTest.kt'), RUNNER);
-  const unnoticed = join(folder, 'unnoticed.txt');
-  const script = join(folder, 'course/build.gradle.kts');
-  writeFileSync(script, `${readFileSync(script, 'utf8')}
-tasks.withType<Test>().configureEach {
-    systemProperty("faults", "${FAULTS.length}")
-    systemProperty("unnoticed", ${JSON.stringify(unnoticed.replaceAll('\\', '/'))})
-}
-`);
-  return unnoticed;
+  for (const module of MODULES) prepareModule(folder, module);
 }
 
-/** Reads the faults that nobody noticed, and lists them. */
-function report(unnoticed) {
-  const names = readFileSync(unnoticed, 'utf8').split('\n').filter(Boolean).map((n) => FAULTS[Number(n) - 1][0]);
-  const list = names.map((name) => `  ${name}`).join('\n');
-  const outcome = names.length === 0 ? 'Some test fails with each one' : `No test fails with these:\n${list}`;
-  console.log(`${FAULTS.length} faults. ${outcome}`);
-  return names.length;
+const unnoticedOf = (folder, { name }) => join(folder, `unnoticed-${name}.txt`);
+
+function prepareModule(folder, module) {
+  const { name } = module;
+  const sources = join(folder, sourcesOf(name));
+  for (const [file, text] of Object.entries(broken(module))) writeFileSync(join(folder, pathOf(name, file)), text);
+  // Which one is switched on. With 0, none.
+  writeFileSync(join(sources, 'Fault.kt'), `package retentiva.${name}\n\ninternal var fault = 0\n`);
+  mkdirSync(join(folder, testsOf(name)), { recursive: true });
+  for (let part = 0; part < PARTS; part++) {
+    writeFileSync(join(folder, testsOf(name), `Mutation${part}Test.kt`), runner(module, part));
+  }
+  const script = join(folder, name, 'build.gradle.kts');
+  writeFileSync(script, `${readFileSync(script, 'utf8')}
+tasks.withType<Test>().configureEach {
+    maxParallelForks = ${PARTS}
+    // With fewer random studies a fault is noticed too, and all of them would take much longer.
+    systemProperty("studies", "300")
+    systemProperty("unnoticed", ${JSON.stringify(unnoticedOf(folder, module).replaceAll('\\', '/'))})
+}
+`);
+}
+
+/** Reads the faults that nobody noticed in a module, and lists them. */
+function report(folder, module) {
+  const { name, faults } = module;
+  const numbers = Array.from({ length: PARTS }, (_, part) => `${unnoticedOf(folder, module)}-${part}`)
+    .flatMap((file) => readFileSync(file, 'utf8').split('\n').filter(Boolean).map(Number))
+    .sort((one, other) => one - other);
+  const list = numbers.map((n) => `  ${faults[n - 1][0]}`).join('\n');
+  const outcome = numbers.length === 0 ? 'Some test fails with each one' : `No test fails with these:\n${list}`;
+  console.log(`${name}: ${faults.length} faults. ${outcome}`);
+  return numbers.length;
 }
 
 const folder = mkdtempSync(join(tmpdir(), 'mutate-'));
 try {
-  const unnoticed = prepare(folder);
+  prepare(folder);
   const gradle = join(folder, process.platform === 'win32' ? 'gradlew.bat' : 'gradlew');
-  const command = `"${gradle}" --offline --quiet :course:jvmTest --tests "*MutationTest"`;
-  const run = spawnSync(command, { cwd: folder, shell: true, encoding: 'utf8' });
+  const tasks = MODULES.map(({ name }) => `:${name}:jvmTest --tests "*.Mutation*Test"`).join(' ');
+  const run = spawnSync(`"${gradle}" --offline --quiet ${tasks}`, { cwd: folder, shell: true, encoding: 'utf8' });
   if (run.status !== 0) throw new Error(`The copy did not work:\n${(run.stdout + run.stderr).slice(0, 3000)}`);
-  process.exitCode = report(unnoticed) > 0 ? 1 : 0;
+  const unnoticed = MODULES.map((module) => report(folder, module));
+  process.exitCode = unnoticed.some((count) => count > 0) ? 1 : 0;
 } finally {
   rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
 }

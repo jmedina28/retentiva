@@ -1,18 +1,21 @@
 # Retentiva
 
-Retentiva is a study engine. Give it a course and a learner's history, and it decides what to study today, grades each
-answer and schedules when every item comes back.
+Retentiva is a study engine. Give it a course and a learner's history, and it schedules when every item comes back. When
+it is finished, it will also decide what to study today and grade each answer.
 
 It is a library, not an app. The same engine is designed to run inside an Android app, a Windows program or a web page,
 without a server, an account or a network connection.
 
-> **Status:** early development. The course format works: courses can be read, validated and written, and spreadsheets
-> can be imported, on the JVM and in JavaScript. Scheduling, grading and study sessions are specified but not written
-> yet. There is no release, and interfaces may change without notice.
+> **Status:** early development. Three parts work, on the JVM and in JavaScript. The course format: courses can be read,
+> validated and written, and spreadsheets can be imported. The learner's history: it can be read, written, merged and
+> undone. And the calendar: what is known of each item and when it comes back. Grading, the daily plan and study
+> sessions are specified but not written yet. The code is compiled for Java 11 and avoids what Android 8 lacks. There is
+> no release, and interfaces may change without notice.
 
-The specification has six documents: [Architecture](docs/architecture.md), [Learning model](docs/learning-model.md),
-[Grading](docs/grading.md), [Course format](docs/course-format.md), [Spreadsheet import](docs/spreadsheet-import.md) and
-the [evidence behind the rules](docs/evidence.md).
+The specification has seven documents: [Architecture](docs/architecture.md), [Learning model](docs/learning-model.md),
+[Grading](docs/grading.md), [Course format](docs/course-format.md), [Progress format](docs/progress-format.md),
+[Spreadsheet import](docs/spreadsheet-import.md) and the [evidence behind the rules](docs/evidence.md). [Using the
+library](docs/using-the-library.md) shows how an app calls the engine.
 
 ## What it does
 
@@ -20,13 +23,16 @@ the [evidence behind the rules](docs/evidence.md).
   each answer. Law, languages, medicine or history use the same format.
 - **Scheduling by memory, not by calendar.** Each item returns when the estimated probability of recalling it falls to a
   target, adjusted to how that person learns each section.
+- **The history is kept.** The engine stores what happened, not only its conclusions. Any answer can be undone, any rule
+  can change and the schedule can be recomputed from the history.
+- **Several devices, no server.** Histories merge by adding what is missing, in any order and as many times as needed.
+
+Specified, and not written yet:
+
 - **A daily session that fits.** The learner sets the minutes. Reviews come before new material, and less new material
   comes in when the learner fails more than expected.
 - **Fair grading.** A slip such as a typo or a missing accent, another valid answer and a real mistake are different
   things, and are treated differently.
-- **The history is kept.** The engine stores what happened, not only its conclusions. Any answer can be undone, any rule
-  can change and the schedule can be recomputed from the history.
-- **Several devices, no server.** Histories merge by adding what is missing, in any order and as many times as needed.
 
 ## Checking a course
 
@@ -50,8 +56,9 @@ The guides explain how to write a course [in JSON](docs/course-format.md) and ho
 
 ## Using the library
 
-There is no release yet. For now, a Kotlin project can include `course` as a module, and the JavaScript library is
-[built from the source](CONTRIBUTING.md#working-on-the-code). This reads a course, checks it and writes it again:
+There is no release yet. For now, a Kotlin project can include `memory` as a module, which brings `course` and
+`progress` with it, and the JavaScript library is [built from the source](CONTRIBUTING.md#working-on-the-code). This
+reads a course, checks it and writes it again:
 
 ```kotlin
 import retentiva.course.findWarnings
@@ -73,13 +80,69 @@ The same in JavaScript, where `write` throws an error if part of the course coul
 
 ```js
 import { readFileSync } from 'node:fs';
-import { CourseSource } from './retentiva-course.mjs';
+import { CourseSource } from './retentiva.mjs';
 
 const source = CourseSource.fromFile(readFileSync('course.json', 'utf8'));
 for (const { line, message } of source.validate(true)) console.log(`Line ${line}: ${message}`);
 for (const { description, count } of source.warnings()) console.log(`${description}: ${count}`);
 const text = source.write();
 ```
+
+A learner's history is a list of events, and each one is a line of text that the app saves. From them, the calendar
+computes what is known of each item and when it comes back:
+
+```kotlin
+import retentiva.course.Course
+import retentiva.memory.ReviewCalendar
+import retentiva.memory.syllabus
+import retentiva.progress.AnswerResult
+import retentiva.progress.Fact
+import retentiva.progress.History
+import retentiva.progress.readSavedLines
+import retentiva.progress.writeEvent
+
+/** What a learner knows of a course. The app keeps the text, and gives the time and the study day. */
+class Study(private val course: Course, savedText: String, private val save: (String) -> Unit) {
+    private val history = History(study = "s-7f3a9c").apply { add(course.id, readSavedLines(savedText).events) }
+    private val calendar = ReviewCalendar(history, course.id, course.syllabus())
+
+    /** Records an answer. Gives the study day on which the item comes back. */
+    fun answer(item: String, exercise: String, result: AnswerResult, day: Int, time: Long): Int? {
+        val event = calendar.eventFor(Fact.Answer(item, exercise, day, result), time, device = "d-41c8")
+        // Save it first. If that fails, nothing has happened.
+        save("\n${writeEvent(event)}\n")
+        calendar.update(history.add(course.id, listOf(event)))
+        return calendar.state(item)?.due
+    }
+
+    fun dueOn(day: Int): List<String> = calendar.dueOn(day).map { it.item }
+}
+```
+
+The same in JavaScript:
+
+```js
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { CourseSource, StudyCalendar, StudyHistory, readSavedLines, studyDay } from './retentiva.mjs';
+
+const course = CourseSource.fromFile(readFileSync('course.json', 'utf8'));
+const saved = readSavedLines(existsSync('history.jsonl') ? readFileSync('history.jsonl', 'utf8') : '');
+const history = StudyHistory.of('s-7f3a9c');
+// In a history, the name of a course is its identifier.
+history.add('us-constitution-congress', saved.lines);
+const calendar = StudyCalendar.of(history, 'us-constitution-congress', course);
+
+const today = studyDay(Date.now(), 4);
+const answer = { kind: 'answer', item: 'a1.s1.text', exercise: 'a1.s1.text-1', day: today, result: 'correct' };
+const line = calendar.eventFor(answer, { time: Date.now(), device: 'd-41c8' });
+// Save it first. If that fails, nothing has happened.
+appendFileSync('history.jsonl', `\n${line}\n`);
+calendar.update(history.add('us-constitution-congress', [line]));
+console.log(`It comes back in ${calendar.state('a1.s1.text').due - today} days`);
+```
+
+[Using the library](docs/using-the-library.md) goes on from here: undoing, several devices, backups and opening a long
+history sooner.
 
 - **The library opens no files.** The app passes the texts and, if the course is spread over a folder, their names from
   that folder, such as `items/unit-1.json`. The functions are `readCourseFolder` in Kotlin and `CourseSource.fromFolder`

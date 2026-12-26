@@ -118,7 +118,7 @@ class DocumentationTest {
 
     @Test
     fun theKotlinExampleOfTheReadmeWorks() {
-        val example = blocks("README.md", "kotlin").single()
+        val example = blocks("README.md", "kotlin").first()
         val source = readProjectFile("course/src/commonTest/kotlin/retentiva/example/ReadmeExample.kt")
         assertEquals(source.substring(source.indexOf("import retentiva")), example)
         val written = check(readProjectFile("examples/us-constitution/course.json"))
@@ -145,7 +145,7 @@ class DocumentationTest {
             }
         }
         assertEquals(emptyList(), broken)
-        assertEquals(8, seen.size, "$seen")
+        assertEquals(10, seen.size, "$seen")
     }
 
     private fun resolve(folder: String, path: String): String {

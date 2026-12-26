@@ -23,10 +23,18 @@ The engine uses FSRS-6, the memory model of the open-source project
 Stability and the days since the last counted answer give the probability of recall today. Each counted answer updates
 both numbers according to its [result](grading.md#result-values).
 
+An item whose [introduction](course-format.md#introduction) is shown before its first question starts from having been
+seen and not recalled, as if it had been failed a moment before. If there is no introduction, or the item comes from a
+reading, the first answer sets both numbers.
+
+The days are study days. An answer on an earlier day than the last one, because the clock was behind, counts as if no
+day had gone by. Once the clock is right again, the days are counted from the latest day that had been reached, and not
+from the wrong one. What a clock that was ahead leaves behind is in [Limits](architecture.md#limits).
+
 The engine treats the model as a formula that predicts, not as a law of memory. Research does not agree on the exact
 shape of forgetting, and no known study shows that people learn more with FSRS-6 than with a fixed schedule. The model
-therefore sits behind an interface. Because the engine stores what happened, a different model can recompute every item
-from the same history.
+therefore sits behind an interface. Because the engine stores what happened, a different model can recompute what is
+known of every item from the same history. The dates that already have an answer stay until the next one.
 
 ## Personalization
 
@@ -35,11 +43,15 @@ per section, the **personal factor**: how long memories last for this learner, i
 model's average. The factor multiplies stability.
 
 - It is separate for each section, because one person can retain vocabulary well and legal rules badly.
-- It uses the 200 most recent answers in the section, and applies once at least 50 of them are usable.
-- It stays between 0.5 and 3, which limits the effect of a run of unusual days.
+- It looks at the 200 most recent answers in the section, usable or not. A failure that is repeated within a session
+  takes one of those places each time. The later answers of a day do not, even if they are failures. The factor applies
+  once at least 50 of them are usable.
+- It stays between 0.5 and 3, with two decimals, which limits the effect of a run of unusual days. It is the value
+  that best explains the answers, starting from the assumption that most people are near 1.
 
-An answer is usable when it belongs to a scheduled review and was given without help. Optional practice is not a fair
-sample, because the learner chose the item, and help hides what the learner would have recalled alone.
+An answer is usable when it is not [optional practice](#session-flow), comes on a later day than the one before and was
+given without help. Optional practice is not a fair sample, because the learner chose the item, and help hides what the
+learner would have recalled alone.
 
 The factor cannot separate the learner's memory from the difficulty of the exercises. In a section with many `apply`
 exercises, which are harder, memories may look shorter than they are, by an unknown amount.
@@ -60,10 +72,13 @@ Changing the target works differently in each direction:
 
 - **Raising it keeps the dates already assigned.** The new target applies from the next answer to each item. Moving
   every date at once would pile up reviews on a single day.
-- **Lowering it applies to every item at once,** because it only removes reviews.
+- **Lowering it applies to every item at once,** because it only removes reviews. If the interval of an item changes,
+  its date is computed again without [balancing](#workload-balancing), so one that had been put off a few days can also
+  come slightly earlier.
 
 The same holds when a new version of the course proposes a different target. With `onTargetIncrease`, a course can make
-increases move the dates too.
+increases move the dates too. In a [fixed schedule](#fixed-schedules) the target plays no part. Neither direction moves
+an item that comes from another program and that was failing there, or was going to come back the next day.
 
 ## Due dates
 
@@ -75,37 +90,67 @@ The date is decided when the learner answers, in this order:
    [fixed schedule](#fixed-schedules), the current step gives it.
 2. An `incorrect` answer brings the item back the next day, even if the model would wait longer. With
    `retryPartialNextDay`, so does a `partial` one.
-3. `maxIntervalDays` caps the interval.
+3. `maxIntervalDays` caps the interval that the model gives. It does not apply to a fixed schedule.
 4. Workload balancing may then move the date slightly.
 5. If the course sets [`struggling`](#items-that-keep-failing), the interval of an item that fails often is
    limited to the days set there.
+6. Nothing comes back on a day on which it was already answered. The earliest date is the day after the last answer that
+   counted, whatever brought the review forward. An item that was only shown is still due on that same day.
 
 The date is stored with the answer, next to a fingerprint of what was known about the item at that moment. A later
-change in the personal factor does not move it. Three things do:
+change in the personal factor does not move it. Four things do:
 
 - The target is lowered, or it is raised in a course that sets `onTargetIncrease` to `reschedule`.
 - The host app brings the review forward, for example because an essay showed that the learner misuses a word.
 - The item's history turns out to be different: an answer arrives from another device, a result is amended, something is
-  undone, a faulty question is withdrawn or a passage is revised. The fingerprint no longer matches, and the engine
-  computes the date again, without balancing, so that every device reaches the same result. No other item moves.
+  undone, a faulty question is withdrawn or a passage is revised. The fingerprint no longer matches, or the result is
+  not the one that was recorded, and the engine computes the date again, without balancing, so that every device reaches
+  the same result. No other item moves.
+- The item had finished a [fixed schedule](#fixed-schedules), and with the present rules it would not have: the last
+  step now repeats, there are more steps, or the item is in an adaptive section. Its date is computed with those rules
+  from its last answer.
 
 ### Workload balancing
 
 Among the days that serve almost as well as the ideal one, the engine picks the one with the least review work for the
 minutes the learner has that day. It uses a day off only when there is no other choice.
 
-The purpose is to make reviews fit, not to improve memory: moving a review costs a little recall. The benefit is
-expected mainly for learners who study almost every day.
+A day serves almost as well as the ideal one if the item would be recalled almost the same on it: the
+[probability of recall](#memory-model), with the personal factor applied, differs by at most 1.5 percentage points. The
+longer an item lasts, the more days there are. With the default target of 85%:
 
-Balancing also applies to [fixed schedules](#fixed-schedules). It can move their longer steps by a few days, unless
-`balanceWorkload` is `false`.
+| Ideal interval | Days that serve almost as well |
+| --- | --- |
+| Up to 5 days | Only that one |
+| 7 or 10 days | One day before or after |
+| 14 days | Two days before or after |
+| 20 days | Three days before or after |
+| 30 days | From four days before to five after |
+| 60 days | From nine days before to eleven after |
+
+There are four limits:
+
+- **What has to come back the next day does,** after a failure or because of `retryPartialNextDay`.
+- **No interval is longer than `maxIntervalDays`.** If the model asks for more than that, the item comes back at that
+  limit or up to a tenth of it sooner. Such an item would be recalled almost the same on any earlier day, and that is no
+  reason to ask it more often.
+- **No interval is shorter than half of the ideal one.** This only matters with a very high target.
+- **In a [fixed schedule](#fixed-schedules) no model says how well an item is recalled.** A step can move by up to a
+  tenth of its length, in whole days: none up to 9 days, one with 10 and four with 45.
+
+By default the engine counts the reviews of the course on each day, without those of items that were set aside or
+retired, and compares them with the minutes of that day. A host app with several courses can say how busy each day is
+with all of them.
+
+The purpose is to make reviews fit, not to improve memory. The benefit is expected mainly for learners who study almost
+every day. With `balanceWorkload` set to `false`, every item comes back on its ideal day.
 
 ### Fixed schedules
 
 For material that does not need a memory model, a section can use a list of steps in days. With
 `"schedule": [2, 10, 45]`, an item that is always answered correctly returns after 2 days, then after about 10 and then
-after about 45. The longer steps are approximate because [workload balancing](#workload-balancing) can move them by a
-few days. With `balanceWorkload` set to `false`, they are exact.
+after about 45. The longer steps are approximate because [workload balancing](#workload-balancing) can move them by up
+to a tenth. With `balanceWorkload` set to `false`, they are exact.
 
 | Result | Effect |
 | --- | --- |
@@ -113,7 +158,8 @@ few days. With `balanceWorkload` set to `false`, they are exact.
 | `partial` | It repeats its current step or, with `retryPartialNextDay`, returns the next day |
 | `incorrect` | It returns the next day. Once answered correctly, it continues from the second step |
 
-After the last step, `afterLastStep` decides whether the item keeps repeating it or stops coming back.
+After the last step, `afterLastStep` decides whether the item keeps repeating it or stops coming back. An item that
+[keeps failing](#items-that-keep-failing) does not stop until it no longer does.
 
 ### Several answers on the same day
 
@@ -128,7 +174,7 @@ solution says little about what the learner will remember next week. Later answe
 Each exercise has a level, and the state of the item decides which level to ask. Levels and mastery both depend on the
 item's **memory span**: the whole days until its probability of recall falls to 90%, with the personal factor applied.
 It ignores the target retention on purpose: with the actual interval, lowering the target would make the learner appear
-to know more.
+to know more. It ignores `maxIntervalDays` and the workload too.
 
 | Level | Asked when |
 | --- | --- |
@@ -142,8 +188,9 @@ that fit, it picks the one that has gone longest without being asked. Some `appl
 is evidence against leaving them all for the end.
 
 An item is **mastered** when its memory span reaches 16 days through a `correct` answer. An `easy` answer counts as
-`correct` here. A `partial` answer never grants mastery. In a section with a fixed schedule, the length of the current
-step takes the place of the memory span, and an item that no longer has to come back is mastered.
+`correct` here. A `partial` answer never grants mastery, and an item stays mastered until it is failed. In a section
+with a fixed schedule, the length of the current step takes the place of the memory span, and an item that no longer has
+to come back is mastered.
 
 ## Daily session budget
 

@@ -4,7 +4,8 @@ This document describes the components of Retentiva, the event log that holds a 
 from it, how data survives failures and moves between devices, and what the host app, the app that embeds the engine,
 provides. This document specifies the engine's behavior. It does not state what is implemented; see the status note in
 the [README](../README.md). Scheduling is covered in [Learning model](learning-model.md), grading in
-[Grading](grading.md) and course files in [Course format](course-format.md).
+[Grading](grading.md), course files in [Course format](course-format.md) and the files that hold a history in [Progress
+format](progress-format.md).
 
 Four terms recur. An **item** is the smallest thing that is learned and reviewed. An **event** is a record of something
 that happened, and it never changes. A **study** is one learner's history, over one or more courses. A **study day** is
@@ -48,7 +49,7 @@ flowchart TB
 | --- | --- |
 | `course` | Reads a course and reports every problem in it |
 | `progress` | Owns the event log, backups and merging |
-| `memory` | Derives how well each item is remembered and when it is due |
+| `memory` | Derives how well each item is remembered and when it is due, and keeps the snapshot |
 | `grading` | Decides whether an answer is acceptable, and why |
 | `plan` | Distributes today's minutes |
 | `session` | Runs a session step by step. It can be interrupted at any step |
@@ -65,10 +66,14 @@ course names it in the `grader` [rule](course-format.md#rules).
 
 ## The event log
 
-Each course has its own append-only log, split by month. The file header names the study and the course. Events about an
-item do not name its section, because the course does. An item can therefore move to another section without losing its
-history. Section resets, and settings that apply to one section, name that section. This specification does not fix
-which log holds the settings that apply to the whole study, such as the daily minutes.
+Each course has its own append-only log, split by month. The file header names the study and the course. Settings that
+apply to the whole study, such as the daily minutes, go in a log of their own, whose header names no course. [Progress
+format](progress-format.md) describes the files, and each event field by field.
+
+Events about an item do not name its section, because the course does. An item can therefore move to another section
+without losing its history. A setting that applies to one section names that section, and holds for the items that the
+section has at each moment. The reset of a section lists the items that it had, so that one that moves in later keeps
+its history.
 
 ### Event kinds
 
@@ -97,14 +102,17 @@ still count. A withdrawn one was wrong, so its answers say nothing about what th
 
 - **Time:** what the device's clock said. Events about studying also carry the study day.
 - **Device:** a random identifier, created once and stored where backups do not carry it, and whether the device is a
-  phone or a computer.
+  phone or a computer. Events converted from another program have none, so that two devices that convert the same file
+  get the same events.
 - **Order:** the logical position of the event, described below.
-- **Origin:** for events imported from another study, the files they came in, including nested ones. Voiding any of
-  those files removes them. Events from another device of the same study have no origin.
+- **Origin:** for events imported from another study, the files they came in, including nested ones. Undoing any of
+  those imports removes the copy that it brought, and the event still counts if there is another one. Events from
+  another device of the same study have no origin.
 
-An event is identified by its kind, device, order, time and subject, which is the item, section, exercise or reading it
-is about. Device and order are not enough: two devices that share an identifier by mistake can give the same order to
-different answers.
+Two events are [the same](progress-format.md#when-two-events-are-the-same) only if everything in them is, except their
+origin. When an event has to name another one, it gives its kind, device, order, time and subject, which is
+[what it is about](progress-format.md#references): an item, a section, an exercise or a reading, for example. Device and
+order are not enough: two devices that share an identifier by mistake can give the same order to different answers.
 
 ### Logical order
 
@@ -116,7 +124,7 @@ order = max(time, highest known order for the same subject + 1)
 ```
 
 An event recorded with knowledge of another sorts after it, even if the clock is slow. The device identifier breaks
-ties.
+ties, and [the rest of the event](progress-format.md#the-logical-order) those that remain.
 
 The scope, "for the same subject", is essential. If the order looked at everything known, one event from a clock set a
 year ahead would push every new event on every device behind it. For that year, order would count events instead of
@@ -126,14 +134,18 @@ answered with the wrong clock are affected.
 | Event | Sorts after |
 | --- | --- |
 | An answer, or another event about one item | The latest known event of that item |
-| A setting | The latest known change of that setting |
-| A section reset | The latest known event of the section |
+| A setting | The latest known change of that setting, in any section |
+| A reset | The latest known event of the items that it starts over, including their resets |
 | A void | The latest event it voids |
 
-- Section-wide changes do not push item events. An answer names the latest target-retention change and the latest reset
-  that its device knew. After a reset, an answer counts if it sorts after the reset or names it.
+- Section-wide changes do not push item events. An answer names the latest target-retention change that its device knew,
+  in any section, and the latest reset of its item. [What was undone](progress-format.md#answer) does not count there
+  either. After a reset, an answer counts if it sorts after the reset or names it, or names a later one.
 - Voided events are ignored when computing the highest known order.
-- A device never gives the same order twice, and never places a new event inside a range that was voided.
+- A [baseline](progress-format.md#baseline) counts here with the last answer that it reflects, and not with its own
+  order.
+- A device never gives the same order twice, not even if the first event has not been saved yet, and never places a new
+  event inside a range that was voided.
 
 Order settles two questions. When a setting has changed more than once, the change with the highest order holds. When an
 item was answered several times on one study day, the answer with the lowest order is the first. By default, only the
@@ -158,7 +170,7 @@ What is not recorded here cannot be recovered, so an answer stores what happened
 
 A voided event is treated as if it had never happened, whether the void arrives before or after it. A range is delimited
 by order and by time, so that answers recorded again with the right clock do not fall inside it. To reverse an undo, the
-learner voids the void.
+learner voids the void. If several voids name the same event, it counts again only once all of them are voided.
 
 ### Late events
 
@@ -166,10 +178,10 @@ An event can arrive after others that sort behind it, typically from another dev
 recomputes the item.
 
 The due date is chosen when the item is answered, and stored with the answer. On recomputation, the stored date stands
-if the fingerprint still matches the item's history. Otherwise the date is computed again from that history and the
-values stored with its answers, without workload balancing, so that every device reaches the same date. Voids and
-withdrawals work the same way. Other items keep their dates, unless a change of
-[target retention](learning-model.md#target-retention) applies to them.
+if the fingerprint still matches the item's history and the result has not been amended. Otherwise the date is computed
+again from that history and the values stored with its answers, without workload balancing, so that every device reaches
+the same date. Voids and withdrawals work the same way. Other items keep their dates, unless a change of [target
+retention](learning-model.md#target-retention) applies to them.
 
 Course versions follow the same logic. When a passage is revised, answers given with earlier versions stop counting for
 the items that depend on it, regardless of when each device received the new course.
@@ -178,7 +190,9 @@ the items that depend on it, regardless of when each device received the new cou
 
 With two devices, one is always updated first. An engine keeps the event kinds and fields it does not know, publishes
 them unchanged and goes on reading. Each kind added to the format declares whether an older engine can skip it. If not,
-the older engine warns that it needs an update, because its dates may differ from those of the other device.
+the older engine warns that it needs an update, because its dates may differ from those of the other device. It also
+warns when another device decides with a memory model that it does not know. [How the format
+grows](progress-format.md#how-the-format-grows) gives the rules.
 
 ## Derived state and snapshots
 
@@ -188,8 +202,14 @@ types](https://doi.org/10.1007/978-3-642-24550-3_29). Merging is a union: arriva
 an event twice changes nothing.
 
 Replaying years of history at each start would be too slow on a phone, so the engine keeps a snapshot of the derived
-state and applies only new events to it. A snapshot is disposable. It names the engine version that produced it, and is
-rebuilt if the version differs or something does not add up.
+state and applies only new events to it. A snapshot is disposable and belongs to one device. It names the engine version
+that produced it, and is rebuilt if the version, the memory model, a rule or the place of an item differs, or if
+something does not add up.
+
+With a snapshot, only what happens next can be added: events recorded on the device itself, about anything, that sort
+after everything known about it. Something that changes the past needs the whole history: an undo, a reset, an
+amendment, a withdrawal or what comes in a file. The engine then says so before changing anything, and the host app
+opens the history that it has saved. Both ways give the same dates.
 
 A session in progress is stored separately after every step, so the learner can close the app and resume at the same
 question. That record is not an event and is deleted when the session ends.
@@ -199,15 +219,17 @@ question. That record is not an event and is deleted when the session ends.
 An answer is graded, given its due date and written to durable storage before the host app receives the feedback. If the
 write fails, the host app receives an error instead.
 
-- **Backups hold every event** and are written daily to a folder that the learner chooses. Seven daily, four weekly and
-  six monthly backups are kept, because damage can go unnoticed for more than a week. The numbers are a design choice.
+- **Backups hold every event** and are written daily to a folder that the learner chooses. The last one of each of the
+  last seven days, of the last four weeks and of the last six months that have any is kept, because damage can go
+  unnoticed for more than a week. The numbers are a design choice.
 - **A new backup must contain everything in the previous one** from the same device. Otherwise it does not replace it,
   and the engine warns.
-- **Files are written aside, verified and then swapped in,** so an interrupted write does not leave a broken backup.
+- **Files are written aside, verified and then swapped in,** so an interrupted write does not leave a broken backup. The
+  library has a function that does it, for the JVM and Android.
 - **Restoring adds events and never replaces them.** An old backup cannot overwrite newer work. The engine reports what
   a file contains before saving anything, and an import from another study can be voided as a whole.
 - **Damaged data is set aside and reported.** The rest is used.
-- **The age of the last backup is reported to the host app.** The engine warns after a week of study without one.
+- **The engine warns when backups are not being made:** when something that was recorded a week ago or more is in none.
 
 ## Several devices without a server
 
@@ -223,8 +245,8 @@ services can deliver files late, truncated, out of order or not at all. The rule
 1. Each device writes only its own files, compressed, one per course and month. Two writers could create conflicting
    copies.
 2. It publishes everything it knows, including events received from other devices.
-3. Each file ends with an event count and a checksum. If they do not match, the file is left alone and tried again
-   later.
+3. Each file ends with an [event count and a checksum](progress-format.md#the-end-line). If they do not match, the file
+   is left alone and tried again later.
 4. There is no separate index, which could arrive before its data. A file is read again when its content changes,
    whatever its date says.
 5. A missing file deletes nothing.
@@ -238,15 +260,21 @@ services can deliver files late, truncated, out of order or not at all. The rule
 These rules are a design choice. They make no claim about any particular service.
 
 Due dates are provisional until the other device's events arrive. Merging does not redistribute the workload. The engine
-reports how many events arrived and how many dates changed.
+reports how many events arrived and how many dates changed. Before adding a file, it says what is in it, whether it is
+of this study and how many of its events are new.
 
 ### Limits
 
 - **Duplicated work.** An item answered on two devices before they merge is answered twice. On the same study day the
   first answer counts. On different days both do.
 - **Wrong clocks.** If a clock is a few hours slow and the devices have not merged, nothing reveals it, and a later
-  answer can be taken as the first of the day. The study day also depends on the clock. The engine warns when the time
-  does not fit the history, and the affected range can be voided and recorded again.
+  answer can be taken as the first of the day. The study day also depends on the clock. The engine warns when something
+  was already recorded at a later time, on any device, and when nothing was recorded for more than two months, because
+  then the clock may be ahead. The affected range can be voided and recorded again.
+- **What was recorded with a clock that was ahead, and was not voided.** Until that date comes, a reset or a change of a
+  setting prevails over what another device does later without knowing it, and the answers are the most recent ones for
+  the [personal factor](learning-model.md#personalization). The next answer to one of those items counts as if no day
+  had gone by and, once that date comes, the days are counted from it.
 - **Combined losses.** Events are lost if their only file is deleted before another device reads it and the device that
   wrote it never returns or is restored from an old copy.
 - **Phones.** On Android, a synchronized folder usually needs another app that copies it to the device. A file that
@@ -333,7 +361,8 @@ Merging must satisfy four properties:
 1. With the same events, course version and engine version, every device computes the same memory states and due dates.
 2. No device forgets an event it knew, and merging twice changes nothing.
 3. When only answers are exchanged, only items answered on more than one device change their dates.
-4. A clock that was once ahead moves no date except those of the items answered with it.
+4. A clock that was once ahead moves no date except those of the items answered with it. Resets and changes of a setting
+   are the exception, as explained in [Limits](#limits).
 
 An implementation keeps a machine-readable register with one entry per rule: its value, support, sources and limits. A
 test compares the register with the values in the code, so that nobody changes a value without updating its entry. For

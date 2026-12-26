@@ -13,7 +13,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-const library = new URL('../../../build/dist/js/productionLibrary/retentiva-course.mjs', import.meta.url);
+// That of this module or, if it is given, one that has more.
+const alone = new URL('../../../build/dist/js/productionLibrary/retentiva-course.mjs', import.meta.url);
+const library = process.env.LIBRARY ?? alone.href;
 const { CourseSource, addIdentifiers } = await import(library);
 const read = (path) => readFileSync(`${process.env.ROOT}/${path}`, 'utf8');
 const constitution = read('examples/us-constitution/course.json');
@@ -108,7 +110,7 @@ test('the example of the README works', () => {
   const folder = mkdtempSync(join(tmpdir(), 'readme-'));
   try {
     writeFileSync(join(folder, 'course.json'), constitution);
-    writeFileSync(join(folder, 'example.mjs'), example.replace('./retentiva-course.mjs', library.href));
+    writeFileSync(join(folder, 'example.mjs'), example.replace('./retentiva.mjs', library));
     const { status, stdout, stderr } = spawnSync(process.execPath, ['example.mjs'], { cwd: folder, encoding: 'utf8' });
     assert.deepEqual([status, stderr], [0, '']);
     assert.match(stdout, /items with a single exercise: 5/);
