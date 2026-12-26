@@ -73,7 +73,7 @@
   { "name": "rows are counted as a spreadsheet does, with blank rows and rows of several lines", "sheet": "name:;X\nquestion;answer\n\"one\ntwo\";1\n;\n;the question is missing\nthe answer is missing;\n", "problems": ["ROW row 5", "ROW row 6"] },
   { "name": "an unknown column", "sheet": "question;answer;anwser\none;1;x\n", "problems": ["COLUMN row 1"], "says": "\"anwser\"" },
   { "name": "a column without a title and with contents", "sheet": "question;answer;\none;1;x\n", "problems": ["COLUMN row 1"] },
-  { "name": "a repeated column", "sheet": "question;answer 1;answer 2\none;1;x\n", "problems": ["COLUMN row 1"], "says": "there can only be one" },
+  { "name": "a repeated column", "sheet": "question;answer;answer\none;1;x\n", "problems": ["COLUMN row 1"], "says": "there can only be one" },
   { "name": "the column of answers is missing", "sheet": "question;explanation\none;1\n", "problems": ["COLUMN row 1"], "says": "\"answer\" is missing" },
   { "name": "three columns without titles", "sheet": "one;two;three\nfour;five;six\n", "problems": ["COLUMN row 1"], "says": "the title of each column" },
   { "name": "two columns with misspelled titles", "sheet": "qestion,anwser\none,1\n", "problems": ["COLUMN row 1"], "says": "looks like the titles" },
@@ -142,5 +142,11 @@
   { "name": "a cell with several lines and no separator is not suspicious", "sheet": "id:,s\nid,question,answer\na,\"one\ntwo\",1\n", "items": ["a"], "warnings": ["SINGLE_EXERCISE 1/1"] },
   { "name": "no invisible character changes an identifier", "sheet": "question;answer\nco\u2061o\u2062p\u2063e\u2064r\u206aa\u206ft\u3164e\ufe00;1\n\u0002inter\u0002na\u0090tio\udb40\udd01nal\u115f;2\ncol\ufff9our\u034f;3\n", "items": ["cooperate", "international", "colour"] },
   { "name": "except those that say which flag it is", "sheet": "question;answer\n🏴\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f;1\n🏴\udb40\udc67\udb40\udc62\udb40\udc73\udb40\udc63\udb40\udc74\udb40\udc7f;2\n", "answers": ["1", "2"] },
-  { "name": "a sign with a stroke is another sign, in one piece or in two", "sheet": "question;answer\nWhat does ≠ mean?;1\nWhat does = mean?;2\na =\u0338 b;3\na ∈\u0338 b;4\n", "items": ["what-does-≠-mean", "what-does-=-mean", "a-≠-b", "a-∉-b"] }
+  { "name": "a sign with a stroke is another sign, in one piece or in two", "sheet": "question;answer\nWhat does ≠ mean?;1\nWhat does = mean?;2\na =\u0338 b;3\na ∈\u0338 b;4\n", "items": ["what-does-≠-mean", "what-does-=-mean", "a-≠-b", "a-∉-b"] },
+  { "name": "a sheet pasted below another one, with its titles", "sheet": "id,question,answer\nfr,Capital of France?,Paris\nid,question,answer\nes,Capital of Spain?,Madrid\n", "problems": ["ROW row 3"], "says": "titles of the columns are here again" },
+  { "name": "in another order too, and with empty cells", "sheet": "question,answer,\nCapital of France?,Paris,\nanswer,question,\nMadrid,Capital of Spain?,\n", "problems": ["ROW row 3"] },
+  { "name": "with an identifier it can be a question", "sheet": "id,question,answer\nw1,question,answer\n", "items": ["w1"], "answers": ["answer"] },
+  { "name": "questions with a number are not titles", "sheet": "Question 1,Answer 1\nQuestion 2,Answer 2\nQuestion 3,Answer 3\n", "items": ["question-1", "question-2", "question-3"], "answers": ["Answer 1", "Answer 2", "Answer 3"] },
+  { "name": "a column that cannot be repeated has no number", "sheet": "question;answer 1;answer 2\none;1;x\n", "problems": ["COLUMN row 1", "COLUMN row 1", "COLUMN row 1"], "says": "unknown title, \"answer 1\"" },
+  { "name": "lines that end in a carriage return alone", "sheet": "\"To be, or not to be\",Hamlet; act 3\rCall me Ishmael,Moby Dick\r", "items": ["to-be-or-not-to-be", "call-me-ishmael"], "answers": ["Hamlet; act 3", "Moby Dick"] }
 ]

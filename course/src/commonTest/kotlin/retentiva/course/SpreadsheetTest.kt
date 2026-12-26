@@ -177,6 +177,15 @@ class SpreadsheetTest {
         assertEquals(emptyList(), movedAnswers(sheet, sheet.replace("Paris", "Lutetia")))
         // The other row still has it, so it has not moved.
         assertEquals(emptyList(), movedAnswers(sheet, sheet.replace("Paris", "Rome")))
+        for (type in listOf("short-answer", "self-assessed")) {
+            val withOthers = "type:,$type\nquestion,answer,other answer\nFrance?,Paris,Paree\nSpain?,Madrid,Madriz\n"
+            val moved = withOthers.replace("Paris", "1").replace("Madrid", "Paris").replace("1", "Madrid")
+            assertEquals(listOf("MOVED_ANSWER 2/2 row 3 row 4"), movedAnswers(withOthers, moved))
+            assertEquals(emptyList(), movedAnswers(withOthers, withOthers.replace("Paree", "Lutetia")))
+        }
+        // The first answers are the same, and what moved is a whole cell.
+        val sameStart = "question,answer\nspeed?,km / h\nfuel?,km / l\n"
+        assertEquals(listOf("MOVED_ANSWER 2/2 row 2 row 3"), movedAnswers(sameStart, reversed(sameStart, column = 1)))
         val yesAndNo = "question,answer\none?,yes\ntwo?,yes\nthree?,no\nfour?,no\n"
         assertEquals(emptyList(), movedAnswers(yesAndNo, reversed(yesAndNo, column = 1)))
     }

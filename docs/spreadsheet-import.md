@@ -62,6 +62,8 @@ seine,Which river flows through Paris?,The Seine,Seine,,,,Europe > Rivers,short-
   one,** and the validator does not report it. The items keep their progress, but the settings that a learner had for
   the section start again, and so does what the engine had learned about that learner in it.
 - A section can be inside 20 others at most.
+- The titles go only once. If they are repeated further down, as when a sheet is pasted below another one, it is an
+  error.
 - Blank rows are ignored.
 
 ## Settings
@@ -142,8 +144,7 @@ notice everything:
 
 Answers that have moved are a warning and not an error because correcting two answers that were in the wrong place
 leaves the same trace. Only the answers that a single row had can be followed. In a sheet whose answers are all "yes" or
-"no", nothing is noticed. The same goes for the rows that have an `other answer`, because all the answers of a row are
-compared together.
+"no", nothing is noticed.
 
 **Do not delete a row that someone has already studied.** Write `yes` in a column called `retired`. An identifier is
 never used again for another question.

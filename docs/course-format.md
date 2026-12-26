@@ -1117,7 +1117,7 @@ opened.
   [sorted without the other columns](spreadsheet-import.md#identifiers). Capital letters, accents and punctuation do not
   count as a difference, and an image that is shown with the question does.
 - An exercise asks for something else: neither its prompt nor its answer has a word in common with the published ones,
-  and neither of them only had a typo corrected. In languages that do not separate the words, characters are compared.
+  and it is more than a corrected typo. In languages that do not separate the words, characters are compared.
   This is checked in `choice`, `short-answer` and `self-assessed`.
 - The text of a passage is different, or the passage is gone, and no change records what it said before.
 - A new change has a `since` that is not later than the published version, or names a passage that says the same as
@@ -1132,9 +1132,9 @@ Warnings point to choices that usually make a course less effective. They do not
 kind is reported once, with how many times it happens and where. If it happens in more than half of the cases, the
 places are listed only with `--all`, because then it is a feature of the whole course and not of some places. Sheets
 have four more: about rows and courses [without an identifier](spreadsheet-import.md#identifiers), about answers that
-[seem to have moved](spreadsheet-import.md#identifiers) since the published version, and about cells that
-[take several lines](spreadsheet-import.md#saving-the-file). The last two are usually a slip, so some of their places are
-always listed.
+[seem to have moved](spreadsheet-import.md#identifiers) since the published version, and about cells that [take several
+lines](spreadsheet-import.md#saving-the-file). The last two are usually a slip, so some of their places are always
+listed.
 
 | Warning | When it appears | Support |
 | --- | --- | --- |

@@ -315,25 +315,34 @@ private class PublishedQuestions(before: Course, now: Course, private val hasRow
 
     fun isAnotherQuestion(exercise: Exercise): Boolean {
         val old = byId.getValue(exercise.id)
-        val questions = listOf(old, exercise).map { listOf(it.prompt) }
-        val answers = listOf(old, exercise).map { it.task.answers() }
-        return listOf(questions, answers).all { (before, after) -> haveNothingInCommon(before, after) }
+        val questions = listOf(old.prompt) to listOf(exercise.prompt)
+        val answers = old.task.answers() to exercise.task.answers()
+        val both = listOf(questions, answers)
+        if (!both.all { (before, after) -> haveNoPieceInCommon(before, after) }) return false
+        // In a list of single words, a typo that was corrected leaves no word the same. In a short word a single letter
+        // may make another one, such as "cat" and "bat", so both the question and the answer have to be alike.
+        val isTypo = both.any { (before, after) -> areAlike(before, after, leastTypos = 0) } ||
+            both.all { (before, after) -> areAlike(before, after, leastTypos = 1) }
+        return !isTypo
     }
 
-    private fun haveNothingInCommon(before: List<String>, after: List<String>): Boolean {
+    private fun haveNoPieceInCommon(before: List<String>, after: List<String>): Boolean {
         val (one, other) = listOf(before, after).map { texts -> texts.flatMap(::pieces).toSet() }
-        if (one.isEmpty() || other.isEmpty() || one.any { it in other }) return false
-        // In a list of single words, a typo that was corrected leaves no word the same.
-        return before.take(FEW).none { old -> after.take(FEW).any { new -> areAlike(plain(old), plain(new)) } }
+        return one.isNotEmpty() && other.isNotEmpty() && one.none { it in other }
     }
 
-    private fun areAlike(one: String, other: String): Boolean {
-        val longest = maxOf(one.length, other.length)
-        return longest <= LONGEST_WITH_TYPOS && editDistance(one, other) <= longest / LETTERS_PER_TYPO
+    private fun areAlike(before: List<String>, after: List<String>, leastTypos: Int): Boolean =
+        before.take(FEW).any { old -> after.take(FEW).any { new -> areAlike(plain(old), plain(new), leastTypos) } }
+
+    private fun areAlike(one: String, other: String, leastTypos: Int): Boolean {
+        val (shortest, longest) = listOf(one.length, other.length).sorted()
+        val typos = maxOf(longest / LETTERS_PER_TYPO, if (shortest >= SHORTEST_WITH_TYPOS) leastTypos else 0)
+        return longest <= LONGEST_WITH_TYPOS && editDistance(one, other) <= typos
     }
 
     private companion object {
         const val FEW = 10
+        const val SHORTEST_WITH_TYPOS = 3
         const val LONGEST_WITH_TYPOS = 100
         const val LETTERS_PER_TYPO = 5
     }
@@ -346,26 +355,36 @@ private class PublishedQuestions(before: Course, now: Course, private val hasRow
  *
  * It is not a problem, because whoever corrects two answers that were exchanged leaves the same trace. Only the answers
  * that a single row had can be followed: with "yes" and "no" nobody can tell.
+ *
+ * The first answer of the row is also followed on its own, because the other ones may have stayed where they were.
  */
 internal fun findMovedAnswers(result: ReadResult, published: Course): Warning? {
     val now = result.understood
     if (!result.isSpreadsheet || result.findings.isNotEmpty() || now.id != published.id) return null
-    val (before, after) =
-        listOf(published, now).map { course -> course.exercises.associate { it.id to Asked(it, null) } }
-    val ownerOf = before.entries.groupBy({ it.value.content }, { it.key }).filterValues { it.size == 1 }
+    val (before, after) = listOf(published, now).map { course -> course.exercises.associateBy { it.id } }
     val sameQuestion = now.exercises.withIndex().filter { (_, exercise) ->
-        exercise.retired != true && before[exercise.id]?.prompt == after.getValue(exercise.id).prompt
+        exercise.retired != true && before[exercise.id]?.let { plain(it.prompt) } == plain(exercise.prompt)
     }
-    val moved = sameQuestion.filter { (_, exercise) ->
-        val answer = after.getValue(exercise.id).content
-        val owner = ownerOf[answer]?.single()
-        answer.isNotEmpty() && owner != null && owner != exercise.id && after[owner]?.content != answer
-    }
+    val movedIds = listOf(::wholeAnswer, ::firstAnswer).flatMap { answerOf ->
+        val (old, new) = listOf(before, after).map { exercises -> exercises.mapValues { answerOf(it.value) } }
+        val ownerOf = old.entries.groupBy({ it.value }, { it.key }).filterValues { it.size == 1 }
+        new.filter { (id, answer) ->
+            val owner = ownerOf[answer]?.single()
+            answer.isNotEmpty() && owner != null && owner != id && new[owner] != answer
+        }.keys
+    }.toSet()
+    val moved = sameQuestion.filter { it.value.id in movedIds }
     if (moved.isEmpty()) return null
     return Warning(WarningKind.MOVED_ANSWER, moved.size, sameQuestion.size) {
         result.locate(moved.map { result.place("exercises", it.index) })
     }
 }
+
+private fun wholeAnswer(exercise: Exercise): String = plain(exercise.task.content(exercise.citations.orEmpty()))
+
+/** That of the column `answer`. If the learner judges the attempt, the other ones come after it, separated by a bar. */
+private fun firstAnswer(exercise: Exercise): String =
+    plain(exercise.task.answers().firstOrNull().orEmpty().substringBefore(BETWEEN_ANSWERS))
 
 /** What an exercise asks and expects, without what does not change it: capital letters, accents and punctuation. */
 private data class Asked(val prompt: String, val question: String, val content: String) {

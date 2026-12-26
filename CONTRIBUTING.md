@@ -35,7 +35,7 @@ instead of `./gradlew`.
 | Run every test, on the JVM and in JavaScript | `./gradlew check` |
 | Build the validator | `./gradlew installDist`. It is left in `validator/build/install/validate/bin` |
 | Build the JavaScript library | `./gradlew :course:jsNodeProductionLibraryDistribution`. It is left in `course/build/dist/js/productionLibrary` |
-| See whether the tests notice a fault | `node tools/mutate.mjs`, after `./gradlew check`, because it works offline. It breaks the reading and the validation of courses in about 340 ways, one at a time. It does not cover the `validate` program or what is exported to JavaScript |
+| See whether the tests notice a fault | `node tools/mutate.mjs`, after `./gradlew check`, because it works offline. It breaks the reading and the validation of courses in about 350 ways, one at a time. It does not cover the `validate` program or what is exported to JavaScript |
 | Write the table of accents again | `node tools/accents.mjs`. The identifiers of published sheets depend on it, so what a letter becomes never changes |
 
 - **Test cases are data,** in `course/src/commonTest/cases`, so that the same ones run on every platform. Add new ones

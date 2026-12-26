@@ -33,6 +33,9 @@ fun readSpreadsheet(text: String, fileName: String): ReadResult = Spreadsheet(te
  */
 fun addIdentifiers(text: String, fileName: String): String? = Spreadsheet(text, fileName).withIdentifiers()
 
+/** Between the answer and the other ones, when they are shown together. */
+internal const val BETWEEN_ANSWERS = " / "
+
 /** What each column is, and the titles that it can have. */
 private enum class Column(vararg val titles: String) {
     ID("id", "identifier"),
@@ -134,7 +137,7 @@ private class Spreadsheet(textWithMark: String, private val fileName: String) {
             var isQuoted = false
             for (character in sheet + "\n") {
                 if (character == '"') isQuoted = !isQuoted
-                if (character == '\n' && !isQuoted) {
+                if ((character == '\n' || character == '\r') && !isQuoted) {
                     if (!isBlank) counts += count
                     count = 0
                     isBlank = true
@@ -190,6 +193,10 @@ private class Spreadsheet(textWithMark: String, private val fileName: String) {
     private val Row.hasBothTitles: Boolean
         get() = cells.map(::columnFor).containsAll(listOf(Column.QUESTION, Column.ANSWER))
 
+    /** What is left after pasting a sheet below another one. */
+    private val Row.hasTitlesAgain: Boolean
+        get() = hasBothTitles && cells.all { it.isBlank() || columnFor(it) != null }
+
     private val Row.settingName: String get() = words(cells.first()).joinToString(" ")
 
     private fun readSetting(row: Row) {
@@ -236,12 +243,14 @@ private class Spreadsheet(textWithMark: String, private val fileName: String) {
 
     private fun columnFor(title: String): Column? {
         val all = words(title)
-        // The number of `wrong 2`.
-        val hasNumber = all.size > 1 && all.last().all { it in '0'..'9' }
-        val said = if (hasNumber) all.dropLast(1) else all
-        return if (said.size > 1 && said.first() == EXTRA) Column.EXTRA
-        else Column.entries.find { said.joinToString(" ") in it.titles }
+        if (all.size > 1 && all.first() == EXTRA) return Column.EXTRA
+        val (whole, withoutNumber) =
+            listOf(all, if (endsInNumber(all)) all.dropLast(1) else all).map { it.joinToString(" ") }
+        // Only what can be repeated has a number, as in `wrong 2`. `Question 1` is a question.
+        return Column.entries.find { whole in it.titles || it.repeats && withoutNumber in it.titles }
     }
+
+    private fun endsInNumber(words: List<String>) = words.size > 1 && words.last().all { it in '0'..'9' }
 
     private val Row.isTitleRow: Boolean
         get() = cells.any { cell -> columnFor(cell).let { it == Column.QUESTION || it == Column.ANSWER } }
@@ -250,7 +259,10 @@ private class Spreadsheet(textWithMark: String, private val fileName: String) {
     private val Row.hasMisspelledTitles: Boolean
         get() = cells
             .zip(listOf(Column.QUESTION, Column.ANSWER))
-            .all { (cell, column) -> editDistance(words(cell).joinToString(" "), column.titles.first()) <= MOST_TYPOS }
+            .all { (cell, column) ->
+                val said = words(cell)
+                !endsInNumber(said) && editDistance(said.joinToString(" "), column.titles.first()) <= MOST_TYPOS
+            }
 
     private fun readTitles() {
         val first = rows.first()
@@ -396,6 +408,14 @@ private class Spreadsheet(textWithMark: String, private val fileName: String) {
         }
 
         private fun read(row: Row) {
+            if (row.hasTitlesAgain) {
+                return report(
+                    ProblemKind.ROW,
+                    row.number,
+                    "The titles of the columns are here again. Remove this row, and check that the columns below it " +
+                        "are in the same order. If it is a question, give it an identifier",
+                )
+            }
             if (row.cells.drop(titles.size).any { it.isNotBlank() }) {
                 return report(
                     ProblemKind.ROW,
@@ -558,7 +578,7 @@ private class Spreadsheet(textWithMark: String, private val fileName: String) {
         return when (type) {
             CHOICE -> Task.Choice((listOf(answer) + wrong).map { Option(it) }, correct = 0)
             SHORT_ANSWER -> Task.ShortAnswer(answers = listOf(answer) + others)
-            else -> Task.SelfAssessed((listOf(answer) + others).joinToString(" / "))
+            else -> Task.SelfAssessed((listOf(answer) + others).joinToString(BETWEEN_ANSWERS))
         }
     }
 
