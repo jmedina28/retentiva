@@ -15,6 +15,6 @@ indent_size = 4
 [*.bat]
 end_of_line = crlf
 
-[{gradlew,gradlew.bat,*.json,*.csv,yarn.lock}]
+[{gradlew,gradlew.bat,*.json,*.jsonl,*.csv,yarn.lock}]
 max_line_length = off
 indent_size = unset

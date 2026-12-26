@@ -1,0 +1,18 @@
+[
+  {"name": "a kind that does not exist yet", "line": "{\"kind\":\"badge\",\"time\":1800000000000,\"order\":1800000000005,\"device\":\"d-1\",\"deviceType\":\"watch\",\"badge\":\"x\",\"level\":3,\"day\":\"tomorrow\",\"origin\":[\"i\"],\"skippable\":true,\"extra\":1}", "isUnderstood": false},
+  {"name": "a kind with nothing else", "line": "{\"kind\":\"badge\",\"time\":1800000000000}", "isUnderstood": false},
+  {"name": "a new field in an answer", "line": "{\"kind\":\"answer\",\"time\":1800000000000,\"device\":\"d-1\",\"item\":\"a\",\"exercise\":\"a-1\",\"day\":20833,\"result\":\"correct\",\"mood\":{\"b\":1.5,\"a\":[null,7]},\"place\":null}", "isUnderstood": true},
+  {"name": "a new field in every event", "line": "{\"kind\":\"exclusion\",\"time\":1800000000000,\"item\":\"a\",\"excluded\":true,\"zone\":\"Europe\"}", "isUnderstood": true},
+  {"name": "a new result", "line": "{\"kind\":\"answer\",\"time\":1800000000000,\"device\":\"d-1\",\"item\":\"a\",\"exercise\":\"a-1\",\"day\":20833,\"result\":\"almost\",\"due\":20834}", "isUnderstood": false},
+  {"name": "a new result of a part", "line": "{\"kind\":\"answer\",\"time\":1800000000000,\"device\":\"d-1\",\"item\":\"a\",\"exercise\":\"a-1\",\"day\":20833,\"result\":\"correct\",\"parts\":{\"1\":\"correct\",\"2\":\"almost\"}}", "isUnderstood": false},
+  {"name": "a new session", "line": "{\"kind\":\"answer\",\"time\":1800000000000,\"device\":\"d-1\",\"item\":\"a\",\"exercise\":\"a-1\",\"day\":20833,\"result\":\"correct\",\"session\":\"duel\",\"extra\":{\"a\":1}}", "isUnderstood": false},
+  {"name": "a new meaning of the due date", "line": "{\"kind\":\"answer\",\"time\":1800000000000,\"device\":\"d-1\",\"item\":\"a\",\"exercise\":\"a-1\",\"day\":20833,\"result\":\"correct\",\"due\":\"someday\"}", "isUnderstood": false},
+  {"name": "a new session in an answer that has the default values written", "line": "{\"kind\":\"answer\",\"time\":1800000000000,\"device\":\"d-1\",\"item\":\"a\",\"exercise\":\"a-1\",\"day\":20833,\"result\":\"correct\",\"hints\":0,\"session\":\"duel\",\"counts\":true}", "isUnderstood": false},
+  {"name": "a new setting", "line": "{\"kind\":\"setting\",\"time\":1800000000000,\"name\":\"examDate\",\"value\":20900}", "isUnderstood": false},
+  {"name": "a new setting that can be skipped", "line": "{\"kind\":\"setting\",\"time\":1800000000000,\"name\":\"examDate\",\"value\":20900,\"skippable\":true}", "isUnderstood": false},
+  {"name": "a void of something new", "line": "{\"kind\":\"void\",\"time\":1800000000000,\"section\":\"words\"}", "isUnderstood": false},
+  {"name": "a void of two things", "line": "{\"kind\":\"void\",\"time\":1800000000000,\"import\":\"x\",\"range\":{\"order\":[1,2],\"time\":[1,2]}}", "isUnderstood": false},
+  {"name": "a new way to name an answer", "line": "{\"kind\":\"amendment\",\"time\":1800000000000,\"item\":\"a\",\"answer\":{\"time\":1,\"attempt\":2},\"result\":\"correct\"}", "isUnderstood": false},
+  {"name": "a new limit in a range", "line": "{\"kind\":\"void\",\"time\":1800000000000,\"range\":{\"order\":[1,2],\"time\":[1,2],\"items\":[\"a\"]}}", "isUnderstood": false},
+  {"name": "a void of an event of a new kind", "line": "{\"kind\":\"void\",\"time\":1800000000000,\"event\":{\"kind\":\"badge\",\"time\":1,\"badge\":\"x\",\"level\":3}}", "isUnderstood": true}
+]
