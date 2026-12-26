@@ -1,0 +1,199 @@
+{
+  "format": 1,
+  "id": "us-constitution-congress",
+  "name": "U.S. Constitution: Congress (sample)",
+  "language": "en",
+  "version": "2027-01-15",
+  "license": "Constitutional text: public domain. Questions: CC0-1.0",
+  "attribution": "Text: U.S. National Archives, https://www.archives.gov/founding-docs/constitution-transcript",
+  "rules": {
+    "citations": "required"
+  },
+  "readings": [
+    {
+      "id": "a1.s1",
+      "title": "Legislative powers",
+      "reference": "U.S. Const. art. I, § 1",
+      "passages": [
+        {
+          "id": "c1",
+          "text": "All legislative Powers herein granted shall be vested in a Congress of the United States, which shall consist of a Senate and House of Representatives."
+        }
+      ]
+    },
+    {
+      "id": "a1.s2",
+      "title": "The House of Representatives",
+      "reference": "U.S. Const. art. I, § 2",
+      "passages": [
+        {
+          "id": "c2",
+          "text": "No Person shall be a Representative who shall not have attained to the Age of twenty five Years, and been seven Years a Citizen of the United States, and who shall not, when elected, be an Inhabitant of that State in which he shall be chosen."
+        },
+        {
+          "id": "c5",
+          "text": "The House of Representatives shall chuse their Speaker and other Officers; and shall have the sole Power of Impeachment."
+        }
+      ]
+    }
+  ],
+  "items": [
+    {
+      "id": "a1.s1.houses",
+      "reading": "a1.s1",
+      "passages": [
+        "c1"
+      ],
+      "objective": "Congress has two houses, the Senate and the House of Representatives",
+      "priority": 3,
+      "group": "a1.s1"
+    },
+    {
+      "id": "a1.s1.vesting",
+      "reading": "a1.s1",
+      "passages": [
+        "c1"
+      ],
+      "objective": "Congress holds the legislative power",
+      "priority": 3,
+      "group": "a1.s1"
+    },
+    {
+      "id": "a1.s1.text",
+      "reading": "a1.s1",
+      "passages": [
+        "c1"
+      ],
+      "objective": "The section, word for word",
+      "priority": 1,
+      "group": "a1.s1"
+    },
+    {
+      "id": "a1.s2.age",
+      "reading": "a1.s2",
+      "passages": [
+        "c2"
+      ],
+      "objective": "A Representative must be at least 25",
+      "priority": 3,
+      "group": "a1.s2.c2"
+    },
+    {
+      "id": "a1.s2.requirements",
+      "reading": "a1.s2",
+      "passages": [
+        "c2"
+      ],
+      "objective": "The three requirements for a Representative",
+      "priority": 2,
+      "group": "a1.s2.c2"
+    }
+  ],
+  "exercises": [
+    {
+      "id": "a1.s1.houses-1",
+      "item": "a1.s1.houses",
+      "type": "gap-fill",
+      "level": "complete",
+      "prompt": "Complete the clause about the houses of Congress",
+      "text": "which shall consist of a [[1]] and [[2]]",
+      "gaps": [
+        [
+          "Senate"
+        ],
+        [
+          "House of Representatives"
+        ]
+      ],
+      "distractors": [
+        "Cabinet",
+        "Supreme Court"
+      ],
+      "citations": [
+        {
+          "reading": "a1.s1",
+          "passage": "c1",
+          "text": "which shall consist of a Senate and House of Representatives"
+        }
+      ]
+    },
+    {
+      "id": "a1.s1.vesting-1",
+      "item": "a1.s1.vesting",
+      "type": "choice",
+      "level": "recognize",
+      "prompt": "In whom does Article I vest the legislative powers that it grants?",
+      "options": [
+        "Congress",
+        "The President",
+        "The Supreme Court",
+        "The States"
+      ],
+      "correct": 0,
+      "citations": [
+        {
+          "reading": "a1.s1",
+          "passage": "c1",
+          "text": "All legislative Powers herein granted shall be vested in a Congress of the United States",
+          "keywords": [
+            "Congress"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "a1.s1.text-1",
+      "item": "a1.s1.text",
+      "type": "self-assessed",
+      "level": "recall",
+      "prompt": "Recite Article I, Section 1",
+      "verbatim": true,
+      "citations": [
+        {
+          "reading": "a1.s1",
+          "passage": "c1",
+          "text": "All legislative Powers herein granted shall be vested in a Congress of the United States, which shall consist of a Senate and House of Representatives."
+        }
+      ]
+    },
+    {
+      "id": "a1.s2.age-1",
+      "item": "a1.s2.age",
+      "type": "short-answer",
+      "level": "recall",
+      "prompt": "How old must a Representative be, at least?",
+      "answerKind": "number",
+      "answers": [
+        "25",
+        "twenty-five"
+      ],
+      "unit": "years",
+      "citations": [
+        {
+          "reading": "a1.s2",
+          "passage": "c2",
+          "text": "attained to the Age of twenty five Years"
+        }
+      ]
+    },
+    {
+      "id": "a1.s2.requirements-1",
+      "item": "a1.s2.requirements",
+      "type": "order",
+      "level": "recall",
+      "prompt": "Put the requirements for a Representative in the order in which the clause states them",
+      "steps": [
+        "A minimum age",
+        "A time as a citizen",
+        "Living in the State that elects them"
+      ],
+      "citations": [
+        {
+          "reading": "a1.s2",
+          "passage": "c2",
+          "text": "attained to the Age of twenty five Years, and been seven Years a Citizen of the United States, and who shall not, when elected, be an Inhabitant of that State"
+        }
+      ]
+    }
+  ]
+}

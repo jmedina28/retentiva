@@ -1,0 +1,43 @@
+[
+  {
+    "id": "savoir-1",
+    "item": "savoir",
+    "type": "short-answer",
+    "level": "recall",
+    "prompt": "to know (a fact)",
+    "answers": [
+      "savoir"
+    ]
+  },
+  {
+    "id": "savoir-2",
+    "item": "savoir",
+    "type": "gap-fill",
+    "level": "complete",
+    "prompt": "Complete the sentence",
+    "translation": "I know where the market is.",
+    "text": "Je [[1]] où est le marché.",
+    "gaps": [
+      [
+        "sais"
+      ]
+    ],
+    "gapOptions": [
+      [
+        "sais",
+        "connais"
+      ]
+    ]
+  },
+  {
+    "id": "connaitre-1",
+    "item": "connaitre",
+    "type": "short-answer",
+    "level": "recall",
+    "prompt": "to know (a person or a place)",
+    "answers": [
+      "connaître",
+      "connaitre"
+    ]
+  }
+]

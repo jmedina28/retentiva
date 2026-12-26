@@ -1,0 +1,16 @@
+name:,Capitals of the world (sample)
+id:,capitals-sample
+language:,en
+version:,2027-01-15
+license:,CC0-1.0
+attribution:,Questions written for this example.
+id,question,answer,other answer,wrong 1,wrong 2,wrong 3,explanation,section,type
+france,What is the capital of France?,Paris,,,,,,Europe,
+australia,What is the capital of Australia?,Canberra,,Sydney,Melbourne,Perth,"Sydney is larger, but it is not the capital.",Oceania,
+greece,Write the capital of Greece,Athens,,,,,,Europe,short-answer
+netherlands,What is the capital of the Netherlands?,Amsterdam,,The Hague,Rotterdam,Utrecht,"The government sits in The Hague; the capital is Amsterdam.",Europe,
+danube,Which capitals does the Danube flow through?,"Vienna
+Bratislava
+Budapest
+Belgrade",,,,,There are four.,Europe > Rivers,
+seine,Which river flows through Paris?,The Seine,Seine,,,,,Europe > Rivers,short-answer

@@ -1,0 +1,78 @@
+[
+  {
+    "id": "la-pomme-1",
+    "item": "la-pomme",
+    "type": "short-answer",
+    "level": "recall",
+    "prompt": "the apple",
+    "answers": [
+      "la pomme"
+    ]
+  },
+  {
+    "id": "la-pomme-2",
+    "item": "la-pomme",
+    "type": "gap-fill",
+    "level": "complete",
+    "prompt": "Complete the sentence",
+    "translation": "I am buying an apple.",
+    "text": "J'achète une [[1]].",
+    "gaps": [
+      [
+        "pomme"
+      ]
+    ]
+  },
+  {
+    "id": "le-poisson-1",
+    "item": "le-poisson",
+    "type": "short-answer",
+    "level": "recall",
+    "prompt": "the fish",
+    "answers": [
+      "le poisson"
+    ],
+    "explanation": "It has a double s."
+  },
+  {
+    "id": "le-poisson-2",
+    "item": "le-poisson",
+    "type": "short-answer",
+    "level": "apply",
+    "prompt": "Listen and write the sentence",
+    "answerKind": "dictation",
+    "answers": [
+      "Le poisson est frais."
+    ],
+    "translation": "The fish is fresh.",
+    "speech": {
+      "text": "Le poisson est frais.",
+      "language": "fr"
+    },
+    "availableFrom": "mastered"
+  },
+  {
+    "id": "le-marche-1",
+    "item": "le-marche",
+    "type": "short-answer",
+    "level": "recall",
+    "prompt": "the market",
+    "answers": [
+      "le marché"
+    ],
+    "trains": "accents"
+  },
+  {
+    "id": "le-poison-1",
+    "item": "le-poison",
+    "type": "choice",
+    "level": "recognize",
+    "prompt": "Which one should you not eat?",
+    "options": [
+      "le poisson",
+      "le poison",
+      "la pomme"
+    ],
+    "correct": 1
+  }
+]

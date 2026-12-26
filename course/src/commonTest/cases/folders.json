@@ -1,0 +1,103 @@
+[
+  {
+    "name": "spread over folders, with unit-2 before unit-10",
+    "files": {
+      "exercises/unit-10.json": [{ "id": "b-1", "item": "b", "type": "self-assessed", "level": "recall", "prompt": "B?", "answer": "b" }],
+      "exercises/unit-2.json": [{ "id": "a-1", "item": "a", "type": "self-assessed", "level": "recall", "prompt": "A?", "answer": "a" }],
+      "items/one/unit-1.json": [{ "id": "a" }, { "id": "b" }],
+      "readings/unit-1.json": [],
+      "course.json": { "format": 1, "id": "x", "name": "X" }
+    },
+    "exercises": ["a-1", "b-1"],
+    "problems": []
+  },
+  {
+    "name": "part of a list in the main file and part in its folder",
+    "files": {
+      "course.json": { "format": 1, "id": "x", "name": "X", "items": [{ "id": "a" }], "exercises": [{ "id": "a-1", "item": "a", "type": "self-assessed", "level": "recall", "prompt": "A?", "answer": "a" }] },
+      "items/more.json": [{ "id": "b" }],
+      "exercises/more.json": [{ "id": "b-1", "item": "b", "type": "self-assessed", "level": "recall", "prompt": "B?", "answer": "b" }]
+    },
+    "exercises": ["a-1", "b-1"],
+    "problems": []
+  },
+  {
+    "name": "each problem says in which file it is",
+    "files": {
+      "course.json": { "format": 1, "id": "x", "name": "X" },
+      "items/one.json": [{ "id": "a" }],
+      "items/two.json": [{ "id": "b" }, { "id": "a" }],
+      "exercises/one.json": [{ "id": "a-1", "item": "a", "type": "self-assessed", "level": "recall", "prompt": "A?", "answer": "a" }, { "id": "c-1", "item": "c", "type": "self-assessed", "level": "recall", "prompt": "C?" }]
+    },
+    "problems": ["exercises/one.json DOES_NOT_EXIST c-1 item", "exercises/one.json UNANSWERABLE c-1 answer", "items/two.json NO_EXERCISES b", "items/two.json REPEATED_ID a id"]
+  },
+  { "name": "the main file is missing", "files": { "items/one.json": [{ "id": "a" }] }, "problems": ["course.json FILE"] },
+  {
+    "name": "there are no items anywhere",
+    "files": { "course.json": { "format": 1, "id": "x", "name": "X" } },
+    "problems": ["course.json MISSING_FIELD exercises", "course.json MISSING_FIELD items"]
+  },
+  {
+    "name": "a misspelled folder is not skipped in silence",
+    "files": {
+      "course.json": { "format": 1, "id": "x", "name": "X", "items": [], "exercises": [{ "id": "a-1", "item": "a", "type": "self-assessed", "level": "recall", "prompt": "A?", "answer": "a" }] },
+      "item/one.json": [{ "id": "a" }],
+      "sections/one.json": [],
+      "other.json": {},
+      "items/one.json.txt": [{ "id": "a" }]
+    },
+    "problems": ["item/one.json FILE", "other.json FILE", "sections/one.json FILE"]
+  },
+  {
+    "name": "if a file is not understood, what it holds is not reported as missing",
+    "files": {
+      "course.json": { "format": 1, "id": "x", "name": "X", "exercises": [{ "id": "a-1", "item": "a", "type": "self-assessed", "level": "recall", "prompt": "A?", "answer": "a" }] },
+      "items/one.json": "[{ \"id\": \"a\" ",
+      "readings/one.json": { "id": "l" }
+    },
+    "problems": ["items/one.json MALFORMED", "readings/one.json WRONG_VALUE"]
+  },
+  {
+    "name": "and it does not hide what is wrong in the others",
+    "files": {
+      "course.json": { "format": 1, "id": "x", "name": "X", "rules": { "citations": "required" } },
+      "items/one.json": "[{ \"id\": \"a\" ",
+      "items/two.json": [{ "id": "b", "reading": "l" }, { "id": "b" }],
+      "exercises/one.json": [
+        { "id": "a-1", "item": "a", "type": "self-assessed", "level": "recall", "prompt": "A?", "answer": "a", "afterPassage": "1" },
+        { "id": "a-2", "item": "a", "type": "short-answer", "level": "recall", "prompt": "A?", "answers": [], "citations": [{ "reading": "l", "passage": "1", "text": "x" }] }
+      ]
+    },
+    "problems": ["exercises/one.json UNANSWERABLE a-2 answers", "items/one.json MALFORMED", "items/two.json REPEATED_ID b id"]
+  },
+  {
+    "name": "without the main file nobody knows the rules, and the rest is still checked",
+    "files": {
+      "course.json": "{ \"format\": 1, ",
+      "items/one.json": [{ "id": "a", "section": "s" }],
+      "exercises/one.json": [{ "id": "a-1", "item": "a", "type": "short-answer", "level": "recall", "prompt": "A?", "answerKind": "sentence", "answers": [] }]
+    },
+    "problems": ["course.json MALFORMED", "exercises/one.json UNANSWERABLE a-1 answers"]
+  },
+  {
+    "name": "what is not JSON is ignored, and so is what is in the folder for images",
+    "files": {
+      "course.json": { "format": 1, "id": "x", "name": "X", "exercises": [{ "id": "a-1", "item": "a", "type": "self-assessed", "level": "recall", "prompt": "A?", "answer": "a" }] },
+      "items/ONE.JSON": [{ "id": "a" }],
+      "items/ideas.md": "Ideas",
+      "drafts/ideas.txt": "More ideas",
+      "README.md": "A course",
+      "media/map.json": "{"
+    },
+    "problems": []
+  },
+  {
+    "name": "a folder with a typo in its name does not make its contents seem to be missing",
+    "files": {
+      "course.json": { "format": 1, "id": "x", "name": "X", "items": [{ "id": "a" }, { "id": "b" }] },
+      "exercise/one.json": [{ "id": "a-1", "item": "a", "type": "self-assessed", "level": "recall", "prompt": "A?", "answer": "a" }]
+    },
+    "problems": ["exercise/one.json FILE"],
+    "says": "out of place"
+  }
+]

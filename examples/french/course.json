@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "id": "french-market",
+  "name": "French at the market (sample)",
+  "language": "en",
+  "teaches": "fr",
+  "version": "2027-01-15",
+  "license": "CC0-1.0",
+  "attribution": "Words and sentences written for this example.",
+  "rules": {
+    "introduceFirst": true,
+    "retryPartialNextDay": true,
+    "grader": "fr"
+  },
+  "sections": [
+    {
+      "id": "food",
+      "name": "Food"
+    },
+    {
+      "id": "verbs",
+      "name": "Verbs"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+[
+  {
+    "id": "savoir",
+    "section": "verbs",
+    "group": "to-know",
+    "introduction": {
+      "text": "savoir",
+      "translation": "to know (a fact)",
+      "example": "Je sais où est le marché."
+    }
+  },
+  {
+    "id": "connaitre",
+    "section": "verbs",
+    "group": "to-know",
+    "introduction": {
+      "text": "connaître",
+      "translation": "to know (a person or a place)",
+      "example": "Je connais ce marché."
+    }
+  }
+]

@@ -193,15 +193,18 @@ courses, and some refer to items or sections that are not shown.
 
 **Types.** `string`, `number`, `boolean`, `object` and `array` are the JSON types. A quoted value such as `"recall"` is
 one of a closed list, and any other value is an error. `any` means that the format does not fix the shape and that the
-validator accepts any JSON value.
+validator accepts any JSON value. Positions, counts, priorities and numbers of days or minutes are whole numbers.
 
 **Names.** Fields are written in camelCase and enumerated values in kebab-case.
 
-**Identifiers.** An identifier is any string. It must be unique among the objects of its kind: two items cannot share
-one, but an item and a reading can. A passage identifier only needs to be unique within its reading.
+**Identifiers.** An identifier is any string that is not empty or blank. It must be unique among the objects of its
+kind: two items cannot share one, but an item and a reading can. A passage identifier only needs to be unique within its
+reading.
 
-**Versions and dates.** Write them as `YYYY-MM-DD`. Versions are compared as text, and only this form sorts in date
-order.
+**Versions.** Write them as a date, `YYYY-MM-DD`. Versions are compared as text, and only this form sorts in date order.
+The version of a reading can also be a year, or a year and a month, such as the edition of a book. The same applies to
+the `version` of a citation and of a change, which refer to it. The `date` of a passage or of a step is shown as it is
+written, and can be any text.
 
 **Positions.** Fields such as `correct` and the `citation` of an option hold a position in another list, counting from
 0. The gaps of a text are the exception: they are numbered from 1, as in `[[1]]`.
@@ -213,7 +216,8 @@ supported.
 
 `extra` holds data that only a host app understands. The engine stores it, returns it and never reads it. It can contain
 any JSON value. These objects accept it: course, section, reading, passage, notice, example (when written as an object),
-media, item, exercise, citation, change, and the passages of a change. In any other object, `extra` is an unknown field.
+media, item, exercise, question of a set, citation, change, and the passages of a change. In any other object, `extra`
+is an unknown field, so the data goes in the `extra` of the exercise, item or course that contains it.
 
 ## Course
 
@@ -221,7 +225,7 @@ media, item, exercise, citation, change, and the passages of a change. In any ot
 | --- | --- | --- | --- |
 | `format` | `1` | Yes | Version of this format |
 | `id` | string | Yes | Identifier of the course |
-| `name` | string | Yes | Name shown to the learner |
+| `name` | string, not blank | Yes | Name shown to the learner |
 | `language` | string | To publish | Language in which the course is written, such as `en` |
 | `teaches` | string | No | Language that the course teaches, if it teaches one |
 | `version` | string | To publish | Publication date. It is stored with every answer |
@@ -267,9 +271,9 @@ A reading is what the learner reads, hears or looks at in one go: an article of 
 | `context` | string | No | The situation, if it is needed to understand the text |
 | `translation` | string | No | Translation of the title |
 | `priority` | number | No | Same scale as in an [item](#item), plus `0`: the text is only read, and nothing is asked about it |
-| `version` | string | No | Date of this text, such as the day of the last amendment |
+| `version` | string | No | Date of this text, such as the day of the last amendment, or the year of a book |
 | `validFor` | string | No | Period that it describes, in historical material |
-| `maxPlays` | number | No | How many times it can be played, if it is audio |
+| `maxPlays` | number, at least 1 | No | How many times it can be played, if it is audio |
 | `media` | array of [media](#media) | No | Images and audio |
 | `notices` | array of [notices](#notice) | No | What the learner should know about the text itself |
 | `extra` | any | No | Data for the host app |
@@ -333,7 +337,7 @@ A reading is what the learner reads, hears or looks at in one go: an article of 
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `file` | string | Yes | File name. The host app resolves it to an image or a recording |
+| `file` | string | Yes | File name, or its path inside `media/`, such as `maps/europe.webp`. The host app resolves it to an image or a recording. Files that end in `avif`, `bmp`, `gif`, `heic`, `jpg`, `jpeg`, `png`, `svg`, `tif`, `tiff` or `webp` are images |
 | `description` | string | Images, to publish | What the image shows, for learners who cannot see it |
 | `extra` | any | No | Data for the host app |
 
@@ -381,7 +385,7 @@ These fields are common to all exercises. Each [type](#exercise-types) adds its 
 | `item` | string | Yes | Item that it asks about |
 | `type` | string | Yes | One of the [exercise types](#exercise-types) |
 | `level` | `"recognize"`, `"complete"`, `"recall"`, `"apply"` | Yes | How demanding it is. See [Levels](#levels) |
-| `prompt` | string | Yes | The question or the instruction |
+| `prompt` | string, not blank | Yes | The question or the instruction |
 | `translation` | string | No | Translation of the prompt |
 | `context` | string | No | A case or a situation to read before the question |
 | `explanation` | string | No | Shown with the correction |
@@ -402,7 +406,7 @@ These fields are common to all exercises. Each [type](#exercise-types) adds its 
 | `reading` | string | Yes | Reading that is quoted |
 | `passage` | string | Yes | Passage of that reading |
 | `text` | string | Yes | The quotation. It must appear in the passage character by character, including capitals, spaces and Markdown marks |
-| `keywords` | array of strings | No | The words that give the answer, for highlighting |
+| `keywords` | array of strings | No | The words that give the answer, for highlighting. They must appear in `text` |
 | `role` | `"supports"`, `"refutes"`, `"context"` | No | Whether it supports the answer, shows that an option is false, or only provides context |
 | `version` | string | No | Version of the reading against which it was checked |
 | `extra` | any | No | Data for the host app |
@@ -433,16 +437,21 @@ the `citations` list of the exercise, counting from 0.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `options` | array, not empty | Yes | Each option is a string or an object with the fields below |
+| `options` | array, at least two | Yes | Each option is a string or an object with the fields below. No two have the same text |
 | `correct` | number | Exactly one of the two | Position of the correct option |
 | `correctOptions` | array of numbers | Exactly one of the two | Positions of the correct options, if there are several |
+| `keepOrder` | boolean | No | Whether the options must be shown in the order in which they are written. See below |
 
 | Field of an option | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `text` | string | Yes | The option |
+| `text` | string, not blank | Yes | The option |
 | `rationale` | string | No | Why it is right or wrong. Shown with the correction |
 | `citation` | number | No | Position of its citation |
 | `translation` | string | No | Translation of the option |
+
+**Options are shown in random order.** Otherwise their position would give the answer away: many authors write the
+correct one first. `correct` and `correctOptions` always refer to the order in the file. If the order matters, as in a
+list of years or with an option such as "All of the above", set `"keepOrder": true`.
 
 ```json
 {
@@ -467,10 +476,10 @@ the `citations` list of the exercise, counting from 0.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `statement` | string | Yes | The statement to judge |
+| `statement` | string, not blank | Yes | The statement to judge |
 | `isTrue` | boolean | Yes | Whether it is true |
-| `wrongWords` | string | No | If it is false, the words that make it false |
-| `correctWords` | string | No | The words that should be in their place |
+| `wrongWords` | string | No | If it is false, the words that make it false. They must appear in `statement` |
+| `correctWords` | string | No | If it is false, the words that should be in their place |
 
 ```json
 {
@@ -582,7 +591,7 @@ A [language plug-in](grading.md#languages-as-plug-ins) grades `sentence` and `di
 
 ### `match`
 
-It has two forms: `pairs`, or `categories` with `entries`.
+It has two forms: `pairs`, or `categories` with `entries`. An exercise uses only one of them.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
@@ -687,11 +696,13 @@ Several questions about the same text, answered in one go. The set counts as **a
 | `reading` | string | Yes | Text that the questions are about |
 | `questions` | array, not empty | Yes | The questions. See below |
 | `passMark` | number | Yes | How many questions must be right for the answer to be `correct`. From 1 to the number of questions |
-| `nearPassMark` | number | No | How many questions must be right for the answer to be `partial`. It cannot exceed `passMark`. With fewer, the answer is `incorrect` |
+| `nearPassMark` | number, at least 1 | No | How many questions must be right for the answer to be `partial`. It cannot exceed `passMark`. With fewer, the answer is `incorrect` |
 
-A question has the fields of an [exercise](#exercise) and those of its type, with two differences: it has no `item` and
-no `level`, which are those of the set, and it can have `marks`, a number that says how much it is worth in an exam
-where questions are not all worth the same. Its `id` must be unique within the set.
+A question has the fields of an [exercise](#exercise) and those of its type, with two differences. It has no `item`,
+`level`, `availableFrom`, `afterPassage` or `retired`, because the set is answered in one go and those are fields of the
+set. And it can have `marks`, a number that says how much it is worth in an exam where questions are not all worth the
+same. Its `id` must be unique within the set. It must be possible to count it as right or wrong, so its type cannot be
+`question-set` or `external`.
 
 The next example is a listening exercise. The first object is the reading. Its text is spoken, and shown only at the
 end:
@@ -817,7 +828,7 @@ own. A rule that a section does not mention is taken from the section that conta
 | `targetRetention` | number, at least 0.5 and below 1 | `0.85` | [Probability of recall](learning-model.md#target-retention) at which an item returns. A course can propose any value from 0.5 up to, but not including, 1. A learner who changes it chooses between 0.80 and 0.95 |
 | `schedule` | `"adaptive"`, or an array of positive whole numbers, not empty, each greater than the one before | `"adaptive"` | Whether the memory model sets the dates, or a [fixed list of steps](learning-model.md#fixed-schedules) in days |
 | `afterLastStep` | `"repeat"`, `"stop"` | `"repeat"` | In a fixed schedule, whether an item keeps returning at the last step or stops returning |
-| `maxIntervalDays` | number | 36,500 (about 100 years) | The longest interval between two reviews, before `balanceWorkload` moves the date |
+| `maxIntervalDays` | number, at least 1 | 36,500 (about 100 years) | The longest interval between two reviews, before `balanceWorkload` moves the date |
 | `grader` | string | None | Name of the [language plug-in](grading.md#languages-as-plug-ins) for written answers, supplied by the host app, such as `fr`. Without one, only the checks common to all languages apply |
 
 `targetRetention` is a probability, not a percentage: 85% is written `0.85`.
@@ -892,7 +903,7 @@ A course can suggest what else to do besides reviewing, and how that changes as 
 | --- | --- | --- | --- |
 | `name` | string | Yes | Name shown to the learner |
 | `weeksBefore` | number | Yes | How many weeks before the exam it starts |
-| `overrides` | any | Yes | For each activity that changes, its identifier and the fields that take a new value |
+| `overrides` | object | Yes | For each activity that changes, its identifier and the fields that take a new value. They are those of an activity, except `id` |
 
 ```json
 {
@@ -984,7 +995,16 @@ already has the new text, on one that does not have it yet, and on one that star
 **Quoting an earlier text.** A retired exercise stays in the course, and its citations are still checked. If the passage
 that it quotes has changed, give the citation the `version` of the reading against which it was written. The quotation
 is then looked up in the `before` text of the first later change that includes the passage. For this to work, the change
-needs a `version` too. List the changes of a reading from oldest to newest.
+needs a `version` too. The order of the changes in the list does not matter.
+
+**Removing a passage.** A law can repeal one of its paragraphs. The passage can then disappear from the reading, as long
+as a change keeps its text in `before` and says its own `version`. The items that come from it are retired, and so are
+their exercises. The citations of those exercises need a `version`, as explained above.
+
+**Comparing two versions.** Before publishing a new version, compare it with the previous one:
+`validate my-course --published old-course`. The validator reports identifiers that have disappeared or moved to another
+question, texts that changed without a record and a version that did not move forward. Because a version is a date, a
+course is published at most once a day.
 
 ## Several courses at once
 
@@ -996,17 +1016,50 @@ format. The published course can then be updated without touching their addition
 
 ## Validation
 
-The validator reads the whole course and reports **every** problem it finds, each with the identifier of the object at
-fault, instead of stopping at the first one. It works in stages, because each one relies on the previous: first the
-shape of the objects, then the fields needed to publish, and then consistency. A course with errors is not opened.
+The validator is a command-line program called `validate`. The [README](../README.md#checking-a-course) explains how to
+build it.
+
+| Command | What it does |
+| --- | --- |
+| `validate my-course` | Checks a course that will be published. It can be a folder or a JSON file |
+| `validate my-course --personal` | Checks a course that will not be published. It needs no language, version, license, attribution or image descriptions |
+| `validate my-course --published old-course` | Also compares it with the version that is already published |
+
+`validate --help` lists the other options. A [spreadsheet](spreadsheet-import.md#check-and-convert) is checked in the
+same way.
+
+The validator reads the whole course and reports **every** problem it finds instead of stopping at the first one. Each
+problem says the file, the line, the identifier of the object at fault and the field. An object with the wrong shape
+does not hide what is wrong in the others, and is not reported again as missing. If a file cannot be read at all, the
+others are still checked, and whatever it may contain is not reported as missing either. A course with errors is not
+opened.
 
 ### Errors
+
+**Files**
+
+- A file is not well-formed JSON, or is not encoded in UTF-8. Half of a character that is written as two, such as
+  `\ud83d` alone, is also an error.
+- An object has more than 1,000 fields, or more than 200 objects and lists are nested inside one another. These limits
+  protect whoever opens a file made to block the program.
+- A field appears twice in the same object. Only the last one would count, and the other would be lost.
+- `format` is newer than the validator. Nothing else is reported in that case.
+- In a course kept in a folder, `course.json` is missing, or there is a JSON file outside the places that the
+  [layout](#file-layout) defines. If one is out of place, nothing is reported as missing, because it may be there. Files
+  that are not JSON are ignored, so drafts or scripts can be kept next to the course.
+- An image or a recording is not in `media/`. For a course in a single file, this is checked only if there is a folder
+  called `media` next to it.
 
 **Shape**
 
 - A required field is missing, or a field that the format does not define is present.
 - A value has the wrong type or is not in its closed list.
-- The exercise type is unknown.
+- An identifier, the name of the course, a `prompt`, the `statement` of a `true-false` or the text of an option is empty
+  or blank.
+- A number is out of range: `priority` goes from 1 to 3 in an item and from 0 to 3 in a reading, `indent` and
+  `weeksBefore` start at 0, and every other count, number of minutes or number of days starts at 1.
+- A version is not a [date](#conventions), or that day does not exist.
+- The exercise type is unknown, or it is not accepted inside a question set.
 - `targetRetention` is below 0.5, or is 1 or more.
 - `schedule` is neither `"adaptive"` nor a list of positive whole numbers, each greater than the one before. An empty
   list is an error too.
@@ -1018,12 +1071,14 @@ shape of the objects, then the fields needed to publish, and then consistency. A
 
 **Identifiers and references**
 
-- Two sections, two readings, two items or two exercises share an identifier. So do two passages of the same reading, or
-  two questions of the same set.
-- A section, reading or item that is mentioned does not exist.
+- Two sections, readings, items, exercises, changes, mock exams or activities share an identifier. So do two passages of
+  the same reading, or two questions of the same set. What refers to a repeated identifier is not checked, because it is
+  not clear which of them it means.
+- A section, reading, item or activity that is mentioned does not exist.
 - A section is contained in itself, directly or through other sections, because `parent` forms a cycle.
-- An item points to a passage that is not in its reading. Retired items are exempt, because their text may be gone.
-- `afterPassage`, a notice or a change names a passage that is not in the reading.
+- An item points to a passage that is not in its reading, or names a passage and no reading. Retired items are exempt,
+  because their text may be gone.
+- `afterPassage` or a notice names a passage that is not in the reading. Retired exercises are exempt.
 - `since` in a change is later than the version of the course.
 
 **Exercises**
@@ -1033,37 +1088,62 @@ shape of the objects, then the fields needed to publish, and then consistency. A
 
 | Type | Error |
 | --- | --- |
-| `choice` | No correct option is given, `correct` and `correctOptions` are both given, or a correct option is not among the options |
-| `gap-fill` | A gap has no mark in the text, a mark has no accepted answers, or the options of a gap include none of its accepted answers |
-| `short-answer` | There are no answers, or `answerKind` is `sentence` or `dictation` and no `grader` applies |
-| `spot-error` | The changed word is not in the text |
-| `match` | There are no pairs and no categories with entries, or an entry names a category that does not exist |
+| `choice` | No correct option is given, `correct` and `correctOptions` are both given, a correct option is not among the options or is given twice, there is a single option, or two options have the same text |
+| `true-false` | `wrongWords` are empty or not in the statement, or the statement is true and has `wrongWords` or `correctWords` |
+| `gap-fill` | A gap has no mark in the text, a mark has no accepted answers, an accepted answer is empty, the options of a gap include none of its accepted answers, or there are options for more gaps than there are |
+| `short-answer` | There are no answers, one of them is empty, or `answerKind` is `sentence` or `dictation` and no `grader` applies |
+| `spot-error` | The changed word is empty or not in the text |
+| `match` | There are no pairs and no categories with entries, both forms are used at once, or an entry names a category that does not exist |
 | `order` | There are fewer than two steps |
-| `self-assessed` | There is neither an answer nor a citation |
-| `question-set` | `passMark` is not between 1 and the number of questions, or `nearPassMark` is greater than `passMark` |
+| `self-assessed` | There is neither an answer nor a citation, or the answer is blank and there is no citation |
+| `question-set` | One of its questions has any of these errors, `passMark` is not between 1 and the number of questions, or `nearPassMark` is greater than `passMark` |
 
 **Citations**
 
-- The quoted passage does not exist, or the quotation is not in it character by character. A citation of an earlier
-  version is checked against the text from before the change.
+- The quoted passage does not exist, or the quotation is empty or not in it character by character. A citation of an
+  earlier version is checked against the text from before the change, which needs its own `version`.
+- A keyword is empty or not in the quotation.
 - An option, pair, entry, step or confusable value points to a citation that the exercise does not have.
 - The rules require citations and the exercise, or a question of the set, has none.
 
 **Compared with the previous published version**, if it is supplied
 
-- An identifier has disappeared or now belongs to something else.
-- The text of a passage is different and no change records it as a correction or a revision.
+- An identifier has disappeared: that of a section, a reading, an item, an exercise, a question of a set, a change, a
+  mock exam or an activity. In a spreadsheet a section is identified by its name, so renaming it starts a new one, and
+  that is not reported.
+- An exercise asks about another item, so its past answers would count for the wrong one.
+- An exercise asks what was asked by one of another item, and that one no longer does. It is what happens if identifiers
+  are swapped, or if a spreadsheet has a column of identifiers and that one or the questions are
+  [sorted without the other columns](spreadsheet-import.md#identifiers). Capital letters, accents and punctuation do not
+  count as a difference, and an image that is shown with the question does.
+- An exercise asks for something else: neither its prompt nor its answer has a word in common with the published ones,
+  and neither of them only had a typo corrected. In languages that do not separate the words, characters are compared.
+  This is checked in `choice`, `short-answer` and `self-assessed`.
+- The text of a passage is different, or the passage is gone, and no change records what it said before.
+- A new change has a `since` that is not later than the published version, or names a passage that says the same as
+  before or that is in neither version.
+- A change that was already published has been edited.
+- The version is missing, is earlier than the published one, or is the same and something has changed.
+- The identifier of the course is different. In that case nothing else is compared.
 
 ### Warnings
 
-Warnings point to choices that usually make a course less effective. They do not prevent it from being published.
+Warnings point to choices that usually make a course less effective. They do not prevent it from being published. Each
+kind is reported once, with how many times it happens and where. If it happens in more than half of the cases, the
+places are listed only with `--all`, because then it is a feature of the whole course and not of some places. Sheets
+have four more: about rows and courses [without an identifier](spreadsheet-import.md#identifiers), about answers that
+[seem to have moved](spreadsheet-import.md#identifiers) since the published version, and about cells that
+[take several lines](spreadsheet-import.md#saving-the-file). The last two are usually a slip, so some of their places are
+always listed.
 
-- An item has a single exercise.
-- Two exercises of the same item ask for different answers.
-- The answer to one question can be read in another.
-- An option can be ruled out by its length.
-- An exercise has many gaps. One gap that is missed makes the whole answer wrong, so the item looks less known than it
-  is.
+| Warning | When it appears | Support |
+| --- | --- | --- |
+| An item has a single exercise | Items whose only exercise is `generated` or `external` are not counted | [Moderate](evidence.md#asking-for-the-same-item-in-several-ways). How many exercises are needed is not known |
+| Two exercises of an item ask for different answers | They have the same type, `choice`, `short-answer` or `self-assessed`, and their answers have no word in common, or no character in languages that do not separate the words. Sections with a fixed `schedule` are not checked, because there an item can be a whole lesson | [Moderate](evidence.md#one-item-one-answer) |
+| The answer to one question can be read in another | An answer of at least three words and ten letters appears in the prompt, the context, the statement or the text of an exercise of another item of the same reading, and the two items do not share a `group` | [Design choice](evidence.md#separating-similar-items) |
+| An option can be ruled out by its length | Among three options or more, the correct one is at least 1.5 times as long as every other option and 15 characters longer, or shorter to the same degree | [Moderate](evidence.md#multiple-choice-questions) for believable options. The threshold is a design choice |
+| The correct option is usually the longest | It happens at least 1.5 times as often as chance would give, in 20 questions or more | The same |
+| An exercise has many gaps | More than four. One missed gap makes the whole answer wrong. With five, someone who knows each one 85% of the time fails more than half of the attempts | [Design choice](evidence.md#all-or-nothing) |
 
 ## File layout
 
@@ -1079,6 +1159,10 @@ my-course/
   media/map.webp
 ```
 
-Each file in `readings/`, `items/` and `exercises/` holds part of the list of the same name, and `course.json` holds
-everything else. Images and audio go in `media/`. Both layouts describe the same course, so identifiers must be unique
-across all its files and not only within each one.
+Each file in `readings/`, `items/` and `exercises/` holds part of the list of the same name, as a JSON array. It can be
+in a subfolder. `course.json` holds everything else, and can also hold part of those lists, which then comes first.
+Files are read in the order of their names, with `unit-2` before `unit-10`. Images and audio go in `media/`. Both
+layouts describe the same course, so identifiers must be unique across all its files and not only within each one.
+
+A course with one question per row can also be written in a spreadsheet. See [Spreadsheet
+import](spreadsheet-import.md).

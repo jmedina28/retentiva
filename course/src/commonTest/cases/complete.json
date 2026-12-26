@@ -1,0 +1,805 @@
+{
+  "format": 1,
+  "id": "lighthouse",
+  "name": "The Invented Point lighthouse",
+  "language": "en",
+  "teaches": "fr",
+  "version": "2027-01-15",
+  "license": "CC0-1.0",
+  "attribution": "Invented for the tests.",
+  "rules": {
+    "citations": "optional",
+    "introduceFirst": true,
+    "retryPartialNextDay": false,
+    "targetRetention": 0.85,
+    "schedule": "adaptive",
+    "afterLastStep": "repeat",
+    "maxIntervalDays": 365,
+    "grader": "fr",
+    "balanceWorkload": true,
+    "personalize": false,
+    "onTargetIncrease": "keep-dates",
+    "sameDayRepeat": "failures-only",
+    "optionalPractice": "count",
+    "struggling": {
+      "failures": 3,
+      "days": 7
+    }
+  },
+  "sections": [
+    {
+      "id": "history",
+      "name": "History",
+      "extra": {
+        "color": "blue",
+        "order": [
+          2,
+          1.50,
+          null,
+          {
+            "a": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "works",
+      "name": "The works",
+      "parent": "history",
+      "rules": {
+        "citations": "required"
+      }
+    },
+    {
+      "id": "lessons",
+      "name": "Lessons",
+      "rules": {
+        "introduceFirst": false,
+        "schedule": [
+          3,
+          7,
+          30
+        ],
+        "afterLastStep": "stop"
+      }
+    },
+    {
+      "id": "words",
+      "name": "Words",
+      "rules": {
+        "onTargetIncrease": "reschedule",
+        "sameDayRepeat": "ignore",
+        "optionalPractice": "failures-only"
+      }
+    }
+  ],
+  "readings": [
+    {
+      "id": "light.1",
+      "title": "The light",
+      "section": "works",
+      "reference": "ch. 1",
+      "context": "Two keepers talk on the stairs",
+      "translation": "La lumière",
+      "priority": 3,
+      "version": "2026-03-01",
+      "validFor": "21st century",
+      "maxPlays": 2,
+      "passages": [
+        {
+          "id": "1",
+          "text": "The lighthouse was lit in 1902 and gives three flashes every twenty seconds.",
+          "title": "The first night",
+          "kind": "paragraph",
+          "indent": 1,
+          "date": "1902",
+          "translation": "Le phare",
+          "speech": {
+            "language": "en"
+          },
+          "show": "before",
+          "examples": [
+            "Three flashes and a pause.",
+            {
+              "text": "Trois éclats",
+              "translation": "Three flashes",
+              "extra": {
+                "voice": "deep"
+              }
+            },
+            {
+              "text": "An object with nothing but its text"
+            }
+          ],
+          "remark": "They are flashes, not eclipses.",
+          "extra": {
+            "page": 4
+          }
+        },
+        {
+          "id": "2",
+          "text": "Until 1950 two families kept it. The tower is 34 meters tall.",
+          "show": "during"
+        },
+        {
+          "id": "3",
+          "text": "It is now operated from the harbor.",
+          "show": "after"
+        }
+      ],
+      "media": [
+        {
+          "file": "lighthouse.webp",
+          "description": "A white tower on a rock",
+          "extra": {
+            "width": 800
+          }
+        },
+        {
+          "file": "horn.mp3"
+        }
+      ],
+      "notices": [
+        {
+          "kind": "change",
+          "text": "The tower will be painted next year",
+          "passages": [
+            "2"
+          ],
+          "extra": {
+            "since": 2028
+          }
+        },
+        {
+          "kind": "remark",
+          "text": "It is closed to visitors"
+        }
+      ],
+      "extra": {
+        "checksum": "a1b2"
+      }
+    },
+    {
+      "id": "light.2",
+      "title": "Only to read",
+      "priority": 0,
+      "version": "1995",
+      "passages": [
+        {
+          "id": "1",
+          "text": "Nothing is asked about this."
+        }
+      ],
+      "notices": []
+    }
+  ],
+  "items": [
+    {
+      "id": "light.1.date",
+      "section": "works",
+      "alsoIn": [
+        "history"
+      ],
+      "reading": "light.1",
+      "passages": [
+        "1"
+      ],
+      "objective": "When it was lit",
+      "priority": 3,
+      "group": "light",
+      "tags": [
+        "dates",
+        "light"
+      ],
+      "extra": {
+        "source": "book"
+      }
+    },
+    {
+      "id": "light.1.tower",
+      "section": "history",
+      "reading": "light.1",
+      "passages": [
+        "2"
+      ],
+      "priority": 1,
+      "retired": false
+    },
+    {
+      "id": "light.1.old",
+      "reading": "light.1",
+      "passages": [
+        "no-longer-there"
+      ],
+      "retired": true,
+      "replacedBy": [
+        "light.1.date",
+        "light.1.tower"
+      ]
+    },
+    {
+      "id": "le-phare",
+      "section": "words",
+      "introduction": {
+        "text": "le phare",
+        "translation": "the lighthouse",
+        "example": {
+          "text": "Le phare est blanc.",
+          "translation": "The lighthouse is white."
+        },
+        "remark": "It is masculine.",
+        "media": [
+          {
+            "file": "phare.png",
+            "description": "A lighthouse"
+          }
+        ]
+      }
+    },
+    {
+      "id": "la-mer",
+      "section": "words",
+      "introduction": {
+        "text": "la mer",
+        "example": "La mer est calme."
+      },
+      "extra": null
+    },
+    {
+      "id": "lesson",
+      "section": "lessons",
+      "reading": "light.1"
+    }
+  ],
+  "exercises": [
+    {
+      "id": "choice",
+      "item": "light.1.date",
+      "type": "choice",
+      "level": "recognize",
+      "prompt": "When was the lighthouse lit?",
+      "options": [
+        {
+          "text": "In 1902",
+          "rationale": "The first passage says so",
+          "citation": 0,
+          "translation": "En 1902"
+        },
+        "In 1950",
+        {
+          "text": "In 1890"
+        }
+      ],
+      "correct": 0,
+      "translation": "Quand ?",
+      "context": "Someone looks at the plaque on the door",
+      "explanation": "The plaque is from that year.",
+      "citations": [
+        {
+          "reading": "light.1",
+          "passage": "1",
+          "text": "was lit in 1902",
+          "keywords": [
+            "1902"
+          ],
+          "role": "supports",
+          "version": "2026-03-01",
+          "extra": "c3"
+        },
+        {
+          "reading": "light.1",
+          "passage": "2",
+          "text": "two families",
+          "role": "refutes"
+        },
+        {
+          "reading": "light.1",
+          "passage": "3",
+          "text": "from the harbor",
+          "role": "context"
+        }
+      ],
+      "speech": {
+        "text": "When?",
+        "language": "en"
+      },
+      "media": [
+        {
+          "file": "plaque.jpg",
+          "description": "A bronze plaque"
+        }
+      ],
+      "validFor": "21st century",
+      "availableFrom": "mastered",
+      "afterPassage": "1",
+      "retired": false,
+      "authoring": [
+        "by hand",
+        "2027-01-15"
+      ],
+      "extra": {
+        "flags": []
+      }
+    },
+    {
+      "id": "several",
+      "item": "light.1.tower",
+      "type": "choice",
+      "level": "recognize",
+      "prompt": "What is known about the light?",
+      "options": [
+        "It gives three flashes",
+        "It is red",
+        "It repeats every twenty seconds"
+      ],
+      "correctOptions": [
+        0,
+        2
+      ],
+      "keepOrder": true,
+      "citations": [
+        {
+          "reading": "light.1",
+          "passage": "1",
+          "text": "three flashes every twenty seconds"
+        }
+      ]
+    },
+    {
+      "id": "true-false",
+      "item": "light.1.date",
+      "type": "true-false",
+      "level": "recognize",
+      "prompt": "True or false?",
+      "statement": "The lighthouse gives four flashes",
+      "isTrue": false,
+      "wrongWords": "four",
+      "correctWords": "three",
+      "citations": [
+        {
+          "reading": "light.1",
+          "passage": "1",
+          "text": "gives three flashes"
+        }
+      ]
+    },
+    {
+      "id": "gap-fill",
+      "item": "light.1.date",
+      "type": "gap-fill",
+      "level": "complete",
+      "prompt": "Complete",
+      "text": "gives [[1]] flashes every [[2]] seconds",
+      "gaps": [
+        [
+          "three",
+          "3"
+        ],
+        [
+          "twenty"
+        ]
+      ],
+      "distractors": [
+        "two",
+        "ten"
+      ],
+      "given": "numbers",
+      "nearMisses": [
+        "four"
+      ],
+      "citations": [
+        {
+          "reading": "light.1",
+          "passage": "1",
+          "text": "gives three flashes every twenty seconds"
+        }
+      ]
+    },
+    {
+      "id": "gap-options",
+      "item": "light.1.tower",
+      "type": "gap-fill",
+      "level": "complete",
+      "prompt": "Choose what goes in the gap",
+      "text": "The tower is [[1]] meters tall",
+      "gaps": [
+        [
+          "34"
+        ]
+      ],
+      "gapOptions": [
+        [
+          "34",
+          "43"
+        ]
+      ]
+    },
+    {
+      "id": "number",
+      "item": "light.1.tower",
+      "type": "short-answer",
+      "level": "recall",
+      "prompt": "How tall is the tower?",
+      "answerKind": "number",
+      "answers": [
+        "34",
+        "thirty-four"
+      ],
+      "unit": "meters",
+      "confusables": [
+        {
+          "value": "1950",
+          "meaning": "the year in which the families left",
+          "citation": 0
+        }
+      ],
+      "citations": [
+        {
+          "reading": "light.1",
+          "passage": "2",
+          "text": "Until 1950"
+        },
+        {
+          "reading": "light.1",
+          "passage": "2",
+          "text": "is 34 meters tall"
+        }
+      ]
+    },
+    {
+      "id": "word",
+      "item": "le-phare",
+      "type": "short-answer",
+      "level": "recall",
+      "prompt": "the lighthouse",
+      "answerKind": "word",
+      "answers": [
+        "le phare"
+      ],
+      "validButNotAsked": [
+        "la tour"
+      ],
+      "trains": "accents"
+    },
+    {
+      "id": "spot-error",
+      "item": "light.1.tower",
+      "type": "spot-error",
+      "level": "complete",
+      "prompt": "Which word was changed?",
+      "text": "three families kept it",
+      "wrongWord": "three",
+      "correctWord": "two"
+    },
+    {
+      "id": "pairs",
+      "item": "light.1.tower",
+      "type": "match",
+      "level": "complete",
+      "prompt": "Match each year with what happened",
+      "pairs": [
+        {
+          "left": "1902",
+          "right": "It was lit",
+          "citation": 0
+        },
+        {
+          "left": "1950",
+          "right": "They left"
+        }
+      ],
+      "citations": [
+        {
+          "reading": "light.1",
+          "passage": "1",
+          "text": "in 1902"
+        }
+      ]
+    },
+    {
+      "id": "categories",
+      "item": "light.1.tower",
+      "type": "match",
+      "level": "complete",
+      "prompt": "Sort",
+      "categories": [
+        "Before",
+        "Now"
+      ],
+      "entries": [
+        {
+          "text": "Two families",
+          "category": 0,
+          "citation": 0
+        },
+        {
+          "text": "From the harbor",
+          "category": 1
+        }
+      ],
+      "citations": [
+        {
+          "reading": "light.1",
+          "passage": "2",
+          "text": "two families"
+        }
+      ]
+    },
+    {
+      "id": "order",
+      "item": "light.1.tower",
+      "type": "order",
+      "level": "recall",
+      "prompt": "Put in order",
+      "criterion": "By date",
+      "steps": [
+        {
+          "text": "It is lit",
+          "date": "1902",
+          "citation": 0
+        },
+        "The families leave",
+        {
+          "text": "It is operated from the harbor"
+        }
+      ],
+      "citations": [
+        {
+          "reading": "light.1",
+          "passage": "1",
+          "text": "was lit"
+        }
+      ]
+    },
+    {
+      "id": "self-assessed",
+      "item": "la-mer",
+      "type": "self-assessed",
+      "level": "recall",
+      "prompt": "the sea",
+      "answer": "la mer",
+      "verbatim": true
+    },
+    {
+      "id": "recite",
+      "item": "lesson",
+      "type": "self-assessed",
+      "level": "recall",
+      "prompt": "Say the third passage",
+      "citations": [
+        {
+          "reading": "light.1",
+          "passage": "3",
+          "text": "It is now operated from the harbor."
+        }
+      ]
+    },
+    {
+      "id": "set",
+      "item": "lesson",
+      "type": "question-set",
+      "level": "apply",
+      "prompt": "Read and answer",
+      "reading": "light.1",
+      "passMark": 2,
+      "nearPassMark": 1,
+      "questions": [
+        {
+          "id": "set.1",
+          "type": "choice",
+          "prompt": "Who kept it?",
+          "options": [
+            "Two families",
+            "A robot"
+          ],
+          "correct": 0,
+          "explanation": "Until 1950.",
+          "citations": [
+            {
+              "reading": "light.1",
+              "passage": "2",
+              "text": "two families"
+            }
+          ],
+          "marks": 1.5
+        },
+        {
+          "id": "set.2",
+          "type": "short-answer",
+          "prompt": "How many meters tall is it?",
+          "answers": [
+            "34"
+          ],
+          "marks": 1
+        }
+      ]
+    },
+    {
+      "id": "external",
+      "item": "lesson",
+      "type": "external",
+      "level": "apply",
+      "prompt": "Write ten lines about the lighthouse",
+      "kind": "essay",
+      "reading": "light.1",
+      "minutes": 20
+    },
+    {
+      "id": "generated",
+      "item": "lesson",
+      "type": "generated",
+      "level": "recall",
+      "prompt": "Add up the flashes",
+      "generator": "sums",
+      "parameters": {
+        "upTo": 20
+      }
+    },
+    {
+      "id": "retired",
+      "item": "light.1.old",
+      "type": "self-assessed",
+      "level": "recall",
+      "prompt": "What was it like?",
+      "answer": "Different",
+      "retired": true
+    },
+    {
+      "id": "sentence",
+      "item": "le-phare",
+      "type": "short-answer",
+      "level": "apply",
+      "prompt": "The lighthouse is white",
+      "answerKind": "sentence",
+      "answers": [
+        "Le phare est blanc"
+      ]
+    },
+    {
+      "id": "dictation",
+      "item": "le-phare",
+      "type": "short-answer",
+      "level": "recall",
+      "prompt": "Listen and write",
+      "answerKind": "dictation",
+      "answers": [
+        "Le phare est loin"
+      ]
+    },
+    {
+      "id": "exact",
+      "item": "le-phare",
+      "type": "short-answer",
+      "level": "recall",
+      "prompt": "Exactly, with its article",
+      "answerKind": "exact",
+      "answers": [
+        "le phare"
+      ]
+    }
+  ],
+  "changes": [
+    {
+      "id": "2026-families",
+      "kind": "revision",
+      "since": "2026-06-01",
+      "reading": "light.1",
+      "version": "2026-03-01",
+      "passages": [
+        {
+          "id": "2",
+          "before": "Until 1950 three families kept it. The tower is 34 meters tall.",
+          "extra": {
+            "who": "the harbor"
+          }
+        }
+      ],
+      "extra": {
+        "source": "invented gazette"
+      }
+    },
+    {
+      "id": "2027-typo",
+      "kind": "correction",
+      "since": "2027-01-15",
+      "reading": "light.2",
+      "passages": [
+        {
+          "id": "1",
+          "before": "Nothing is askd about this."
+        }
+      ]
+    }
+  ],
+  "mockExams": [
+    {
+      "id": "final",
+      "name": "Keeper exam",
+      "from": [
+        {
+          "section": "history",
+          "count": 20
+        },
+        {
+          "section": "words",
+          "count": 5
+        }
+      ],
+      "minutes": 45,
+      "marks": {
+        "correct": 1,
+        "wrong": -0.33,
+        "blank": 0
+      },
+      "passMark": 12.5,
+      "feedback": "at-end"
+    },
+    {
+      "id": "short",
+      "name": "A trial",
+      "from": [
+        {
+          "section": "works",
+          "count": 3
+        }
+      ],
+      "feedback": "immediate"
+    }
+  ],
+  "studyPlan": {
+    "activities": [
+      {
+        "id": "reviews",
+        "action": "review"
+      },
+      {
+        "id": "new",
+        "action": "learn",
+        "from": [
+          "history",
+          "words"
+        ]
+      },
+      {
+        "id": "loose",
+        "action": "practice",
+        "from": [
+          "words"
+        ],
+        "count": 10,
+        "perWeek": 3
+      },
+      {
+        "id": "essay",
+        "action": "external",
+        "minutes": 25,
+        "perWeek": 2,
+        "fixed": true
+      }
+    ],
+    "phases": [
+      {
+        "name": "Final review",
+        "weeksBefore": 8,
+        "overrides": {
+          "essay": {
+            "perWeek": 3
+          },
+          "new": {
+            "action": "review",
+            "from": [
+              "history"
+            ],
+            "count": 5,
+            "minutes": 10,
+            "fixed": false
+          }
+        }
+      }
+    ]
+  },
+  "extra": {
+    "author": "nobody",
+    "large": 12345678901234567890
+  }
+}

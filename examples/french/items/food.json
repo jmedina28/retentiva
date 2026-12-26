@@ -1,0 +1,37 @@
+[
+  {
+    "id": "la-pomme",
+    "section": "food",
+    "introduction": {
+      "text": "la pomme",
+      "translation": "the apple"
+    }
+  },
+  {
+    "id": "le-poisson",
+    "section": "food",
+    "group": "fish-or-poison",
+    "introduction": {
+      "text": "le poisson",
+      "translation": "the fish",
+      "remark": "It has a double s. With a single one, it is poison."
+    }
+  },
+  {
+    "id": "le-marche",
+    "section": "food",
+    "introduction": {
+      "text": "le marché",
+      "translation": "the market"
+    }
+  },
+  {
+    "id": "le-poison",
+    "section": "food",
+    "group": "fish-or-poison",
+    "introduction": {
+      "text": "le poison",
+      "translation": "the poison"
+    }
+  }
+]
