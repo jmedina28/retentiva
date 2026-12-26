@@ -44,8 +44,8 @@ model's average. The factor multiplies stability.
 
 - It is separate for each section, because one person can retain vocabulary well and legal rules badly.
 - It looks at the 200 most recent answers in the section, usable or not. A failure that is repeated within a session
-  takes one of those places each time. The later answers of a day do not, even if they are failures. The factor applies
-  once at least 50 of them are usable.
+  takes one of those places each time. The later answers of a day do not, even if they are failures, unless
+  `sameDayRepeat` is `count`. The factor applies once at least 50 of them are usable.
 - It stays between 0.5 and 3, with two decimals, which limits the effect of a run of unusual days. It is the value
   that best explains the answers, starting from the assumption that most people are near 1.
 
@@ -76,9 +76,13 @@ Changing the target works differently in each direction:
   its date is computed again without [balancing](#workload-balancing), so one that had been put off a few days can also
   come slightly earlier.
 
-The same holds when a new version of the course proposes a different target. With `onTargetIncrease`, a course can make
-increases move the dates too. In a [fixed schedule](#fixed-schedules) the target plays no part. Neither direction moves
-an item that comes from another program and that was failing there, or was going to come back the next day.
+The same holds when a new version of the course proposes a different target, with one exception. If a version lowers it
+and a later one raises it again, the dates that had only been put off by the lower target come back to where they were,
+because the history does not say what the versions in between proposed.
+
+With `onTargetIncrease`, a course can make increases move the dates too. In a [fixed schedule](#fixed-schedules) the
+target plays no part. Neither direction moves an item that comes from another program and that was failing there, or was
+going to come back the next day.
 
 ## Due dates
 
@@ -157,6 +161,9 @@ to a tenth. With `balanceWorkload` set to `false`, they are exact.
 | `correct` or `easy` | The item moves to the next step |
 | `partial` | It repeats its current step or, with `retryPartialNextDay`, returns the next day |
 | `incorrect` | It returns the next day. Once answered correctly, it continues from the second step |
+
+A schedule only ends if what has just been waited for was its last step. An item that came back the next day because of
+its result, and is then answered correctly on the last step, or on the only one, waits for the days of that step.
 
 After the last step, `afterLastStep` decides whether the item keeps repeating it or stops coming back. An item that
 [keeps failing](#items-that-keep-failing) does not stop until it no longer does.

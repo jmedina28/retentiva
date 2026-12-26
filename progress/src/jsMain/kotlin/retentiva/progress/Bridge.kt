@@ -318,6 +318,15 @@ private fun timeOf(moment: Moment): Long {
 fun lineFor(fact: dynamic, moment: Moment, prepare: (Fact, Long, String, String?) -> Event): String {
     val time = timeOf(moment)
     val whole = withoutSlips(fact)
+    // `JSON.stringify` leaves it out, and a setting without it says something else.
+    if (whole.kind == "setting") {
+        require(!isGivenAsUndefined(whole, "value")) {
+            "\"value\" is undefined. To go back to the default, leave it out"
+        }
+        require(!isGivenAsUndefined(whole, "section")) {
+            "\"section\" is undefined. For the whole course, leave it out"
+        }
+    }
     whole.time = time.toDouble()
     val isByItsLine = whole.kind == "void" && jsTypeOf(whole.event) == "string"
     val undone = if (isByItsLine) eventFrom(whole.event.unsafeCast<String>(), "What is undone").reference else null
@@ -345,6 +354,9 @@ fun lineFor(fact: dynamic, moment: Moment, prepare: (Fact, Long, String, String?
     return writeEvent(event.copy(extra = given.extra))
 }
 
+private fun isGivenAsUndefined(fact: dynamic, name: String): Boolean =
+    js("name in fact && fact[name] === undefined").unsafeCast<Boolean>()
+
 /**
  * A text that was cut can have half a character at its end. `JSON.stringify` writes it as an escape, and the format
  * does not accept it. A backslash of the learner comes twice, and what follows it is not an escape.
@@ -360,11 +372,17 @@ private const val MILLION = 1_000_000.0
 /** What a clock gives, sometimes with fractions. */
 private val OF_A_CLOCK = listOf("milliseconds", "sessionStart")
 
+/** The fields that can hold anything. A setting of an app, whose name has a dot, has one more: its value. */
+private val AS_GIVEN = listOf("response", "inputs", "extra")
+
 /** A copy with the numbers as the format keeps them, and where an answer can be named as it is to undo it. */
 private fun withoutSlips(fact: dynamic): dynamic {
     require(jsTypeOf(fact) == "object" && fact != null) { "The fact must be an object" }
     val copy = js("Object.assign({}, fact)")
+    val isOfAnApp = copy.kind == "setting" && jsTypeOf(copy.name) == "string" && '.' in copy.name.unsafeCast<String>()
     for (name in js("Object.keys(copy)").unsafeCast<Array<String>>()) {
+        // Rounding what only the app understands would change what it says.
+        if (name in AS_GIVEN || isOfAnApp && name == "value") continue
         val value = copy[name]
         // 0.8 + 0.07 is not 0.87 in JavaScript, and the format does not accept so many decimals.
         if (jsTypeOf(value) != "number" || value % 1.0 == 0.0) continue

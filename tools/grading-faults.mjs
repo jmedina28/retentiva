@@ -56,6 +56,10 @@ export const GRADING_FAULTS = [
     'true',
   ],
   [
+    'a Roman numeral with its ordinal ending is not a number', 'Comparison', 'ROMAN_NUMERAL.matches(one.text)',
+    'one.text.all { it in "ivxlcdm" } && ROMAN_NUMERAL.matches(one.text)',
+  ],
+  [
     'a word of five letters cannot have a typing error', 'Comparison',
     'minOf(written.size, expected.size) >= SHORTEST_WITH_TYPO',
     'minOf(written.size, expected.size) > SHORTEST_WITH_TYPO',
@@ -495,6 +499,9 @@ export const GRADING_FAULTS = [
     'it.answer == reference',
   ],
   ['a part that is not there can be appealed', 'Grader', 'it !in grading.verdict.parts', 'false'],
+  ['a grader of another version is not refused', 'Grader', 'course.version == calendar.version', 'true'],
+  ['an appeal does not look at the versions', 'Grader', 'requireSameVersion(calendar)', 'Unit'],
+  ['grading again does not look at the versions', 'Regrading', 'requireSameVersion(calendar)', 'Unit'],
   ['what is generated is not made again', 'Grader', 'generate?.generate(exercise, null, answer.inputs)', 'null'],
   [
     'the generated question of a set is not made again', 'Grader',

@@ -105,11 +105,14 @@ internal data class Decision(
         val used = target ?: timeline.at(upTo)
         val isFromUndone = known != null && timeline.isFromUndone(used, known)
         val target = timeline.targetFor(upTo, target.takeIf { !isFromUndone })
+        fun dayAfter(days: Int) = minOf(limit, later(day, days))
         val days = daysWith(rules, target, model)
+        val usedDays = daysWith(rules, used, model)
         // If the interval is the same, because of its limit or its result, there is no reason to lose the day chosen.
-        val isSame = target == used || days == daysWith(rules, used, model)
+        // And lowering the target never brings an item closer because of a limit that the course did not have then.
+        val isSame = target == used || days == usedDays || days > usedDays && dayAfter(days) == dayAfter(usedDays)
         if (date != null && isSame) return date
-        return minOf(limit, later(day, days))
+        return dayAfter(days)
     }
 
     /** The days until it comes back with a target, without looking at anything else. */
@@ -168,11 +171,21 @@ internal class Track(val item: String) {
 
     /** In a fixed schedule, the step on which it is, from 1 on. */
     var step = 0
+
+    /** Whether it comes back the next day because of its result, and not because of its step. */
+    var isBackForItsResult = false
     var isAnswered = false
     var lastDay = 0
 
     /** The highest day that was reached, if the clock has gone back since then. */
     var highestDay = 0
+
+    /**
+     * The days that have gone by on a day. With a clock that was behind, the last day goes back. Once it is right again,
+     * they are counted from the last real one, and not from that one.
+     */
+    fun daysSince(day: Int): Int =
+        maxOf(0L, day.toLong() - (if (day >= highestDay) highestDay else lastDay)).toInt()
     var firstSeen = 0
     var successes = 0
     var failures = 0
@@ -199,6 +212,7 @@ internal class Track(val item: String) {
     fun copy() = Track(item).also {
         it.memory = memory
         it.step = step
+        it.isBackForItsResult = isBackForItsResult
         it.isAnswered = isAnswered
         it.lastDay = lastDay
         it.highestDay = highestDay
@@ -374,16 +388,14 @@ internal class Replay(private val context: Context, private val item: String, pr
             count(track, entry, rating, result)
             track.broughtTo = minOf(track.broughtTo, later(fact.day, 1))
             track.step = 1
+            track.isBackForItsResult = true
             fail(track)
             return Effect.CHANGED
         }
         val hadSomething = track.isKnown
         see(track, fact.day)
-        // With a clock that was behind, the day goes back. Once it is right again, the days are counted from the last
-        // real one, and not from that one.
-        val lastDay = if (hadSomething) track.lastDay else fact.day
+        val days = if (hadSomething) track.daysSince(fact.day) else 0
         val highestDay = if (hadSomething) track.highestDay else fact.day
-        val days = maxOf(0L, fact.day.toLong() - (if (fact.day >= highestDay) highestDay else lastDay)).toInt()
         track.lastDay = fact.day
         track.highestDay = maxOf(highestDay, fact.day)
         count(track, entry, rating, result)
@@ -395,7 +407,7 @@ internal class Replay(private val context: Context, private val item: String, pr
         val holds = result == fact.result && (fact.fingerprint == null || fact.fingerprint == fingerprint)
         track.decision = Decision(
             day = fact.day,
-            isTomorrow = rating == Rating.AGAIN || rating == Rating.HARD && rules.retryPartialNextDay,
+            isTomorrow = comesBackTomorrow(rating),
             isFinished = isFinished,
             stability = track.memory?.stability ?: 1.0,
             factor = fact.personalFactor ?: 1.0,
@@ -409,6 +421,9 @@ internal class Replay(private val context: Context, private val item: String, pr
         track.broughtTo = NEVER
         return Effect.CHANGED
     }
+
+    private fun comesBackTomorrow(rating: Rating) =
+        rating == Rating.AGAIN || rating == Rating.HARD && rules.retryPartialNextDay
 
     /** It is one of the last answers of its section, but says nothing about how well the learner recalls. */
     private fun takePlace(track: Track, entry: Entry) = track.samples.add(entry.place, null, true)
@@ -463,7 +478,9 @@ internal class Replay(private val context: Context, private val item: String, pr
     private fun moveStep(track: Track, entry: Entry, rating: Rating, steps: List<Int>): Boolean {
         takePlace(track, entry)
         val before = track.step
-        val ends = endsAt(before, track)
+        // What came back because of its result has not waited for this step yet.
+        val ends = !track.isBackForItsResult && endsAt(before, track)
+        track.isBackForItsResult = comesBackTomorrow(rating)
         when (rating) {
             Rating.AGAIN -> { track.step = 1; fail(track) }
             Rating.HARD -> track.step = maxOf(1, track.step)
@@ -500,6 +517,8 @@ internal class Replay(private val context: Context, private val item: String, pr
         val fact = entry.event.fact as Fact.Baseline
         track.memory = fact.stability?.let { MemoryState(it, fact.difficulty!!) }
         track.step = fact.step ?: stepFor(fact)
+        // With a last step of one day, coming back the next day can be the step itself.
+        track.isBackForItsResult = fact.due.toLong() - fact.day <= 1 && (rules.steps?.lastOrNull() ?: 0) > 1
         track.isAnswered = true
         track.lastDay = fact.day
         track.highestDay = fact.day

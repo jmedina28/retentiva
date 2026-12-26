@@ -352,7 +352,7 @@ number of exercises.
 | `section` | string | No | Section to which it belongs. It sets the rules of the item |
 | `alsoIn` | array of strings | No | Other sections in which it appears. A word listed under "Home" and "City" is still learned once |
 | `reading` | string | No | Reading from which it comes |
-| `passages` | array of strings | No | Passages of that reading. A [revision](#changes) of any of them affects the item. Without it, the item comes from the whole reading |
+| `passages` | array of strings | No | Passages of that reading. A [revision](#changes) of any of them affects the item. Without it, or with an empty list, the item comes from the whole reading |
 | `objective` | string | No | What the learner must know, in one line. It is meant for whoever writes the exercises |
 | `priority` | number | No | `3` essential, `2` normal (the default), `1` a detail |
 | `group` | string | No | Items with the same group give each other away: the two directions of a word, two facts from one sentence. They are not asked one right after the other |
@@ -438,8 +438,8 @@ the `citations` list of the exercise, counting from 0.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `options` | array, at least two | Yes | Each option is a string or an object with the fields below. No two have the same text |
-| `correct` | number | Exactly one of the two | Position of the correct option |
-| `correctOptions` | array of numbers | Exactly one of the two | Positions of the correct options, if there are several |
+| `correct` | number | Exactly one of the two | Position of the correct option. The first one is `0` |
+| `correctOptions` | array of numbers | Exactly one of the two | Positions of the correct options, if there are several. The first one is `0` |
 | `keepOrder` | boolean | No | Whether the options must be shown in the order in which they are written. See below |
 
 | Field of an option | Type | Required | Meaning |
@@ -531,10 +531,10 @@ Gaps that the learner types are graded like a `word` in [Written answers](gradin
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `answers` | array of strings, not empty | Yes | Accepted answers. The first one is shown as the solution |
-| `answerKind` | `"word"`, `"sentence"`, `"dictation"`, `"number"`, `"exact"` | No | What kind of answer it is, which decides how strictly it is graded. `word` is the default. See [Written answers](grading.md#written-answers) |
+| `answerKind` | `"word"`, `"sentence"`, `"dictation"`, `"number"`, `"exact"` | No | What kind of answer it is, which decides how strictly it is graded. `word` is the default. Use `exact` for abbreviations, codes, formulas and names of drugs, where one letter makes another answer. See [Written answers](grading.md#written-answers) |
 | `validButNotAsked` | array of strings | No | Correct answers that are not the one being practiced. They are graded [`not-asked`](grading.md#result-values) |
 | `trains` | string | No | What the exercise trains specifically. `"accents"` is the only value with an effect: a wrong accent is a wrong answer |
-| `unit` | string | No | Unit of a number, such as `years`. The learner can write it or leave it out. It is only used if `answerKind` is `number` |
+| `unit` | string | No | Unit of a number, such as `years`. The learner can write it or leave it out. It is only used if `answerKind` is `number`. With `number`, write only the number in `answers` |
 | `confusables` | array of objects | No | Values that are easily confused with the answer |
 
 | Field of a confusable | Type | Required | Meaning |
@@ -545,7 +545,7 @@ Gaps that the learner types are graded like a `word` in [Written answers](gradin
 
 **List what is easily confused.** Two technical words can be one letter apart, such as *sulfate* and *sulfite*, and look
 like a [typing error](grading.md#typing-errors). In `confusables`, it is a mistake, and the learner can read what the
-other one means.
+other one means. It is worth doing with months, points of the compass and numbers in words.
 
 A [language plug-in](grading.md#languages-as-plug-ins) grades `sentence` and `dictation` entirely, so a `grader`
 [rule](#rules) must apply to exercises of those kinds.
@@ -601,7 +601,7 @@ It has two forms: `pairs`, or `categories` with `entries`. An exercise uses only
 | --- | --- | --- | --- |
 | `pairs` | array of objects, not empty | In the first form | Each pair has a `left` (string), a `right` (string) and, optionally, a `citation` (number) |
 | `categories` | array of strings | In the second form | Names of the categories |
-| `entries` | array of objects, not empty | In the second form | Each entry has a `text` (string), a `category` (number, its position in `categories`) and, optionally, a `citation` (number) |
+| `entries` | array of objects, not empty | In the second form | Each entry has a `text` (string), a `category` (number, its position in `categories`: the first one is `0`) and, optionally, a `citation` (number) |
 
 ```json
 {
@@ -697,7 +697,7 @@ Several questions about the same text, answered in one go. The set counts as **a
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `reading` | string | Yes | Text that the questions are about |
+| `reading` | string | Yes | Identifier of the [reading](#reading) that the questions are about. A case is a reading too, and goes in `readings` |
 | `questions` | array, not empty | Yes | The questions. See below |
 | `passMark` | number | Yes | How many questions must be right for the answer to be `correct`. From 1 to the number of questions |
 | `nearPassMark` | number, at least 1 | No | How many questions must be right for the answer to be `partial`. It cannot exceed `passMark`. With fewer, the answer is `incorrect` |
@@ -707,6 +707,9 @@ A question has the fields of an [exercise](#exercise) and those of its type, wit
 set. And it can have `marks`, a number that says how much it is worth in an exam where questions are not all worth the
 same. Its `id` must be unique within the set. It must be possible to count it as right or wrong, so its type cannot be
 `question-set` or `external`.
+
+The text is hidden while the learner answers. To keep it in view, as in a clinical case or in reading comprehension,
+write `"show": "during"` in its [passages](#passage).
 
 The next example is a listening exercise. The first object is the reading. Its text is spoken, and shown only at the
 end:
@@ -861,7 +864,7 @@ The defaults suit most courses. Change these rules only to control the scheduler
 | --- | --- | --- | --- |
 | `id` | string | Yes | Identifier |
 | `name` | string | Yes | Name shown to the learner |
-| `from` | array of objects | Yes | Where the questions come from. Each part has a `section` (string) and a `count` (number), both required |
+| `from` | array of objects | Yes | Where the questions come from. Each part has a `section` (string), with the sections inside it, and a `count` (number), both required |
 | `minutes` | number | No | Time limit |
 | `marks` | object | No | What each answer is worth: `correct`, `wrong` and `blank`, three numbers, all required |
 | `passMark` | number | No | Marks needed to pass |
@@ -897,7 +900,7 @@ A course can suggest what else to do besides reviewing, and how that changes as 
 | --- | --- | --- | --- |
 | `id` | string | Yes | Identifier |
 | `action` | `"review"`, `"learn"`, `"practice"`, `"external"` | Yes | Review what is due, learn new items, practice by choice, or do something that the engine does not grade |
-| `from` | array of strings | No | Sections to which it is limited |
+| `from` | array of strings | No | Sections to which it is limited, with the sections inside them |
 | `count` | number | No | How many exercises |
 | `minutes` | number | No | How long it takes |
 | `perWeek` | number | No | How many times a week |
@@ -945,7 +948,7 @@ identifiers, a few rules apply.
 | An accepted answer is removed | It counts for new answers. Past ones keep their result |
 | Pairs, entries or gaps change places | Past answers are not graded again. The validator warns about it |
 | The text of a reading changes, as a `correction` | Nothing |
-| The text of a reading changes, as a `revision` | For the items that come from those passages, answers given with earlier versions stop counting. The learner sees what changed and is asked again. Nothing else is affected |
+| The text of a reading changes, as a `revision` | For the items that come from those passages, answers given with earlier versions stop counting. The learner sees what changed and is asked again. Nothing else is affected. An item comes from a passage only if its own `reading` and `passages` say so: a citation is not enough |
 
 **Retire, do not delete.** Set `"retired": true` on an item or an exercise that should no longer be asked, and leave it
 in the course. If other items take its place, name them in `replacedBy`. An identifier that has been published is never
@@ -998,14 +1001,21 @@ This fragment belongs to a course on the rules of an invented library, which ext
 Every answer stores the version of the course with which it was given. The result is therefore the same on a device that
 already has the new text, on one that does not have it yet, and on one that starts from scratch.
 
+**After a revision, read again every exercise that quotes the passage.** The validator checks the quotation, and cannot
+know whether the answer is still true.
+
 **Quoting an earlier text.** A retired exercise stays in the course, and its citations are still checked. If the passage
 that it quotes has changed, give the citation the `version` of the reading against which it was written. The quotation
 is then looked up in the `before` text of the first later change that includes the passage. For this to work, the change
-needs a `version` too. The order of the changes in the list does not matter.
+needs a `version` too. Of two changes with the same `version`, the one with the earlier `since` came first. If they
+also have the same `since`, the quotation can be in the text of either. The order of the changes in the list does not
+matter.
 
 **Removing a passage.** A law can repeal one of its paragraphs. The passage can then disappear from the reading, as long
 as a change keeps its text in `before` and says its own `version`. The items that come from it are retired, and so are
-their exercises. The citations of those exercises need a `version`, as explained above.
+their exercises. The citations of those exercises need a `version`, as explained above. To repeal a whole reading, keep
+it with `"passages": []` and a [notice](#reading) of the kind `repealed`. If the reading had no `version`, use in the
+citations the version of the course in which they were written, and give the change a later one.
 
 **Comparing two versions.** Before publishing a new version, compare it with the previous one:
 `validate my-course --published old-course`. The validator reports identifiers that have disappeared or moved to another
@@ -1066,13 +1076,13 @@ opened.
   `weeksBefore` start at 0, and every other count, number of minutes or number of days starts at 1.
 - A version is not a [date](#conventions), or that day does not exist.
 - The exercise type is unknown, or it is not accepted inside a question set.
-- `targetRetention` is below 0.5, or is 1 or more.
+- `targetRetention` is below 0.5, or is 1 or more, once it is rounded to six decimals.
 - `schedule` is neither `"adaptive"` nor a list of positive whole numbers, each greater than the one before. An empty
   list is an error too.
 
 **Publication.** These apply only when the course is checked for publication.
 
-- `language`, `version`, `license` or `attribution` is missing or empty.
+- `language`, `version`, `license` or `attribution` is missing, empty or blank.
 - An image has no `description`.
 
 **Identifiers and references**
@@ -1108,6 +1118,12 @@ opened.
 A `gap-fill`, a `match`, an `order` or a `question-set` can have at most 1000 gaps, pairs, entries, steps or questions,
 because an answer with more parts cannot be stored.
 
+**Mock exams**
+
+- A part asks for more questions than its section has, with those of the sections inside it. A `question-set` counts as
+  many as it has, and `generated` exercises have no limit.
+- With `marks`, `passMark` is more than all the questions answered right are worth.
+
 **Citations**
 
 - The quoted passage does not exist, or the quotation is empty or not in it character by character. A citation of an
@@ -1141,11 +1157,12 @@ because an answer with more parts cannot be stored.
 Warnings point to choices that usually make a course less effective. They do not prevent it from being published. Each
 kind is reported once, with how many times it happens and where. If it happens in more than half of the cases, the
 places are listed only with `--all`, because then it is a feature of the whole course and not of some places. The last
-one appears only if the previous version is supplied. Sheets have four more: about rows and courses [without an
+three appear only if the previous version is supplied. Sheets have five more: about rows and courses [without an
 identifier](spreadsheet-import.md#identifiers), about answers that [seem to have
-moved](spreadsheet-import.md#identifiers) since the published version, and about cells that [take several
-lines](spreadsheet-import.md#saving-the-file). The last two are usually a slip, so some of their places are always
-listed.
+moved](spreadsheet-import.md#identifiers) since the published version, about cells that [take several
+lines](spreadsheet-import.md#saving-the-file), and about cells that [lost their
+letters](spreadsheet-import.md#saving-the-file) or hold an error of the spreadsheet program. The last three are usually
+a slip, so some of their places are always listed.
 
 | Warning | When it appears | Support |
 | --- | --- | --- |
@@ -1155,7 +1172,16 @@ listed.
 | An option can be ruled out by its length | Among three options or more, the correct one is at least 1.5 times as long as every other option and 15 characters longer, or shorter to the same degree | [Moderate](evidence.md#multiple-choice-questions) for believable options. The threshold is a design choice |
 | The correct option is usually the longest | It happens at least 1.5 times as often as chance would give, in 20 questions or more | The same |
 | An exercise has many gaps | More than four. One missed gap makes the whole answer wrong. With five, someone who knows each one 85% of the time fails more than half of the attempts | [Design choice](evidence.md#all-or-nothing) |
+| An item can never be asked | Every exercise in use has `availableFrom`, so none is used until the item is mastered. Usually a slip, so some places are always listed | Design choice |
+| The first option is never correct | In the `choice` questions in use, when by chance that would happen less than 5 times in 100. Usually positions counted from 1 | Design choice |
+| A number says something else | An answer of the kind `number` has digits and also a word or the sign of a unit, other than its `unit` | Design choice |
+| Two options differ in a space | A space between a digit and a letter, as in `500 mg` and `500mg` | Design choice |
+| A mistake adds marks | `marks.wrong` of a mock exam is above 0 | Design choice |
+| A written answer looks like two | A `short-answer` of the kind `word` or `exact` has an answer such as `walk / stroll`, with a letter on each side | Design choice |
+| The same question has different answers | `short-answer` and `self-assessed` of different items have the same prompt, no `context`, `media` or `speech`, and no answer in common. Those of a `question-set` are not checked | Design choice |
 | The parts of an exercise have moved | The pairs, the entries or the gaps are not in the place that they had in the published version. Their answers are stored in order, so those of before could count for another one, or [cannot be graded again](grading.md#when-the-course-changes). Put them back, and add the new ones at the end | Design choice |
+| Only the quotation of a revised passage has changed | Since the published version, an exercise or a question of a set has other citations and nothing else is new. A quotation with the role `context` does not count. Nor `self-assessed` without `answer` | Design choice |
+| A revised passage is quoted by an item that does not come from it | The role is `supports` or there is none, and the `reading` and `passages` of the item, already published, do not include it | Design choice |
 
 ## File layout
 

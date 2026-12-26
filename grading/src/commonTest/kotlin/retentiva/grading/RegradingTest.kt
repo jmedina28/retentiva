@@ -507,12 +507,38 @@ class RegradingTest {
         val answers = listOf("voitrue", "camoin", "auto").map(device::answer)
         assertEquals(List(3) { INCORRECT }, answers.map(device::resultOf))
         assertEquals(Regrading(emptyList(), 0).asText(), device.regrade().asText())
-        val without = Grader(course(2, "voiture", "auto")).regrade(device.calendar)
+        fun regradedWithNone(version: Course) =
+            Grader(version).regrade(ReviewCalendar(device.history, "c", version.syllabus()))
+        val without = regradedWithNone(course(2, "voiture", "auto"))
         assertEquals(listOf("correct course"), without.asText())
         assertEquals(2, without.notGraded)
         // A course that asks for no plug-in lacks none.
-        val free = Grader(asking(2, "voiture")).regrade(device.calendar)
+        val free = regradedWithNone(asking(2, "voiture"))
         assertEquals(listOf("partial course"), free.asText())
+    }
+
+    /** What they give would be recorded with the version of the calendar, and would stop counting. */
+    @Test
+    fun aGraderAndACalendarOfDifferentVersionsAreRefused() {
+        val device = Device("a", asking(1, "voiture"))
+        val answer = device.answer("auto")
+        val newer = Grader(asking(2, "voiture", "auto"))
+        val expected = "The grader has the version 2027-01-02 of the course, and the calendar the version " +
+            "2027-01-01. Make both from the same course"
+        assertEquals(expected, assertFailsWith<IllegalArgumentException> { newer.regrade(device.calendar) }.message)
+        assertEquals(
+            expected, assertFailsWith<IllegalArgumentException> { newer.appeal(device.calendar, answer) }.message,
+        )
+        // Only one of them says its version.
+        val without = Grader(courseAsking("voiture"))
+        assertTrue("no version of the course, and the calendar the version" in
+            assertFailsWith<IllegalArgumentException> { without.regrade(device.calendar) }.message!!)
+        device.open(courseAsking("voiture"))
+        assertTrue("and the calendar no version" in
+            assertFailsWith<IllegalArgumentException> { newer.appeal(device.calendar, answer) }.message!!)
+        // Without a version in either of them, nothing is in the way.
+        assertEquals(emptyList(), without.regrade(device.calendar).amendments)
+        assertEquals(CORRECT, without.appeal(device.calendar, answer)?.result)
     }
 
     /** A gap whose words to choose are others now: nobody knows whether it was typed. */

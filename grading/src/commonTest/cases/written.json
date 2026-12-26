@@ -675,5 +675,414 @@
       "A": "incorrect DIFFERENT", "Cl": "incorrect DIFFERENT", "n": "incorrect DIFFERENT", "f(x)": "incorrect DIFFERENT",
       "(0, 1]": "incorrect DIFFERENT", "0, 1": "incorrect DIFFERENT"
     }
+  },
+  {
+    "name": "a subtraction in brackets is not one without them",
+    "answers": ["2(x - 1)"],
+    "given": { "2x - 1": "incorrect DIFFERENT", "2(x-1)": "correct ACCEPTED" }
+  },
+  { "name": "nor if the brackets are divided", "answers": ["(x-1)/2"], "given": { "x-1/2": "incorrect DIFFERENT" } },
+  {
+    "name": "nor if they are divided by something",
+    "answers": ["(a - b)/c"],
+    "given": { "a - b/c": "incorrect DIFFERENT" }
+  },
+  { "name": "nor if there are two", "answers": ["(x - 1)(x - 2)"], "given": { "x - 1 x - 2": "incorrect DIFFERENT" } },
+  {
+    "name": "nor if what is written has the brackets",
+    "answers": ["2x - 1"],
+    "given": { "2(x - 1)": "incorrect DIFFERENT", "2x-1": "correct ACCEPTED" }
+  },
+  {
+    "name": "a negative base is not the negative of a power",
+    "answers": ["(-2)²"],
+    "given": { "-2²": "incorrect DIFFERENT", "(-2)^2": "correct ACCEPTED" }
+  },
+  {
+    "name": "nor if the exponent is a letter",
+    "answers": ["(-1)^n"],
+    "given": { "-1^n": "incorrect DIFFERENT", "(-1)ⁿ": "correct ACCEPTED" }
+  },
+  {
+    "name": "also after an equals sign",
+    "answers": ["a_n = (-1)^n"],
+    "given": { "a_n = -1^n": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "brackets with a subtraction also count in words",
+    "answers": ["the letters (a-z)"],
+    "given": { "the letters a-z": "incorrect DIFFERENT", "the letters (a-z)": "correct ACCEPTED" }
+  },
+  {
+    "name": "and with a letter as the name of a function",
+    "answers": ["f(x - 1)", "option (a - b)"],
+    "given": { "f x - 1": "incorrect DIFFERENT", "option a - b": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "brackets around the whole answer say nothing",
+    "answers": ["(x - 1)"],
+    "given": { "x - 1": "correct ACCEPTED" }
+  },
+  {
+    "name": "brackets around a longer word do not make a formula",
+    "answers": ["2(xy - 1)", "World War I (1914-1918)"],
+    "given": { "2xy - 1": "correct ACCEPTED", "World War I, 1914-1918": "correct ACCEPTED" }
+  },
+  {
+    "name": "a word with hyphens in brackets is not a subtraction",
+    "answers": ["Combien y en (a-t-il) ici", "Send an (e-mail) with the (x-ray)"],
+    "given": {
+      "Combien y en a-t-il ici": "correct ACCEPTED", "Send an e-mail with the x-ray": "correct ACCEPTED"
+    }
+  },
+  { "name": "but letters one by one are", "answers": ["so (a-b-c) is"], "given": { "so a-b-c is": "incorrect DIFFERENT" } },
+  {
+    "name": "a course that teaches a language with another decimal sign",
+    "course": { "language": "en", "teaches": "de" },
+    "answers": ["1.500 €"],
+    "given": { "1.5 €": "incorrect DIFFERENT", "1.500 €": "correct ACCEPTED" }
+  },
+  {
+    "name": "nor does it say anything of a number with its unit",
+    "kind": "number",
+    "unit": "€",
+    "course": { "language": "en", "teaches": "de" },
+    "answers": ["1.500"],
+    "given": { "1500": "incorrect DIFFERENT", "1,5": "incorrect DIFFERENT", "1.500": "correct ACCEPTED" }
+  },
+  {
+    "name": "the same in Turkish",
+    "kind": "number",
+    "unit": "TL",
+    "course": { "language": "en", "teaches": "tr" },
+    "answers": ["1.500"],
+    "given": { "1.5": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "the same in Vietnamese",
+    "course": { "language": "en", "teaches": "vi" },
+    "answers": ["100.000 ₫"],
+    "given": { "100000 ₫": "incorrect DIFFERENT", "100 ₫": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "there the thousands have to be written as in the answer",
+    "course": { "language": "en", "teaches": "de" },
+    "answers": ["1,500"],
+    "given": { "1500": "incorrect DIFFERENT", "1,500": "correct ACCEPTED" }
+  },
+  {
+    "name": "nor if only one of the two languages has a sign",
+    "course": { "language": "en", "teaches": "es" },
+    "answers": ["1,500 people"],
+    "given": { "1500 people": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "if both write them in the same way the language says it",
+    "course": { "language": "en", "teaches": "ja" },
+    "answers": ["1500"],
+    "given": { "1,500": "correct ACCEPTED", "1.500": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "the charge of an ion of three letters",
+    "answers": ["ClO-"],
+    "given": { "ClO": "partial HYPHEN", "ClO-": "correct ACCEPTED" }
+  },
+  {
+    "name": "and of other long ions",
+    "answers": ["SCN-", "CH3COO-", "HCOO-"],
+    "given": {
+      "SCN": "partial HYPHEN", "CH3COO": "partial HYPHEN", "HCOO": "partial HYPHEN", "hcoo-": "correct ACCEPTED"
+    }
+  },
+  { "name": "with its real sign", "answers": ["HCOO⁻"], "given": { "HCOO": "partial HYPHEN" } },
+  {
+    "name": "a word in capital letters can lack its last hyphen",
+    "answers": ["NATO-", "USB-"],
+    "given": { "NATO": "partial HYPHEN", "usb": "partial HYPHEN" }
+  },
+  {
+    "name": "a hyphen that is not asked for after a word in capital letters",
+    "answers": ["ClO"],
+    "given": { "ClO-": "partial HYPHEN" }
+  },
+  {
+    "name": "a month that is one letter from another is a typing error for the engine",
+    "course": { "language": "es" },
+    "answers": ["14 de julio de 1789"],
+    "given": { "14 de junio de 1789": "partial TYPO", "14 de juilo de 1789": "partial TYPO" }
+  },
+  {
+    "name": "unless the author says that it is easily confused",
+    "course": { "language": "es" },
+    "confusables": [{ "value": "14 de junio de 1789", "meaning": "Another day" }],
+    "answers": ["14 de julio de 1789"],
+    "given": { "14 de junio de 1789": "incorrect CONFUSABLE", "14 de juilo de 1789": "partial TYPO" }
+  },
+  {
+    "name": "or the course uses both",
+    "course": {
+      "language": "es",
+      "readings": [{ "id": "r", "title": "R", "passages": [{ "id": "1", "text": "Llegó en junio." }] }]
+    },
+    "answers": ["julio"],
+    "given": { "junio": "incorrect ANOTHER_WORD" }
+  },
+  {
+    "name": "other words one letter apart",
+    "answers": ["18 de julho", "noroeste", "sureste", "sesenta días"],
+    "given": {
+      "18 de junho": "partial TYPO", "noreste": "partial TYPO", "noroste": "partial TYPO", "suroeste": "partial TYPO",
+      "setenta días": "partial TYPO"
+    }
+  },
+  {
+    "name": "a Roman numeral with its ordinal ending is a number",
+    "course": { "language": "fr" },
+    "answers": ["XVIIIe siècle"],
+    "given": { "XVIIe siècle": "incorrect DIFFERENT", "XVIIIe siècle": "correct ACCEPTED" }
+  },
+  {
+    "name": "also with the ending raised",
+    "course": { "language": "fr" },
+    "answers": ["XVIIᵉ siècle"],
+    "given": { "XVIIIe siècle": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "also with a longer ending",
+    "course": { "language": "fr" },
+    "answers": ["XVIIème siècle"],
+    "given": { "XVIIIème siècle": "incorrect DIFFERENT" }
+  },
+  { "name": "also in English", "answers": ["XVIIIth century"], "given": { "XVIIth century": "incorrect DIFFERENT" } },
+  {
+    "name": "a word that starts like a numeral can have a typing error",
+    "course": { "language": "fr" },
+    "answers": ["mille"],
+    "given": { "millle": "partial TYPO" }
+  },
+  {
+    "name": "a unit can be typed with u for mu",
+    "kind": "number",
+    "unit": "µg",
+    "answers": ["25"],
+    "given": { "25 ug": "correct ACCEPTED", "25 mg": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "also in micrometres",
+    "kind": "number",
+    "unit": "µm",
+    "answers": ["40"],
+    "given": { "40 um": "correct ACCEPTED", "40 μm": "correct ACCEPTED" }
+  },
+  {
+    "name": "a unit that is mu alone accepts u",
+    "kind": "number",
+    "unit": "µ",
+    "answers": ["5"],
+    "given": { "5 u": "correct ACCEPTED" }
+  },
+  {
+    "name": "a raised minus is a hyphen",
+    "kind": "number",
+    "unit": "m s⁻²",
+    "answers": ["9.8"],
+    "given": { "9.8 m s-2": "correct ACCEPTED", "9.8 ms-2": "correct ACCEPTED", "9.8 m s-1": "incorrect DIFFERENT", "9.8 m s2": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "and a raised digit is a digit",
+    "kind": "number",
+    "unit": "cm⁻¹",
+    "answers": ["1700"],
+    "given": { "1700 cm-1": "correct ACCEPTED" }
+  },
+  {
+    "name": "in a unit with several of them",
+    "kind": "number",
+    "unit": "J mol⁻¹ K⁻¹",
+    "answers": ["8.3"],
+    "given": { "8.3 J mol-1 K-1": "correct ACCEPTED" }
+  },
+  {
+    "name": "a negative power is not a positive one",
+    "kind": "number",
+    "unit": "m²",
+    "answers": ["5"],
+    "given": { "5 m-2": "incorrect DIFFERENT" }
+  },
+  { "name": "in a word a unit is typed as it is", "answers": ["25 µg"], "given": { "25 ug": "incorrect DIFFERENT" } },
+  {
+    "name": "the sharp of keyboards is a hash",
+    "answers": ["C♯"],
+    "given": { "C#": "correct ACCEPTED", "C sharp": "incorrect DIFFERENT", "C": "incorrect DIFFERENT", "Cb": "incorrect DIFFERENT" }
+  },
+  { "name": "also with more words", "answers": ["F♯ minor"], "given": { "F# minor": "correct ACCEPTED" } },
+  { "name": "and the other way round", "answers": ["F#m"], "given": { "F♯m": "correct ACCEPTED" } },
+  { "name": "the flat of keyboards is a b", "answers": ["E♭ major"], "given": { "Eb major": "correct ACCEPTED" } },
+  { "name": "which is also a capital letter", "answers": ["A♭"], "given": { "AB": "correct ACCEPTED" } },
+  {
+    "name": "so B flat is two of them",
+    "answers": ["B♭"],
+    "given": { "Bb": "correct ACCEPTED", "BB": "correct ACCEPTED", "B": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "the product of two letters can be typed in several ways",
+    "answers": ["F = m·a"],
+    "given": { "F = m*a": "correct ACCEPTED", "F = m × a": "correct ACCEPTED", "F = m x a": "correct ACCEPTED", "F = m a": "correct ACCEPTED", "F = ma": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "also with a times sign",
+    "answers": ["V = I × R"],
+    "given": { "V = I x R": "correct ACCEPTED", "V = I·R": "correct ACCEPTED", "V = IxR": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "an x can also be a letter",
+    "answers": ["y = a·x·b"],
+    "given": { "y = a x b": "correct ACCEPTED", "y = a b": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "but not where the author wrote it",
+    "answers": ["y = a x b"],
+    "given": { "y = a · b": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "a bracket counts as before with a product inside",
+    "answers": ["y = (a·b)²"],
+    "given": { "y = a×b²": "incorrect DIFFERENT", "y = (a × b)²": "correct ACCEPTED" }
+  },
+  {
+    "name": "between two numbers a space is not a product",
+    "answers": ["x = 2 × 3"],
+    "given": { "x = 2 x 3": "correct ACCEPTED", "x = 2 3": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "a Roman numeral typed with a Cyrillic keyboard",
+    "course": { "language": "ru" },
+    "answers": ["XX век"],
+    "given": { "ХХ век": "correct ACCEPTED", "XIX век": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "or written so by the author",
+    "course": { "language": "ru" },
+    "answers": ["ХХ век"],
+    "given": { "XX век": "correct ACCEPTED" }
+  },
+  {
+    "name": "also in Ukrainian",
+    "course": { "language": "uk" },
+    "answers": ["XIX століття", "XVII століття"],
+    "given": { "ХІХ століття": "correct ACCEPTED", "ХVІІ століття": "correct ACCEPTED" }
+  },
+  {
+    "name": "a word that is not a numeral stays as it is",
+    "course": { "language": "uk" },
+    "answers": ["CO2", "мім"],
+    "given": { "СО2": "incorrect DIFFERENT", "mim": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "and so does a single letter",
+    "course": { "language": "ru" },
+    "answers": ["с"],
+    "given": { "c": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "an isotope can be typed with plain digits",
+    "answers": ["¹⁴C"],
+    "given": { "14C": "correct ACCEPTED", "^14C": "correct ACCEPTED", "C14": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "with two or three",
+    "answers": ["²³⁵U", "¹³¹I"],
+    "given": { "235U": "correct ACCEPTED", "131I": "correct ACCEPTED" }
+  },
+  {
+    "name": "so two atoms are the same as deuterium",
+    "answers": ["²H"],
+    "given": { "2H": "correct ACCEPTED", "2 H": "correct ACCEPTED" }
+  },
+  { "name": "and the other way round", "answers": ["2H"], "given": { "²H": "correct ACCEPTED" } },
+  {
+    "name": "but a mass number cannot be left out",
+    "answers": ["¹H", "³He"],
+    "given": { "H": "incorrect DIFFERENT", "3He": "correct ACCEPTED" }
+  },
+  {
+    "name": "a power is still not a number",
+    "answers": ["10²³", "E = mc²"],
+    "given": { "1023": "incorrect DIFFERENT", "E = mc2": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "a dot in a formula is a sign, so its brackets count",
+    "answers": ["X = 1/(2·π·f·C)"],
+    "given": {
+      "X = 1/2·π·f·C": "incorrect DIFFERENT",
+      "X = 1/(2 × π × f × C)": "correct ACCEPTED",
+      "X = 1/(2 π f C)": "correct ACCEPTED"
+    }
+  },
+  { "name": "also with two letters", "answers": ["A = (b·h)/2"], "given": { "A = b·h/2": "incorrect DIFFERENT" } },
+  {
+    "name": "an x that the author wrote is the letter",
+    "answers": ["z = k x y"],
+    "given": { "z = k y": "incorrect DIFFERENT", "z = k x y": "correct ACCEPTED", "z = k·x·y": "correct ACCEPTED" }
+  },
+  { "name": "so it is not the sign", "answers": ["A = b x h"], "given": { "A = b × h": "incorrect DIFFERENT" } },
+  {
+    "name": "a number and a letter are a product too",
+    "answers": ["A = 2·π·r"],
+    "given": {
+      "A = 2 π r": "correct ACCEPTED",
+      "A = 2 × π × r": "correct ACCEPTED",
+      "A = 2*π*r": "correct ACCEPTED",
+      "A = 2 x π x r": "correct ACCEPTED",
+      "A = 2πr": "incorrect DIFFERENT"
+    }
+  },
+  {
+    "name": "and a number and a bracket",
+    "answers": ["y = 2·(a + b)"],
+    "given": { "y = 2 (a + b)": "correct ACCEPTED", "y = 2 × (a + b)": "correct ACCEPTED" }
+  },
+  { "name": "two numbers are not", "answers": ["x = 2·3"], "given": { "x = 2 3": "incorrect DIFFERENT" } },
+  { "name": "the bracket of a function says nothing", "answers": ["y = f(x)"], "given": { "y = f x": "correct ACCEPTED" } },
+  {
+    "name": "many type the product with a period",
+    "answers": ["F = m·a"],
+    "given": { "F = m.a": "correct ACCEPTED", "F = m . a": "correct ACCEPTED", "F = m·a.": "correct ACCEPTED" }
+  },
+  { "name": "also with a number", "answers": ["A = 2·π·r"], "given": { "A = 2.π.r": "correct ACCEPTED" } },
+  { "name": "and with capital letters", "answers": ["V = I·R"], "given": { "V = I.R": "correct ACCEPTED" } },
+  {
+    "name": "a period keeps a bracket as the dot does",
+    "answers": ["y = k/(a·b)"],
+    "given": { "y = k/(a.b)": "correct ACCEPTED", "y = k/a.b": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "the author can type it so too",
+    "answers": ["F = m.a"],
+    "given": { "F = m·a": "correct ACCEPTED", "F = m × a": "correct ACCEPTED" }
+  },
+  { "name": "between two numbers it is a decimal sign", "answers": ["x = 2·3"], "given": { "x = 2.3": "incorrect DIFFERENT" } },
+  { "name": "and elsewhere that of an abbreviation", "answers": ["at 9 a.m."], "given": { "at 9 am": "correct ACCEPTED" } },
+  {
+    "name": "a factor can be a word, if the other is not",
+    "answers": ["Q = m·c·ΔT"],
+    "given": { "Q = m.c.ΔT": "correct ACCEPTED", "Q = m c ΔT": "correct ACCEPTED", "Q = m × c × ΔT": "correct ACCEPTED" }
+  },
+  {
+    "name": "also the name of a function",
+    "answers": ["W = F·d·cos(θ)"],
+    "given": { "W = F.d.cos(θ)": "correct ACCEPTED", "W = F x d x cos(θ)": "correct ACCEPTED" }
+  },
+  { "name": "or a root sign", "answers": ["T = 2·π·√(L/g)"], "given": { "T = 2 × π × √(L/g)": "correct ACCEPTED" } },
+  {
+    "name": "the word can go first",
+    "answers": ["X = 1/(Δt·v)"],
+    "given": { "X = 1/(Δt × v)": "correct ACCEPTED", "X = 1/Δt·v": "incorrect DIFFERENT" }
+  },
+  { "name": "two words are not a product", "answers": ["G = ΔH·ΔS"], "given": { "G = ΔH × ΔS": "incorrect DIFFERENT" } },
+  {
+    "name": "so a word with a raised dot stays one",
+    "answers": ["col·legi = escola"],
+    "given": { "col·legi = escola": "correct ACCEPTED", "col × legi = escola": "incorrect DIFFERENT" }
   }
 ]

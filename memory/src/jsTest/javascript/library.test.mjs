@@ -176,7 +176,10 @@ test('an app can say how busy each day is, and have its own items and its own mo
   const findItem = (item) => (item === 'mine' ? { section: null, isRetired: false } : undefined);
   const calendar = StudyCalendar.of(StudyHistory.of('s'), 'c', course, { findItem });
   assert.equal(JSON.parse(calendar.eventFor(answer('mine', 100), at(100))).due, 104);
-  assert.equal(JSON.parse(calendar.eventFor(answer('theirs', 100), at(100))).due, undefined);
+  assert.throws(() => calendar.eventFor(answer('theirs', 100), at(100)), /This course has no item "theirs"/);
+  // The sections are those of the course, also with items of the app.
+  const target = { kind: 'setting', name: 'targetRetention', value: 0.9, section: 'x' };
+  assert.throws(() => calendar.eventFor(target, at(100)), /This course has no section "x"/);
 
   const fsrs = new PlainFsrs6();
   const model = { name: 'weekly', interval: () => 7 };
@@ -282,6 +285,35 @@ test('a slip in a fact is an error that says where it is', () => {
   assert.throws(() => StudyHistory.of('s').eventFor(answer('a', 1), at(1)), /goes in the log of a course/);
 });
 
+test('a setting with `undefined` is not one that is left out', () => {
+  const { history, calendar, record } = open();
+  const target = { kind: 'setting', name: 'targetRetention', value: 0.9 };
+  record(target, at(100));
+  const unset = '"value" is undefined. To go back to the default, leave it out';
+  assert.throws(() => record({ ...target, value: undefined }, at(100)), { message: unset });
+  const whole = '"section" is undefined. For the whole course, leave it out';
+  assert.throws(() => record({ ...target, section: undefined }, at(100)), { message: whole });
+  const minutes = { kind: 'setting', name: 'dailyMinutes', value: undefined };
+  assert.throws(() => history.eventFor(minutes, at(100)), { message: unset });
+  assert.equal(calendar.targetRetentionOf(null), 0.9);
+  // Left out, it goes back to the default. In what is not a setting, `undefined` is as good as nothing.
+  record({ kind: 'setting', name: 'targetRetention' }, at(100));
+  assert.equal(calendar.targetRetentionOf(null), 0.85);
+  record({ ...answer('a', 100), milliseconds: undefined }, at(100));
+});
+
+test('a day that is not a whole number is an error, and not a day without reviews', () => {
+  const { calendar } = open(answer('a', 100));
+  const says = { message: 'The day must be a whole number, such as the one that studyDay gives' };
+  for (const wrong of [() => 104, '104', 104.5, NaN, Infinity, null, undefined]) {
+    assert.throws(() => calendar.dueOn(wrong), says);
+    assert.throws(() => calendar.recallOn(wrong, 'a'), says);
+  }
+  assert.equal(calendar.dueOn(104).length, 1);
+  assert.equal(calendar.recallOn(100, 'a'), 1);
+  assert.deepEqual(calendar.dueOn(-1), []);
+});
+
 test('what is easy to write another way is understood', () => {
   const { calendar, record, lines } = open(answer('a', 100, 'incorrect'));
   record({ kind: 'amendment', item: 'a', answer: referenceTo(lines[0]), result: 'correct' }, at(101));
@@ -294,6 +326,17 @@ test('what is easy to write another way is understood', () => {
   assert.equal(line.response, 'pain \ufffd');
   const strange = 'A\\ud83e, "\\\\" and 🥐';
   assert.equal(JSON.parse(record({ ...answer('b', 102), response: strange })).response, strange);
+});
+
+test('a number on its own is not rounded in what can hold anything', () => {
+  const { history, record } = open(answer('a', 100));
+  const tiny = 0.0000001;
+  const line = JSON.parse(record({ ...answer('b', 101), response: tiny, inputs: tiny, extra: tiny }, at(101)));
+  assert.deepEqual([line.response, line.inputs, line.extra], [tiny, tiny, tiny]);
+  const written = (name, value) => JSON.parse(history.eventFor({ kind: 'setting', name, value }, at(101))).value;
+  assert.equal(written('app.weight', tiny), tiny);
+  // Those of the engine are still rounded, whole numbers too.
+  assert.equal(written('dailyMinutes', 0.1 * 3 * 100), 30);
 });
 
 test('what is due, what is in a section, and the version of the course', () => {
@@ -362,7 +405,7 @@ test('the example of the README works', () => run(examplesOf('README.md')[1], (s
 }));
 
 test('the examples of how to use the library work, one after another', () => {
-  run(examplesOf('docs/using-the-library.md').join('\n'), (start) => {
+  run(examplesOf('docs/using-the-library.md').join('\n'), (start, folder) => {
     const [
       graded, less, least, same, state, due, history, appealed, again, plugIns, changed, study, contents, backup,
       snapshot,
@@ -379,6 +422,7 @@ test('the examples of how to use the library work, one after another', () => {
     assert.equal(changed, '0 dates have changed');
     assert.match(contents, /^false \[/);
     assert.match(backup, /^0 \[ 'backup.jsonl' \]/);
+    assert.deepEqual(readdirSync(folder).filter((name) => name.startsWith('backup')), ['backup.jsonl']);
     assert.equal(snapshot, 'false 0');
   });
 });
@@ -447,7 +491,7 @@ test('an app that follows the guide opens what it had, whole and from a snapshot
   const right = (item) => `save(name, [calendar.eventFor({
     ...answer, item: '${item}', exercise: '${item}-1', result: 'easy' }, now())]);\n`;
   const start = [...blocks, right('a1.s1.text'), 'writeQuick();', right('a1.s1.vesting'), show].join('\n');
-  run(start, (step) => {
+  run(start, (step, folder) => {
     const shown = (text) => JSON.parse(text.split('NOW ')[1]);
     const [isWhole, target, states] = shown(step());
     assert.deepEqual([isWhole, target, states.map(([item]) => item)], [true, 0.9, ['a1.s1.text', 'a1.s1.vesting']]);
@@ -479,5 +523,55 @@ test('an app that follows the guide opens what it had, whole and from a snapshot
       console.log(merge(ProgressSource.fromFile(text)));
     }`;
     assert.match(step(opening + grading + recording + merging + cut), /null\n0\n/);
+
+    // In the shared folder there is a file that is still arriving, one of another study and one that is right.
+    const [sharing] = blocks.find((block) => block.includes('function share')).split('\nshare();');
+    const arrive = `
+      const fileOf = (study, item) => {
+        const theirs = StudyHistory.of(study);
+        const moment = { time: Date.now(), device: 'd-9b20' };
+        theirs.add(name, [calendar.eventFor({ ...answer, item, exercise: item + '-1' }, moment)]);
+        return theirs.write('d-9b20', Date.now());
+      };
+      mkdirSync('shared/d-9b20', { recursive: true });
+      writeFileSync('shared/d-9b20/cut.jsonl', fileOf(study, 'a1.s2.age').slice(0, -40));
+      writeFileSync('shared/d-9b20/other.jsonl', fileOf('s-02be11', 'a1.s2.age'));
+      writeFileSync('shared/d-9b20/right.jsonl', fileOf(study, 'a1.s1.houses'));
+      console.log('LEFT', JSON.stringify(share().map(({ file, why }) => [file.slice(7), why]).sort()));\n`;
+    rmSync(join(folder, 'shared'), { recursive: true });
+    const sharedOut = step(opening + grading + recording + merging + sharing + arrive + show);
+    assert.deepEqual(JSON.parse(sharedOut.match(/LEFT (.*)/)[1]), [
+      ['cut.jsonl', 'not whole'], ['other.jsonl', 'another study'],
+    ]);
+    const known = shown(sharedOut);
+    assert.deepEqual(known[2].map(([item]) => item), ['a1.s1.houses', 'a1.s1.text', 'a1.s1.vesting']);
+    const ofCourse = Buffer.from('us-constitution-congress').toString('hex');
+    assert.ok(readdirSync(join(folder, 'shared', 'd-41c8')).some((file) => file.startsWith(ofCourse)));
+
+    // Another window saves something that this one has not read, so this one writes no snapshot.
+    const behind = `({ history, calendar } = openQuick());
+      writeQuick();
+      const before = readFileSync('snapshot.txt', 'utf8');
+      save(name, [calendar.eventFor(answer, now())]);
+      appendFileSync(pathOf(name), '\\n' + calendar.eventFor(answer, now()) + '\\n');
+      writeQuick();
+      console.log('KEPT', readFileSync('snapshot.txt', 'utf8') === before);\n`;
+    rmSync(join(folder, 'snapshot.txt'));
+    assert.match(step(opening + grading + recording + quick + behind), /KEPT true/);
+
+    // Everything is lost but a backup in which the header of a course is damaged.
+    const [restoring] = blocks.find((block) => block.includes('function restore')).split('\nrestore(');
+    const damage = `.replace('"course":"' + name + '"', '"course":"' + name)`;
+    const spoil = `writeFileSync('damaged.jsonl', history.write()${damage});
+      writeFileSync('alone.jsonl', history.writeLog(name)${damage});\n`;
+    const whole = shown(step(opening + spoil + show));
+    rmSync(join(folder, 'history'), { recursive: true });
+    const restore = `for (const path of ['damaged.jsonl', 'alone.jsonl']) {
+      restore(ProgressSource.fromFile(readFileSync(path, 'utf8')), (count) => (console.log('ASKED', count), name));
+    }\n`;
+    const restored = step(opening + grading + recording + restoring + restore + show);
+    assert.match(restored, /ASKED [1-9]\d*\nASKED [1-9]/);
+    assert.deepEqual(shown(restored), whole);
+    assert.deepEqual(shown(step(opening + show)), whole);
   });
 });

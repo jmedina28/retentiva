@@ -162,10 +162,17 @@ internal fun usualDecimalSign(language: String): Char? {
 
 /** How a course writes its numbers. It is looked at only once, and only if some number can be read in two ways. */
 @CourseInternal
-class CourseWritings(course: Course) {
+class CourseWritings(private val course: Course) {
     /** The sign that goes before the decimals in its texts or, if they do not say it, in its language. */
     val ownDecimalSign: Char? by lazy(LazyThreadSafetyMode.NONE) {
-        decimalSignIn(textsOf(course)) ?: course.language?.let(::usualDecimalSign)
+        decimalSignIn(textsOf(course)) ?: signOfLanguage()
+    }
+
+    /** The language is that of the explanations, and the answers can be in the one that the course teaches. */
+    private fun signOfLanguage(): Char? {
+        val sign = course.language?.let(::usualDecimalSign) ?: return null
+        val taught = course.teaches ?: return sign
+        return sign.takeIf { usualDecimalSign(taught) == sign }
     }
 
     /** The same in the answers that an exercise accepts, and whether what they say is how much. */

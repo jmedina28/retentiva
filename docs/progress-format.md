@@ -241,7 +241,8 @@ depend on the time zone of the device that converts.
 
 The order of a new event never goes above the largest that the format accepts. If it would, it is the largest, and the
 device and the time decide. No clock gives orders like that, so a file of another study that has any above the latest
-[time](#conventions) is not brought in: nothing could go after it, not even undoing it.
+[time](#conventions) is not brought in: nothing could go after it, not even undoing it. The same goes for the
+`through` and the `practiceThrough` of a baseline.
 
 ### References
 

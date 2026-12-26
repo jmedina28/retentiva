@@ -59,7 +59,7 @@ private enum class Column(vararg val titles: String) {
 /** A column, and its title as it was written. */
 private class Title(val column: Column, val written: String) {
     /** What comes after `extra`. */
-    val extraName: String get() = written.drop(Column.EXTRA.titles.first().length).trimStart(' ', ':', '.')
+    val extraName: String get() = written.drop(Column.EXTRA.titles.first().length).trimStart(' ', ':', '.', '-', '_')
 }
 
 private class Spreadsheet(textWithMark: String, private val fileName: String) {
@@ -385,6 +385,22 @@ private class Spreadsheet(textWithMark: String, private val fileName: String) {
     private val Row.identifier: String?
         get() = one(Column.ID) ?: one(Column.QUESTION)?.let(::identifierFrom)?.ifEmpty { null }
 
+    /** The cells that are asked for, or that say which question it is. */
+    private fun Row.askedCells(): List<String> =
+        listOf(Column.ID, Column.QUESTION, Column.ANSWER, Column.OTHER_ANSWER, Column.WRONG).flatMap { all(it) }
+
+    private val Row.hasLostLetters: Boolean get() = askedCells().any(::isOnlyQuestionMarks)
+
+    /** In a row or two, `??` can be what is meant. In more, the file was saved without its letters. */
+    private val isSavedWithoutLetters by lazy { rows.count { it.hasLostLetters } >= ROWS_THAT_TELL }
+
+    private fun isOnlyQuestionMarks(cell: String) = cell.length >= 2 && cell.all { it == '?' }
+
+    /** What a formula that did not work leaves in its cell, such as `#REF!`. */
+    private fun isErrorOfTheProgram(cell: String) = cell in NOT_AVAILABLE ||
+        cell.startsWith('#') && (cell.endsWith('!') || cell.endsWith('?')) &&
+        cell.none { it.isWhitespace() || it.isLowerCase() }
+
     /** The questions already read, and what they share. */
     private inner class Contents {
         val sections = textMap<Section>()
@@ -402,14 +418,22 @@ private class Spreadsheet(textWithMark: String, private val fileName: String) {
             val before = items.size
             read(row)
             if (items.size == before) {
-                broken += Broken(
-                    JsonObject(row.identifier?.let { mapOf("id" to JsonPrimitive(it)) }.orEmpty()),
-                    atRow(row.number),
-                )
+                // A lost identifier could be any of those that were published.
+                val id = row.identifier?.takeUnless(::isOnlyQuestionMarks)
+                broken += Broken(JsonObject(id?.let { mapOf("id" to JsonPrimitive(it)) }.orEmpty()), atRow(row.number))
             }
         }
 
         private fun read(row: Row) {
+            // Whatever else was said about the row would be wrong.
+            if (isSavedWithoutLetters && row.hasLostLetters) {
+                return report(
+                    ProblemKind.ROW,
+                    row.number,
+                    "It has a cell with only question marks: the spreadsheet program lost its letters when it saved " +
+                        "the file. Go back to the original and save it as \"CSV UTF-8\"",
+                )
+            }
             if (row.hasTitlesAgain) {
                 return report(
                     ProblemKind.ROW,
@@ -472,7 +496,9 @@ private class Spreadsheet(textWithMark: String, private val fileName: String) {
                 "Row $earlier already has the identifier \"$id\". Progress is tied to it, so each row needs its own"
             else
                 "Row $earlier has the same question, or one that differs only in accents, capital letters or " +
-                    "punctuation. Give each one its own identifier, in a column called \"id\""
+                    "punctuation. Say in the question what tells them apart, as in \"bank (of a river)\". If they " +
+                    "ask for the same thing, remove one. If the difference is only an accent, give each one its own " +
+                    "identifier, in a column called \"id\""
 
         /** `World > Europe` is a section inside another one. */
         private fun addSection(written: String): String? {
@@ -504,6 +530,14 @@ private class Spreadsheet(textWithMark: String, private val fileName: String) {
 
     fun read(): ReadResult {
         // If the columns are not understood, whatever was said about the rows would be wrong.
+        if (findings.isEmpty() && courseName.isBlank()) {
+            report(
+                ProblemKind.COLUMN,
+                null,
+                "The course has no name, and the name of the file gives none. " +
+                    "Add the setting \"name\" above the titles",
+            )
+        }
         if (findings.isEmpty() && courseId.isEmpty()) {
             report(
                 ProblemKind.COLUMN,
@@ -530,7 +564,8 @@ private class Spreadsheet(textWithMark: String, private val fileName: String) {
         )
         val places = mapOf("items" to contents.places, "exercises" to contents.places)
         val nameless = if ("id" in settings) null else Warning(WarningKind.NO_COURSE_IDENTIFIER, 1, 1) { emptyList() }
-        val warnings = listOfNotNull(longCells(), nameless, missingIdentifiers(contents.withoutIdentifier))
+        val warnings =
+            listOfNotNull(longCells(), lostText(), nameless, missingIdentifiers(contents.withoutIdentifier))
         val broken = mapOf("items" to contents.broken, "exercises" to contents.broken)
         return ReadResult(
             course, findings, places, broken, isIdentified = isUnderstood, isWhole = isUnderstood, mediaFiles = null,
@@ -545,6 +580,15 @@ private class Spreadsheet(textWithMark: String, private val fileName: String) {
                 Location(fileName, cell.row, ROW, null, "a cell with ${cell.lines} lines", listOf(ROW, cell.row))
             }
         }
+    }
+
+    private fun lostText(): Warning? {
+        val lost = rows.filter { row ->
+            val cells = row.askedCells()
+            // If they are already an error, nothing else is said about the row.
+            if (cells.any(::isOnlyQuestionMarks)) !isSavedWithoutLetters else cells.any(::isErrorOfTheProgram)
+        }.map { atRow(it.number) }
+        return if (lost.isEmpty()) null else Warning(WarningKind.LOST_TEXT, lost.size, rows.size) { locate(lost) }
     }
 
     private fun missingIdentifiers(places: List<Place>): Warning? =
@@ -637,6 +681,12 @@ private class Spreadsheet(textWithMark: String, private val fileName: String) {
         const val EXTRA = "extra"
         const val MOST_TYPOS = 2
         const val DEEPEST_SECTION = 20
+
+        /** With fewer rows of question marks, they may be what the author wrote. */
+        const val ROWS_THAT_TELL = 3
+
+        /** The errors of a spreadsheet program that do not end in `!` or `?`. */
+        val NOT_AVAILABLE = listOf("#N/A", "#N/D", "#NV")
 
         /** The column that each field of an exercise comes from, if it has another name. */
         val COLUMN_OF_FIELD = mapOf("prompt" to "question", "answers" to "answer", "options" to "wrong")

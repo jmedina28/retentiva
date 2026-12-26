@@ -7,6 +7,7 @@ package retentiva.grading
 import retentiva.course.Joint
 import retentiva.course.Piece
 import retentiva.course.PieceKind
+import retentiva.course.ROMAN_NUMERAL
 import retentiva.course.WrittenText
 
 /*
@@ -136,12 +137,12 @@ internal fun isTypo(one: Piece, other: Piece): Boolean {
     val (written, expected) = one.letters to other.letters
     return minOf(written.size, expected.size) >= SHORTEST_WITH_TYPO && isOneChange(written, expected) &&
         written.first() == expected.first() && written.last() == expected.last() &&
-        // XVII and XVIII are two numbers, and a digit is never forgiven.
+        // XVII and XVIII are two numbers, also with their ordinal ending, and a digit is never forgiven. Two that are
+        // one letter apart and end in the same letter have the same ending, so it is not compared.
         !(ROMAN_NUMERAL.matches(one.text) && ROMAN_NUMERAL.matches(other.text))
 }
 
 private const val SHORTEST_WITH_TYPO = 5
-private val ROMAN_NUMERAL = Regex("m{0,3}(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})")
 
 private fun isOneChange(one: List<String>, other: List<String>): Boolean {
     if (one.size !in other.size - 1..other.size + 1) return false

@@ -35,6 +35,10 @@ internal const val RAISED_SIGNS = "\u207A\u207B"
 
 internal fun isRaised(character: Char) = character in RAISED_DIGITS || character in RAISED_SIGNS
 
+/** What can follow the base of a power: `^`, or something raised. */
+internal fun isExponent(character: Char?) =
+    character != null && (character == '^' || isRaised(character) || character in RAISED_LETTERS)
+
 internal fun isPartOfWord(character: Char?) =
     character != null && character !in " '*" && character !in PUNCTUATION && character !in DASHES &&
         !isSymbol(character)
@@ -71,8 +75,22 @@ internal val FRACTIONS: Map<Char, String> = mapOf(
 /** What is typed instead of a character that keyboards do not have. */
 internal val TYPED: Map<Char, String> = FRACTIONS + mapOf(
     '≥' to ">=", '≤' to "<=", '⩾' to ">=", '⩽' to "<=", '→' to "->", '⇒' to "=>", '÷' to "/", '⋅' to "×",
-    '↔' to "<->", 'ᵒ' to "°", '\u2033' to "''",
+    '↔' to "<->", 'ᵒ' to "°", '\u2033' to "''", '♯' to "#", '♭' to "b",
 )
+
+/** A Roman numeral in small letters. The long ending goes first: JavaScript does not go back for it. */
+@CourseInternal
+val ROMAN_NUMERAL: Regex = Regex("m{0,3}(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})(e\u0300?me|e|th)?")
+
+/** The letters of a Cyrillic keyboard that look like those of a Roman numeral. */
+private val AS_IN_LATIN = mapOf('х' to 'x', 'і' to 'i', 'с' to 'c', 'м' to 'm')
+
+/** `ХХ` typed with those is `XX`. A letter on its own can be a word, as the Russian `с`, so it stays. */
+internal fun inLatinIfNumeral(word: String): String {
+    if (word.length < 2 || word.none { it in AS_IN_LATIN }) return word
+    val latin = word.map { AS_IN_LATIN[it] ?: it }.joinToString("")
+    return if (ROMAN_NUMERAL.matches(latin)) latin else word
+}
 
 internal val RAISED_LETTERS: Map<Char, Char> = "ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿᵖʳˢᵗᵘᵛʷˣʸᶻ".zip("abcdefghijklmnprstuvwxyz").toMap()
 

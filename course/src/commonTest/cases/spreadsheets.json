@@ -63,7 +63,15 @@
   { "name": "a long question ends in a checksum", "sheet": "question;answer\nWhich body of the Government has the sole power to try all impeachments?;The Senate\n", "items": ["which-body-of-the-government-has-the-sole-power-79aaa9b3"], "answers": ["The Senate"] },
   { "name": "letters of other alphabets are kept", "sheet": "question;answer\n海;sea\nС мягким знаком;with a soft sign\n10²;100\n", "items": ["海", "с-мягким-знаком", "10²"], "answers": ["sea", "with a soft sign", "100"] },
 
-  { "name": "the same question twice", "sheet": "question;answer\nbank;banque\nBank;rive\n", "problems": ["REPEATED_ID row 3"], "says": "Row 2 has the same question" },
+  { "name": "letters lost in three rows are an error in each, before anything else is said", "sheet": "id;question;answer\n??;one;1\n??;two;2;extra\n??;;3\nfour;four;4\n", "problems": ["ROW row 2", "ROW row 3", "ROW row 4"], "says": "It has a cell with only question marks: the spreadsheet program lost its letters when it saved the file. Go back to the original and save it as \"CSV UTF-8\"", "warnings": ["NO_COURSE_IDENTIFIER 1/1", "SINGLE_EXERCISE 1/1"] },
+  { "name": "in the question, the answer, the other answer and the wrong options too", "sheet": "question;answer;other answer;wrong\n???;1;;\nb;??;;\nc;3;????;\nd;4;;??\n", "problems": ["ROW row 2", "ROW row 3", "ROW row 4", "ROW row 5"] },
+  { "name": "in one or two rows it can be right, and it is a warning", "sheet": "id:;x\nid;question;answer\na;Null coalescing in C#?;??\nb;??;two\n", "problems": [], "warnings": ["LOST_TEXT 2/2 row 3 row 4", "SINGLE_EXERCISE 2/2"] },
+  { "name": "one question mark, or something more than question marks, loses nothing", "sheet": "id:;x\nid;question;answer;explanation;other answer\na;one;?;??;\nb;two;??x;;\nc;three;?? ??;;\nd;four;?;??;\n", "problems": [], "warnings": ["SINGLE_EXERCISE 4/4"] },
+  { "name": "errors of the spreadsheet program", "sheet": "id:;x\nid;question;answer;wrong\na;one;#N/A;\nb;two;#N/D;\nc;three;#NV;\nd;four;#NAME?;\ne;five;#REF!;\nf;six;#¿NOMBRE?;\ng;seven;7;#DIV/0!\n", "problems": [], "warnings": ["LOST_TEXT 7/7 row 3 row 4 row 5 row 6 row 7 row 8 row 9", "SINGLE_EXERCISE 7/7"] },
+  { "name": "what only looks like an error of the spreadsheet program", "sheet": "id:;x\nid;question;answer\na;one;#hashtag!\nb;two;# 1!\nc;three;#1\nd;four;C#?\ne;five;#N/B\n", "problems": [], "warnings": ["SINGLE_EXERCISE 5/5"] },
+  { "name": "an error of the program is still a warning when letters were lost in other rows", "sheet": "id:;x\nid;question;answer\na;??;#REF!\nb;??;2\nc;??;3\nd;four;#REF!\n", "problems": ["ROW row 3", "ROW row 4", "ROW row 5"], "warnings": ["LOST_TEXT 1/4 row 6", "SINGLE_EXERCISE 1/1"] },
+
+  { "name": "the same question twice", "sheet": "question;answer\nbank;banque\nBank;rive\n", "problems": ["REPEATED_ID row 3"], "says": "Row 2 has the same question, or one that differs only in accents, capital letters or punctuation. Say in the question what tells them apart, as in \"bank (of a river)\". If they ask for the same thing, remove one. If the difference is only an accent, give each one its own identifier, in a column called \"id\"" },
   { "name": "two questions that differ only in an accent", "sheet": "question;answer\nou;or\noù;where\n", "problems": ["REPEATED_ID row 3"], "says": "differs only in accents" },
   { "name": "a question without letters or digits", "sheet": "question;answer\n¿…?;and\n", "problems": ["ROW row 2"], "says": "Give it one" },
   { "name": "with an identifier it is accepted", "sheet": "id;question;answer\nand;…;and\n", "items": ["and"], "answers": ["and"] },
@@ -148,5 +156,11 @@
   { "name": "with an identifier it can be a question", "sheet": "id,question,answer\nw1,question,answer\n", "items": ["w1"], "answers": ["answer"] },
   { "name": "questions with a number are not titles", "sheet": "Question 1,Answer 1\nQuestion 2,Answer 2\nQuestion 3,Answer 3\n", "items": ["question-1", "question-2", "question-3"], "answers": ["Answer 1", "Answer 2", "Answer 3"] },
   { "name": "a column that cannot be repeated has no number", "sheet": "question;answer 1;answer 2\none;1;x\n", "problems": ["COLUMN row 1", "COLUMN row 1", "COLUMN row 1"], "says": "unknown title, \"answer 1\"" },
-  { "name": "lines that end in a carriage return alone", "sheet": "\"To be, or not to be\",Hamlet; act 3\rCall me Ishmael,Moby Dick\r", "items": ["to-be-or-not-to-be", "call-me-ishmael"], "answers": ["Hamlet; act 3", "Moby Dick"] }
+  { "name": "lines that end in a carriage return alone", "sheet": "\"To be, or not to be\",Hamlet; act 3\rCall me Ishmael,Moby Dick\r", "items": ["to-be-or-not-to-be", "call-me-ishmael"], "answers": ["Hamlet; act 3", "Moby Dick"] },
+
+  { "name": "a file without a name gives none to the course", "file": ".csv", "sheet": "question;answer\none;1\n", "problems": ["COLUMN"], "says": "Add the setting \"name\" above the titles" },
+  { "name": "an identifier is not a name", "file": ".csv", "sheet": "id:;x\nquestion;answer\none;1\n", "problems": ["COLUMN"], "says": "Add the setting \"name\" above the titles" },
+  { "name": "the setting is enough for a file without a name", "file": ".csv", "sheet": "name:;X\nquestion;answer\none;1\n", "items": ["one"] },
+  { "name": "a dash or an underscore after extra is not part of the name", "sheet": "question;answer;extra-page;extra_line\none;1;12;3\n", "extra": { "page": "12", "line": "3" } },
+  { "name": "a column that is extra and a dash has no name", "sheet": "question;answer;extra-\none;1;x\n", "problems": ["COLUMN row 1"], "says": "needs a name after it" }
 ]

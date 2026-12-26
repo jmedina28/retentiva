@@ -157,7 +157,7 @@ private class Comparison(private val result: ReadResult, private val before: Cou
         // If a change could not be understood, it may be the one that is missing.
         if (!result.isWhole || !result.broken["changes"].isNullOrEmpty()) return
         val published = before.readings.orEmpty().associateByText { it.id }
-        val recorded = now.changes.orEmpty().filter(::isLater).flatMap { change ->
+        val recorded = now.changes.orEmpty().filter { isLater(it, before) }.flatMap { change ->
             change.passages.map { keyOf(change.reading, it.id, it.before) }
         }.toTextSet()
         now.readings.orEmpty().forEachIndexed { n, reading ->
@@ -172,9 +172,6 @@ private class Comparison(private val result: ReadResult, private val before: Cou
             }
         }
     }
-
-    /** A change that is not later than the published version cannot be about something that came after it. */
-    private fun isLater(change: Change) = before.version == null || change.since > before.version
 
     private fun whyUnrecorded(old: Passage, isGone: Boolean): String {
         val what = if (isGone) "The passage \"${old.id}\" is gone" else "The text is different"
@@ -191,8 +188,8 @@ private class Comparison(private val result: ReadResult, private val before: Cou
             val place = result.place("changes", n)
             val old = published[change.id]
             if (old == null) {
-                checkEffect(change, place, oldTexts[change.reading].orEmpty(), newTexts[change.reading].orEmpty())
-                if (!isLater(change)) report(ProblemKind.VERSION, place + "since", whyTooEarly(change))
+                checkEffect(change, place, oldTexts[change.reading].orEmpty(), newTexts[change.reading])
+                if (!isLater(change, before)) report(ProblemKind.VERSION, place + "since", whyTooEarly(change))
             } else if (old != change) {
                 val message = "This change was already published, and now it says something else. " +
                     "Leave it as it was and add another one"
@@ -212,8 +209,9 @@ private class Comparison(private val result: ReadResult, private val before: Cou
         }
 
     /** A revision makes past answers stop counting, so one that is there by mistake does harm. */
-    private fun checkEffect(change: Change, place: Place, old: Map<String, String>, new: Map<String, String>) {
-        if (new.isEmpty()) return
+    private fun checkEffect(change: Change, place: Place, old: Map<String, String>, new: Map<String, String>?) {
+        // A reading that is gone has already been reported, and once is enough.
+        if (new == null) return
         change.passages.forEachIndexed { m, passage ->
             val own = place + listOf("passages", m, "id")
             if (passage.id !in old && passage.id !in new) {
@@ -242,6 +240,10 @@ private class Comparison(private val result: ReadResult, private val before: Cou
         report(ProblemKind.VERSION, atTop("version"), message)
     }
 }
+
+/** A change that is not later than the published version cannot be about something that came after it. */
+private fun isLater(change: Change, published: Course) =
+    published.version == null || change.since > published.version
 
 private const val EVERY_ANSWER_SAYS_IT =
     "Every answer records the version that it was given with, so a new one is needed"
@@ -412,6 +414,75 @@ internal fun findMovedParts(result: ReadResult, published: Course): Warning? {
     }
 }
 
+/**
+ * What an author can forget after a revision, about the exercises that quote a revised passage: to read their answers
+ * again, and not only to copy the new quotation, and to say that their items come from it.
+ */
+internal fun findForgotten(result: ReadResult, published: Course): List<Warning> {
+    val now = result.understood
+    if (now.id != published.id) return emptyList()
+    val revised = now.changes.orEmpty()
+        .filter { it.kind == ChangeKind.REVISION && isLater(it, published) }
+        .flatMap { change -> change.passages.map { keyOf(change.reading, it.id) } }
+        .toTextSet()
+    fun isRevised(citation: Citation) = keyOf(citation.reading, citation.passage) in revised
+
+    val items = now.items.associateByText { it.id }
+    val quoting = now.exercises.withIndex().filter { (_, one) ->
+        one.retired != true && items[one.item]?.retired != true && one.allCitations().any(::isRevised)
+    }
+    val before = published.exercises.associateByText { it.id }
+    val onlyQuoted = quoting.mapNotNull { (n, exercise) ->
+        before[exercise.id]
+            ?.let { onlyTheQuotation(exercise, it, result.place("exercises", n), ::isRevised) }
+            ?.takeIf { it.isNotEmpty() }
+    }
+    val publishedItems = published.items.map { it.id }.toTextSet()
+    val listed = now.items.flatMap { item -> item.passages.orEmpty().map { keyOf(item.id, it) } }.toTextSet()
+    val notFrom = quoting.filter { (_, exercise) ->
+        val item = items[exercise.item]?.takeIf { it.id in publishedItems } ?: return@filter false
+        exercise.allCitations().any {
+            val comesFromIt = item.reading == it.reading &&
+                (item.comesFromTheWholeReading || keyOf(item.id, it.passage) in listed)
+            (it.role == null || it.role == Role.SUPPORTS) && isRevised(it) && !comesFromIt
+        }
+    }
+
+    fun warning(kind: WarningKind, places: List<List<Place>>) =
+        if (places.isEmpty()) null
+        else Warning(kind, places.size, quoting.size) { result.locate(places.flatten()) }
+    return listOfNotNull(
+        warning(WarningKind.ONLY_QUOTATION_CHANGED, onlyQuoted),
+        warning(WarningKind.NOT_FROM_THE_REVISED, notFrom.map { listOf(result.place("exercises", it.index)) }),
+    )
+}
+
+/** Its own citations and those of the questions of its set. */
+private fun Exercise.allCitations(): List<Citation> =
+    citations.orEmpty() + (task as? Task.QuestionSet)?.questions.orEmpty().flatMap { it.citations.orEmpty() }
+
+/** Where nothing but the quotation of a revised passage is new: in the exercise, or in questions of its set. */
+private fun onlyTheQuotation(
+    now: Exercise, before: Exercise, place: Place, isRevised: (Citation) -> Boolean,
+): List<Place> {
+    fun isOnly(task: Task, citations: List<Citation>?, published: List<Citation>?, isTheRestTheSame: Boolean): Boolean {
+        // Without an answer of its own, what is asked for is the quotation, and that one is already the new one.
+        if (task is Task.SelfAssessed && task.answer == null) return false
+        return isTheRestTheSame && citations != published &&
+            citations.orEmpty().any { it.role != Role.CONTEXT && isRevised(it) }
+    }
+
+    val isTheRestTheSame = now.copy(citations = null) == before.copy(citations = null)
+    val own = isOnly(now.task, now.citations, before.citations, isTheRestTheSame)
+    val published = (before.task as? Task.QuestionSet)?.questions.orEmpty().associateByText { it.id }
+    val questions = (now.task as? Task.QuestionSet)?.questions.orEmpty().withIndex().filter { (_, one) ->
+        val old = published[one.id]
+        old != null &&
+            isOnly(one.task, one.citations, old.citations, one.copy(citations = null) == old.copy(citations = null))
+    }
+    return listOfNotNull(place.takeIf { own }) + questions.map { place + listOf("questions", it.index) }
+}
+
 /** What tells apart each of the parts that are answered in order: those of the exercise, or those of each question. */
 private fun partsOf(task: Task): Map<String, List<String>> = when (task) {
     is Task.QuestionSet ->
@@ -449,7 +520,7 @@ private data class Asked(val prompt: String, val question: String, val content: 
     )
 }
 
-private fun plain(text: String): String = words(text).joinToString(" ")
+internal fun plain(text: String): String = words(text).joinToString(" ")
 
 private fun plain(texts: List<String>): String = texts.joinToString("\n", transform = ::plain).trim()
 

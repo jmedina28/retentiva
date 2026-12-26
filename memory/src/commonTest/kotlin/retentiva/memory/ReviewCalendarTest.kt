@@ -7,12 +7,14 @@ package retentiva.memory
 import retentiva.course.AfterLastStep
 import retentiva.course.Level
 import retentiva.course.SameDayRepeat
+import retentiva.course.Struggling
 import retentiva.course.readCourse
 import retentiva.progress.AnswerReference
 import retentiva.progress.AnswerResult
 import retentiva.progress.AnswerResult.CORRECT
 import retentiva.progress.AnswerResult.EASY
 import retentiva.progress.AnswerResult.INCORRECT
+import retentiva.progress.AnswerResult.PARTIAL
 import retentiva.progress.AnswerResult.NOT_ASKED
 import retentiva.progress.Checksum
 import retentiva.progress.Event
@@ -117,7 +119,7 @@ class ReviewCalendarTest {
         // It could be amended later, and then with what it was decided will be needed.
         assertEquals(listOf(null, ENGINE_VERSION), decided(answer("p1", today + 1, NOT_ASKED), 3).take(2))
         assertEquals(listOf(null, ENGINE_VERSION), decided(answer("p1", today), 4).take(2))
-        assertEquals(listOf(null, ENGINE_VERSION), decided(answer("elsewhere", today), 5).take(2))
+        assertFailsWith<IllegalArgumentException> { decided(answer("elsewhere", today), 5) }
         // A failure of the same day does bring it back sooner.
         assertEquals(today + 1, decided(answer("p1", today, INCORRECT), 6).first())
         assertNull(App(courseWith(exact.copy(steps = listOf(3)))).answer("p1", today).model)
@@ -143,6 +145,46 @@ class ReviewCalendarTest {
         assertEquals(List(5) { "2027-01-15" }, all.map(::versionOf))
         assertEquals("2026", versionOf(answer("p1", today).copy(version = "2026")), "What the app says is kept")
         assertNull((App(courseWith(exact)).answer("p1", today)).version)
+    }
+
+    /** It would wait for ever, and the learner would believe that it was done. */
+    @Test
+    fun whatTheCourseDoesNotHaveIsRefused() {
+        val app = App(courseWith(exact))
+        fun why(fact: Fact) =
+            assertFailsWith<IllegalArgumentException>("$fact") { app.record(fact, today * DAY) }.message
+        val expected = "This course has no item \"p1-1\". Is it of another course, or the identifier of an exercise?"
+        for (fact in listOf(
+            answer("p1-1", today), answer("p1-1", today).copy(counts = false), Fact.Introduction("p1-1", today),
+            Fact.Exclusion("p1-1", true), Fact.Advance("p1-1", today), Fact.Reset(listOf("p1", "p1-1")),
+        )) assertEquals(expected, why(fact))
+        assertEquals(0, app.history.log("c").size)
+        // What another device sends is kept, and waits. And what the syllabus does not know is not looked at.
+        val theirs = Event(today * DAY, answer("p1-1", today), device = "b")
+        app.take(listOf(theirs))
+        val answered = AnswerReference(theirs.time, theirs.order, theirs.device)
+        app.record(Fact.Amendment("p1-1", answered, EASY), today * DAY + 1)
+        app.record(Fact.Void(VoidTarget.OneEvent(theirs.reference)), today * DAY + 2)
+        app.record(Fact.Withdrawal("nothing"), today * DAY + 3)
+        app.record(Fact.Reading("nothing", today), today * DAY + 4)
+        // A syllabus that does not say which sections it has accepts any.
+        app.record(Fact.Setting.targetRetention(0.8, "x"), today * DAY + 5)
+        // That of a course does.
+        val course = readCourse(
+            """{"format": 1, "id": "c", "name": "C", "sections": [{"id": "s", "name": "S"},
+                {"id": "t", "name": "T", "parent": "s"}], "items": [{"id": "p", "section": "t"}],
+                "exercises": [{"id": "p-1", "item": "p", "type": "self-assessed", "level": "recall", "prompt": "?",
+                "answer": "a"}]}""",
+        ).course!!
+        val own = App(course.syllabus())
+        for (section in listOf("s", "t", null)) own.record(Fact.Setting.targetRetention(0.8, section), today * DAY)
+        own.record(Fact.Reset(listOf("p")), today * DAY)
+        assertEquals(
+            "This course has no section \"x\"",
+            assertFailsWith<IllegalArgumentException> {
+                own.record(Fact.Setting.targetRetention(0.8, "x"), today * DAY)
+            }.message,
+        )
     }
 
     @Test
@@ -327,6 +369,26 @@ class ReviewCalendarTest {
         assertEquals(7, chosen { if (it == today + 8) off else 0.0 })
     }
 
+    /** What keeps failing does not come back after its limit, so a later day has the load of that of the limit. */
+    @Test
+    fun aDayBeyondTheLimitHasTheLoadOfTheLimit() {
+        val model = object : MemoryModel by Lasting(4.2) {
+            override fun next(before: MemoryState, days: Int, rating: Rating) = before
+        }
+        val app = App(courseWith(ScheduleRules(struggling = Struggling(1, 8))), model = model)
+        app.answer("p1", today, INCORRECT)
+        val day = today + 1
+        // The best interval is of 8 days, which is the limit, and 7 and 9 serve almost as well.
+        val event = app.calendar.eventFor(answer("p1", day), day * DAY, "a", workload = {
+            when (it) {
+                day + 8 -> Double.POSITIVE_INFINITY
+                day + 9 -> 0.0
+                else -> 5.0
+            }
+        })
+        assertEquals(day + 7, (event.fact as Fact.Answer).due)
+    }
+
     @Test
     fun aWorkloadHasToBeANumber() {
         val app = App(courseWith(ScheduleRules()), model = Lasting(4.2))
@@ -408,6 +470,18 @@ class ReviewCalendarTest {
         assertEquals(1.0, app.calendar.recallOn(today + 60, "p0"))
         assertEquals(1.0, app.calendar.recallOn(today, "p0"), "Before its last answer")
         assertNull(app.calendar.recallOn(today, "unknown"))
+    }
+
+    /** With a clock that was behind, the days are counted from the last real one, as for an answer. */
+    @Test
+    fun theRecallAfterAClockThatWasBehind() {
+        val app = App(courseWith(exact))
+        app.answer("p1", today)
+        app.answer("p1", today - 60)
+        val stability = app.calendar.state("p1")!!.memory!!.stability
+        assertEquals(1.0, app.calendar.recallOn(today, "p1"))
+        assertEquals(Fsrs6().recall(stability, 10), app.calendar.recallOn(today + 10, "p1"))
+        assertEquals(Fsrs6().recall(stability, 10), app.calendar.recallOn(today - 50, "p1"), "Still behind")
     }
 
     /** With help, by choice, on the same day or without counting, it does not say what would have been recalled. */
@@ -744,11 +818,36 @@ class ReviewCalendarTest {
         assertEquals(app.history.log("c").size, again.history.log("c").size)
     }
 
+    /** A snapshot has to keep that the step is still to be waited for. */
+    @Test
+    fun aSnapshotAfterAResultThatComesBackTheNextDay() {
+        val rules = exact.copy(steps = listOf(30), afterLastStep = AfterLastStep.STOP, retryPartialNextDay = true)
+        val once = courseWith(rules)
+        for (result in listOf(INCORRECT, PARTIAL)) {
+            val app = App(once)
+            app.answer("p1", today, result)
+            val saved = assertNotNull(openSnapshot(writeSnapshot(listOf(app.calendar), "m"), "s", mapOf("c" to once)))
+            val quick = saved.calendars.getValue("c")
+            assertEquals(app.calendar.states().toSet(), quick.states().toSet())
+            fun answerBoth(day: Int) {
+                val event = app.calendar.eventFor(answer("p1", day), day * DAY, "a")
+                app.take(listOf(event))
+                quick.update(saved.history.add("c", listOf(event)))
+                assertEquals(app.calendar.states().toSet(), quick.states().toSet())
+            }
+            answerBoth(today + 1)
+            assertEquals(today + 31, quick.state("p1")?.due, "$result")
+            answerBoth(today + 31)
+            assertEquals(NEVER, quick.state("p1")?.due, "$result")
+        }
+    }
+
     /** A snapshot that cannot be trusted is not used. */
     @Test
     fun aSnapshotThatDoesNotFitIsNotOpened() {
         val app = started()
-        app.record(answer("later", today), today * DAY)
+        // Of an item that this course does not have yet, from a device with a newer one.
+        app.take(listOf(app.history.log("c").eventFor(answer("later", today), today * DAY, "b")))
         val text = writeSnapshot(listOf(app.calendar), "m")
         fun opens(
             text: String,
@@ -777,6 +876,7 @@ class ReviewCalendarTest {
             .let { body -> body + Checksum().also { it.addLine(body) } }
         assertTrue(opens(forged(text)))
         assertFalse(opens(forged(text.replaceFirst("\t$ENGINE_VERSION\t", "\t0.0\t"))))
+        assertFalse(opens(forged(text.replaceFirst("\t$ENGINE_VERSION\t", "\t0.1\t"))), "From an earlier version")
         assertNull(openSnapshot(text, "s", emptyMap()))
     }
 

@@ -56,6 +56,9 @@ flowchart TB
 | `session` | Runs a session step by step. It can be interrupted at any step |
 | `forecast` | Rehearses the coming days with the same planner that runs each day |
 
+`textmap` is a table by text that the modules share, so that names chosen on purpose do not slow a program down. No
+function that an app uses gives or takes one.
+
 The memory model is FSRS-6, from the open-source project [Open Spaced
 Repetition](https://github.com/open-spaced-repetition). It sits behind an interface, so another model can replace it and
 recompute every item from the stored events.
@@ -276,6 +279,10 @@ of this study and how many of its events are new.
   setting prevails over what another device does later without knowing it, and the answers are the most recent ones for
   the [personal factor](learning-model.md#personalization). The next answer to one of those items counts as if no day
   had gone by and, once that date comes, the days are counted from it.
+- **An undone change of the target.** It can still move a date if it gave the target retention already in force, the
+  target of another section was changed after it and another device raised the target without knowing any of this. The
+  review only comes sooner, and every device gives the same date, as the [rules for `answer`](progress-format.md#answer)
+  say.
 - **Combined losses.** Events are lost if their only file is deleted before another device reads it and the device that
   wrote it never returns or is restored from an old copy.
 - **Phones.** On Android, a synchronized folder usually needs another app that copies it to the device. A file that

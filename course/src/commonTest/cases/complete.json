@@ -718,11 +718,11 @@
       "from": [
         {
           "section": "history",
-          "count": 20
+          "count": 3
         },
         {
           "section": "words",
-          "count": 5
+          "count": 2
         }
       ],
       "minutes": 45,
@@ -731,7 +731,7 @@
         "wrong": -0.33,
         "blank": 0
       },
-      "passMark": 12.5,
+      "passMark": 2.5,
       "feedback": "at-end"
     },
     {

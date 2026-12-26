@@ -124,15 +124,94 @@ enum class WarningKind(
         "",
         isAccident = true,
     ),
+    NEVER_ASKED(
+        "items whose every exercise waits until they are mastered",
+        "An item is mastered by answering its exercises, so these are never asked. Give each one an exercise that " +
+            "does not wait.",
+        "A design choice",
+        "",
+        isAccident = true,
+    ),
+    NEVER_FIRST(
+        "multiple-choice questions of a course in which the first option is never correct",
+        "Positions are counted from 0. If you counted them from 1, all of these answers are wrong: write 0 for the " +
+            "first option, 1 for the second and so on.",
+        "A design choice",
+        "",
+        isAccident = true,
+    ),
+    NOT_ONLY_A_NUMBER(
+        "answers of the kind \"number\" that say something else",
+        "Whoever writes 3 for \"3 g\" is marked wrong. Write only the number in \"answers\", and what it measures in " +
+            "\"unit\".",
+        "A design choice",
+        "",
+        isAccident = true,
+    ),
+    SAME_OPTION(
+        "multiple-choice questions with two options that only differ in a space",
+        "If both are the same answer, whoever chooses the other one is marked wrong.",
+        "A design choice",
+        "",
+        isAccident = true,
+    ),
+    PENALTY_ADDS(
+        "mock exams in which a mistake adds marks",
+        "To take marks away, write a number below zero, such as -0.25.",
+        "A design choice",
+        "",
+        isAccident = true,
+    ),
+    LOST_TEXT(
+        "cells that have only question marks, or an error of the spreadsheet program",
+        "The letters were lost when the file was saved, or a formula did not work, and learners would be asked for " +
+            "that. Write the cell again, and save the sheet as \"CSV UTF-8\".",
+        "A design choice",
+        "",
+        isAccident = true,
+    ),
+    TWO_IN_ONE(
+        "written answers that look like two in one",
+        "Whoever writes only one of them is marked wrong. Write each one on its own: one after another in " +
+            "\"answers\" or, in a sheet, in a column called \"other answer\".",
+        "A design choice",
+        "",
+        isAccident = true,
+    ),
+    SAME_QUESTION(
+        "questions of different items that are asked with the same words and have different answers",
+        "Whoever gives the answer of the other one is marked wrong. Say in the question what tells them apart, as in " +
+            "\"bank (of a river)\".",
+        "A design choice",
+        "",
+        isAccident = true,
+    ),
+    ONLY_QUOTATION_CHANGED(
+        "exercises that quote a revised passage and in which only the quotation has changed",
+        "The quotation is the new one, and the answer may still be the old one. Read each one again with the new text.",
+        "A design choice",
+        "",
+        isAccident = true,
+    ),
+    NOT_FROM_THE_REVISED(
+        "exercises that quote a revised passage, of items that do not come from it",
+        "What learners answered before the revision still counts for those items, so they will not be asked again. " +
+            "Add the passage to the \"passages\" of the item or, if the quotation is only there for context, give it " +
+            "the role \"context\".",
+        "A design choice",
+        "",
+        isAccident = true,
+    ),
 }
 
 /**
  * What is not wrong with a course, but usually makes it less effective. If the version that was [published] before is
- * known, it also says which answers of a spreadsheet seem to have moved to another row, and which exercises have their
- * parts in another order.
+ * known, it also says which answers of a spreadsheet seem to have moved to another row, which exercises have their
+ * parts in another order, and what seems to be forgotten after a revision.
  */
 fun findWarnings(result: ReadResult, published: Course? = null): List<Warning> =
     listOfNotNull(published?.let { findMovedAnswers(result, it) }, published?.let { findMovedParts(result, it) }) +
+        published?.let { findForgotten(result, it) }.orEmpty() +
         result.earlyWarnings + WarningFinder(result).all()
 
 /** The same, for a course built by a program. */
@@ -159,6 +238,7 @@ private class WarningFinder(private val result: ReadResult) {
 
     fun all(): List<Warning> = listOfNotNull(
         singleExercise(), differentAnswers(), visibleElsewhere(), tellingLength(), longestIsCorrect(), manyGaps(),
+        neverAsked(), neverFirst(), notOnlyANumber(), sameOption(), penaltyAdds(), twoInOne(), sameQuestion(),
     )
 
     private fun warning(kind: WarningKind, places: List<Place>, outOf: Int): Warning? {
@@ -173,6 +253,12 @@ private class WarningFinder(private val result: ReadResult) {
         }
         val single = considered.filter { byItem.getValue(it.value.id).size == 1 }
         return warning(WarningKind.SINGLE_EXERCISE, single.map { result.place("items", it.index) }, considered.size)
+    }
+
+    private fun neverAsked(): Warning? {
+        val considered = course.items.withIndex().filter { (_, item) -> byItem[item.id] != null }
+        val never = considered.filter { byItem.getValue(it.value.id).all { one -> one.value.availableFrom != null } }
+        return warning(WarningKind.NEVER_ASKED, never.map { result.place("items", it.index) }, considered.size)
     }
 
     /** Only exercises of the same type are compared: "three" and "3 years" are the same answer, asked in two ways. */
@@ -297,7 +383,123 @@ private class WarningFinder(private val result: ReadResult) {
         )
     }
 
+    /** The multiple-choice questions, those of a set included. */
+    private val choices: List<Pair<Task.Choice, Place>> =
+        tasksInUse.mapNotNull { (task, place) -> (task as? Task.Choice)?.let { it to place } }
+
+    private fun neverFirst(): Warning? {
+        // How likely it is that no first option is correct, if the correct ones could be anywhere.
+        var byChance = 1.0
+        for ((task, _) in choices) {
+            val correct = task.correctOptions ?: listOfNotNull(task.correct)
+            if (0 in correct) return null
+            val options = task.options.size
+            val right = correct.filter { it in task.options.indices }.toSet().size
+            if (options > 0) byChance *= (options - right).toDouble() / options
+        }
+        if (byChance >= TOO_UNLIKELY) return null
+        return warning(WarningKind.NEVER_FIRST, choices.map { it.second }, choices.size)
+    }
+
+    private fun notOnlyANumber(): Warning? {
+        val numbers = tasksInUse.mapNotNull { (task, place) ->
+            (task as? Task.ShortAnswer)?.takeIf { it.answerKind == AnswerKind.NUMBER }?.let { it to place }
+        }
+        val saysMore = numbers.filter { (task, _) ->
+            val unit = task.unit?.let(::WrittenText)
+            task.answers.any { saysMoreThanANumber(WrittenText(it), unit) }
+        }
+        return warning(WarningKind.NOT_ONLY_A_NUMBER, saysMore.map { it.second }, numbers.size)
+    }
+
+    private fun saysMoreThanANumber(answer: WrittenText, unit: WrittenText?): Boolean {
+        // A number can be written in words.
+        if (answer.text.none { it.isDigit }) return false
+        val rest = answer.without(unit, answer.piecesAs(ReadAs.NUMBERS))
+        return rest.any { it.kind == PieceKind.WORD || isSignOfUnit(it) }
+    }
+
+    private fun sameOption(): Warning? {
+        val apart = choices.filter { (task, _) ->
+            // Those that look the same are an error already.
+            val looks = task.options.map { WrittenText(it.text).look }.toTextSet()
+            looks.map(::joinedToNumbers).repeated().isNotEmpty()
+        }
+        return warning(WarningKind.SAME_OPTION, apart.map { it.second }, choices.size)
+    }
+
+    /** Without the spaces between a digit and a letter. */
+    private fun joinedToNumbers(look: String) =
+        look.filterIndexed { n, one -> one != ' ' || !isBetweenDigitAndLetter(look, n) }
+
+    private fun isBetweenDigitAndLetter(look: String, space: Int): Boolean {
+        // There an accent goes after its letter, and `^` before a capital one.
+        var last = space - 1
+        while (last > 0 && isAccent(look[last])) last--
+        val before = look[last]
+        val after = look.getOrNull(space + 1).takeIf { it != '^' } ?: look.getOrNull(space + 2)
+        return before.isDigit && after?.isLetter() == true || before.isLetter() && after.isDigit
+    }
+
+    private fun penaltyAdds(): Warning? {
+        val exams = course.mockExams.orEmpty()
+        val adding = exams.withIndex().filter { (_, exam) -> (exam.marks?.wrong ?: 0.0) > 0 }
+        return warning(WarningKind.PENALTY_ADDS, adding.map { result.place("mockExams", it.index) }, exams.size)
+    }
+
+    private fun twoInOne(): Warning? {
+        val written = tasksInUse.mapNotNull { (task, place) ->
+            (task as? Task.ShortAnswer)
+                ?.takeIf { it.answerKind in listOf(null, AnswerKind.WORD, AnswerKind.EXACT) }
+                ?.let { it to place }
+        }
+        val two = written.filter { (task, _) -> task.answers.any(::looksLikeTwo) }
+        return warning(WarningKind.TWO_IN_ONE, two.map { it.second }, written.size)
+    }
+
+    /** `walk / stroll`, but not `km/h` or `1 / 2`. */
+    private fun looksLikeTwo(answer: String): Boolean {
+        val letter = answer.indexOfFirst { it.isLetter() }
+        if (letter < 0) return false
+        val bar = answer.indexOf(BETWEEN_ANSWERS, letter)
+        return bar >= 0 && answer.substring(bar + BETWEEN_ANSWERS.length).any { it.isLetter() }
+    }
+
+    /** A question that is shown with nothing but its prompt. */
+    private class Asked(val prompt: String, val item: String, val answers: List<String>, val index: Int) {
+        var isConfusable = false
+    }
+
+    private fun sameQuestion(): Warning? {
+        val asked = inUse.mapNotNull { (index, exercise) ->
+            val task = exercise.task
+            if (task !is Task.ShortAnswer && task !is Task.SelfAssessed) return@mapNotNull null
+            if (exercise.context != null || !exercise.media.isNullOrEmpty() || exercise.speech != null) {
+                return@mapNotNull null
+            }
+            val answers = task.answers().map(::plain)
+            // Accents tell two questions apart, as in "ano" and "año". Capital letters do not.
+            val small = exercise.prompt.asIterable().joinToString("") { it.toLowercase() }
+            if (answers.isEmpty()) null else Asked(WrittenText(small).look, exercise.item, answers, index)
+        }
+        for (same in asked.groupByText({ it.prompt }) { it }.values) {
+            if (same.all { it.item == same.first().item }) continue
+            // Which answers are of more than one item, without comparing each question with all the others.
+            val itemOf = textMap<String>()
+            val shared = TextSet()
+            for (one in same) for (answer in one.answers) {
+                if (itemOf.getOrPut(answer) { one.item } != one.item) shared += answer
+            }
+            for (one in same) one.isConfusable = one.answers.none { it in shared }
+        }
+        val places = asked.filter { it.isConfusable }.map { result.place("exercises", it.index) }
+        return warning(WarningKind.SAME_QUESTION, places, asked.size)
+    }
+
     private companion object {
+        /** Less than this is not put down to chance. */
+        const val TOO_UNLIKELY = 0.05
+
         /** A shorter answer appears elsewhere by coincidence. */
         const val WORDS_TO_RECOGNIZE_IT = 3
         const val LETTERS_TO_RECOGNIZE_IT = 10

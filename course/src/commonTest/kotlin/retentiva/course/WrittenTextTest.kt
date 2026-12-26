@@ -139,6 +139,95 @@ class WrittenTextTest {
         assertEquals("recta x -<3>", read("recta x - 3"))
     }
 
+    @Test
+    fun bracketsThatChangeWhatIsSaid() {
+        val different = listOf(
+            "2(x - 1)" to "2x - 1", "(x-1)/2" to "x-1/2", "(1 - x)/2" to "1 - x/2", "(a² - b)/c" to "a² - b/c",
+            "(a - b²)/c" to "a - b²/c", "(R - r)/2" to "R - r/2", "(-2)²" to "-2²", "(-2)^2" to "-2^2",
+            "(-1)^n" to "-1^n", "so (a-b-c) is" to "so a-b-c is", "so (3a-2b) is" to "so 3a-2b is",
+        )
+        val same = listOf(
+            "World War I (1914-1918)" to "World War I, 1914-1918", "(B-2)" to "B-2", "(e-mail)" to "e-mail",
+            "(xy - 1)" to "xy - 1", "(-ab) c" to "-ab c",
+        )
+        // Hyphens join these to a word, so their brackets say nothing, whichever text has them.
+        val joined = listOf(
+            "y en (a-t-il) ici" to "y en a-t-il ici", "an (x-ray) of it" to "an x-ray of it",
+            "an (e-mail) to me" to "an e-mail to me", "so (il-y-a) is" to "so il-y-a is",
+            "so (x - y-axis) is" to "so x - y-axis is", "so (re-a - b) is" to "so re-a - b is",
+        )
+        for ((one, other) in different) {
+            assertSame(false, one, other, ReadAs.WORDS)
+            assertSame(false, other, one, ReadAs.WORDS)
+        }
+        for ((one, other) in same) assertSame(true, one, other, ReadAs.WORDS)
+        for ((one, other) in joined) {
+            assertSame(true, one, other, ReadAs.WORDS)
+            assertSame(true, other, one, ReadAs.WORDS)
+        }
+    }
+
+    @Test
+    fun aHyphenAfterACapitalLetterCanBeACharge() {
+        for (text in listOf("ClO-", "HCOO-", "HCOO⁻", "CAFE\u0301-")) {
+            assertEquals("-", describe(WrittenText(text).words).takeLast(1), text)
+        }
+        for (text in listOf("Hcoo-", "pre-", "HCOO -")) {
+            assertFalse(describe(WrittenText(text).words).endsWith("-"), text)
+        }
+    }
+
+    @Test
+    fun whatIsTypedForWhatKeyboardsLack() {
+        val same = listOf(
+            "C#" to "C♯", "Eb major" to "E♭ major", "XX" to "ХХ", "ХІХ" to "XIX", "14C" to "¹⁴C", "^14C" to "¹⁴C",
+            "235U" to "²³⁵U", "2 H" to "²H", "(14C)" to "(¹⁴C)",
+        )
+        val different = listOf(
+            "mim" to "мім", "c" to "с", "CO2" to "СО2", "1023" to "10²³", "E = mc2" to "E = mc²",
+            "y = x 2A" to "y = x²A", "y = (x) 2A" to "y = (x)²A", "H" to "¹H", "1234C" to "¹²³⁴C",
+        )
+        for ((one, other) in same) assertSame(true, one, other, ReadAs.WORDS)
+        for ((one, other) in different) assertSame(false, one, other, ReadAs.WORDS)
+        assertSame(false, "ХХ", "XX", ReadAs.EXACTLY)
+        for ((written, unit) in listOf("25 ug" to "µg", "9.8 ms-2" to "m s⁻²", "9.8 J mol-1 K-1" to "J mol⁻¹ K⁻¹")) {
+            assertSame(true, written, written.substringBefore(' '), ReadAs.NUMBERS, unit)
+        }
+        assertSame(false, "9.8 m s-1", "9.8", ReadAs.NUMBERS, "m s⁻²")
+    }
+
+    @Test
+    fun theProductOfTwoLetters() {
+        val same = listOf(
+            "F = m a" to "F = m·a", "F = m*a" to "F = m·a", "F = m × a" to "F = m·a", "F = m x a" to "F = m·a",
+            "V = I·R" to "V = I × R", "y = a x b" to "y = a·x·b", "y = a x x b" to "y = a·x·b",
+            "y = a (b+c)" to "y = a × (b+c)", "y = (a+b) x c" to "y = (a+b) c", "y = k/(a b)" to "y = k/(a×b)",
+            "y = (a·b)²" to "y = (a × b)²", "E = m x c²" to "E = m·c²", "z = k x y" to "z = k x y",
+            "z = k·x·y" to "z = k x y", "y = f x" to "y = f(x)", "y = R₁ R₂" to "y = R₁·R₂",
+            "X = 1/(2 × π × f × C)" to "X = 1/(2·π·f·C)", "X = 1/(2 π f C)" to "X = 1/(2·π·f·C)",
+            "A = 2 π r" to "A = 2·π·r", "A = 2 × π × r" to "A = 2·π·r", "A = 2*π*r" to "A = 2·π·r",
+            "A = 2 x π x r" to "A = 2·π·r", "y = 2 (a+b)" to "y = 2·(a+b)", "y = 2 × (a+b)" to "y = 2 (a+b)",
+            "y = (a+b) (c+d)" to "y = (a+b)·(c+d)", "F = m.a" to "F = m·a", "F = m·a" to "F = m.a",
+            "F = m . a" to "F = m × a", "F = m.a." to "F = m·a", "A = 2.π.r" to "A = 2·π·r", "V = I.R" to "V = I·R",
+            "y = k/(a.b)" to "y = k/(a·b)", "Q = m.c.ΔT" to "Q = m·c·ΔT", "W = F × d × cos(θ)" to "W = F·d·cos(θ)",
+            "x = A x cos(ω x t)" to "x = A·cos(ω·t)", "y = 1 - 2 sen²(x)" to "y = 1 - 2·sen²(x)",
+            "T = 2*π*√(L/g)" to "T = 2·π·√(L/g)", "y = π √x" to "y = π·√x", "X = 1/(Δt v)" to "X = 1/(Δt·v)",
+            "G = T ΔS" to "G = T·ΔS", "y = ab c" to "y = ab × c",
+        )
+        val different = listOf(
+            "F = ma" to "F = m·a", "V = IxR" to "V = I × R", "x = 2 3" to "x = 2 × 3", "y = ab cd" to "y = ab × cd",
+            "y = a×b²" to "y = (a·b)²", "y = (a b)²" to "y = a×b²", "y = a x x x b" to "y = a·b",
+            "y = k/a×b" to "y = k/(a·b)", "y = k/a×b" to "y = k/(a b)", "y = k/a×b" to "y = k/(a×b)", "X = 1/2·π·f·C" to "X = 1/(2·π·f·C)",
+            "A = b·h/2" to "A = (b·h)/2", "z = k y" to "z = k x y", "A = b × h" to "A = b x h",
+            "y = a · b" to "y = a x b", "x = 2 3" to "x = 2·3", "A = 2πr" to "A = 2 π r",
+            "y = col×legi" to "y = col·legi", "y = paral×lel" to "y = paral·lel",
+            "y = k/a.b" to "y = k/(a·b)", "x = 2.3" to "x = 2·3", "X = 1/Δt·v" to "X = 1/(Δt·v)",
+            "G = ΔH × ΔS" to "G = ΔH·ΔS", "col × legi = escola" to "col·legi = escola",
+        )
+        for ((one, other) in same) assertSame(true, one, other, ReadAs.WORDS)
+        for ((one, other) in different) assertSame(false, one, other, ReadAs.WORDS)
+    }
+
     /** The validator compares very many texts by what they have in common, and grading, two by two. */
     @Test
     fun theTwoWaysOfComparingSayTheSame() {
@@ -246,6 +335,24 @@ class WrittenTextTest {
         // And if no text says it, its language.
         assertEquals('.', signOf(""""prompt": "?", $asked""", language = "en"))
         assertEquals(',', signOf(""""prompt": "?", $asked""", "1,5 %", "en"))
+    }
+
+    @Test
+    fun whatIsTaughtCanWriteItsNumbersInAnotherWay() {
+        fun signOf(language: String, teaches: String) = CourseWritings(
+            readCourse("""{
+                "format": 1, "language": "$language", "teaches": "$teaches", "id": "c", "name": "C",
+                "items": [{ "id": "x" }], "exercises": [{
+                    "id": "x", "item": "x", "level": "recall", "type": "true-false", "prompt": "?", "statement": "s",
+                    "isTrue": true
+                }]
+            }""").course!!,
+        ).ownDecimalSign
+        assertEquals('.', signOf("en", "ja"))
+        assertEquals(',', signOf("de", "fr"))
+        assertEquals(null, signOf("en", "de"))
+        assertEquals(null, signOf("en", "es"))
+        assertEquals(null, signOf("es", "en"))
     }
 
     @Test

@@ -139,14 +139,16 @@ const history = StudyHistory.of('s-7f3a9c');
 history.add('us-constitution-congress', saved.lines);
 const calendar = StudyCalendar.of(history, 'us-constitution-congress', course);
 
-const today = studyDay(Date.now(), 4);
+// Functions, and not values: an app can stay open for days.
+const today = () => studyDay(Date.now(), 4);
 const { result, verdict, answer } = CourseGrader.of(course).grade('a1.s2.age-1', { response: '25 years' });
-const line = calendar.eventFor({ ...answer, day: today }, { time: Date.now(), device: 'd-41c8' });
+const line = calendar.eventFor({ ...answer, day: today() }, { time: Date.now(), device: 'd-41c8' });
 // Save it first. If that fails, nothing has happened.
 appendFileSync('history.jsonl', `\n${line}\n`);
 calendar.update(history.add('us-constitution-congress', [line]));
 console.log(`${result}: ${verdict.description}. The answer is ${verdict.solution}`);
-console.log(`It comes back in ${calendar.state(answer.item).due - today} days`);
+const { due } = calendar.state(answer.item);
+console.log(due === null ? 'It does not have to come back' : `It comes back in ${due - today()} days`);
 ```
 
 [Using the library](docs/using-the-library.md) goes on from here: what grading says, undoing, several devices, backups
@@ -154,7 +156,7 @@ and opening a long history sooner.
 
 - **The library opens no files.** The app passes the texts and, if the course is spread over a folder, their names from
   that folder, such as `items/unit-1.json`. The functions are `readCourseFolder` in Kotlin and `CourseSource.fromFolder`
-  in JavaScript.
+  in JavaScript, which takes a list of `{ name, text }`.
 - **The names of images and recordings are given from inside `media/`,** like in the course: `map.webp` and not
   `media/map.webp`. With them, the missing ones are reported.
 - **A spreadsheet** is read with `readSpreadsheet`, or `CourseSource.fromSpreadsheet`.

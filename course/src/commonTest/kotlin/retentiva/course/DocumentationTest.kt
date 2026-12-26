@@ -63,13 +63,28 @@ class DocumentationTest {
         // One of the examples belongs to a course that does not require citations, as the document says, and another
         // one needs a grader.
         val rules = mapOf("citations" to JsonPrimitive("optional"), "grader" to JsonPrimitive("fr"))
+        // A mock exam asks for more questions than a document shows, so its sections also have generated ones.
+        val generated = partsOfExams.map { section ->
+            val id = JsonPrimitive("exam.$section")
+            val item = mapOf("id" to id, "section" to JsonPrimitive(section))
+            val exercise = mapOf(
+                "id" to id,
+                "item" to id,
+                "type" to JsonPrimitive("generated"),
+                "level" to JsonPrimitive("recall"),
+                "prompt" to id,
+                "generator" to id,
+                "parameters" to JsonObject(emptyMap()),
+            )
+            JsonObject(item) to JsonObject(exercise)
+        }
         val fields = mapOf(
             "version" to JsonPrimitive("2027-03-01"),
             "rules" to JsonObject(rules),
             "sections" to JsonArray((all("sections") + mentionedSections).distinctBy { it.id }),
             "readings" to JsonArray(all("readings") + fragments.filter { "passages" in it }),
-            "items" to JsonArray((all("items") + mentionedItems).distinctBy { it.id }),
-            "exercises" to JsonArray(exercises),
+            "items" to JsonArray((all("items") + mentionedItems).distinctBy { it.id } + generated.map { it.first }),
+            "exercises" to JsonArray(exercises + generated.map { it.second }),
             "changes" to JsonArray(all("changes")),
             "mockExams" to JsonArray(exams),
             "studyPlan" to plan,

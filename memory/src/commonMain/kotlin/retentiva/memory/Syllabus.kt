@@ -60,8 +60,14 @@ interface Syllabus {
     /** The version of the course, which goes with everything that is recorded, or `null` if it has none. */
     val version: String? get() = null
 
-    /** `null` if the course does not have the item. What is recorded about it is kept, and waits. */
+    /**
+     * `null` if the course does not have the item. A calendar prepares nothing new about it, but what is already
+     * recorded, or comes from another device, is kept and waits.
+     */
     fun find(item: String): SyllabusItem?
+
+    /** Whether the course has a section. By default, any: a syllabus that does not say which ones there are. */
+    fun hasSection(section: String): Boolean = true
 
     /** The items that come from a reading. */
     fun itemsOf(reading: String): List<String> = emptyList()
@@ -105,8 +111,9 @@ private class CourseSyllabus(private val course: Course) : Syllabus {
         for (item in course.items) {
             item.reading?.let { reading -> byReading.getOrPut(reading) { mutableListOf() } += item.id }
             val inItsReading = item.reading?.let { revised[it] }.orEmpty()
-            // Without passages, the item comes from the whole reading.
-            val since = inItsReading.filter { item.passages == null || it.first in item.passages!! }.map { it.second }
+            val since = inItsReading
+                .filter { item.comesFromTheWholeReading || it.first in item.passages.orEmpty() }
+                .map { it.second }
             val introducesItself = item.introduction != null && item.reading == null
             val shows = (item.section?.let { sections[it] } ?: ofTheCourse).showsFirst
             items[item.id] =
@@ -144,6 +151,7 @@ private class CourseSyllabus(private val course: Course) : Syllabus {
     }
 
     override fun find(item: String): SyllabusItem? = items[item]
+    override fun hasSection(section: String): Boolean = sections[section] != null
     override fun itemsOf(reading: String): List<String> = byReading[reading].orEmpty()
 
     override fun itemsIn(section: String?): List<String> {

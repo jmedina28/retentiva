@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
 class SpreadsheetTest {
     @Test
     fun everySheetGivesItsCourseOrSaysWhatIsMissing() = runCases("spreadsheets.json") { case ->
-        val result = readSpreadsheet(case.text("sheet"), "sheet.csv")
+        val result = readSpreadsheet(case.text("sheet"), case["file"].asText ?: "sheet.csv")
         assertProblems(case, validate(result, forPublication = case.isTrue("forPublication")))
         val course = result.course
         case["course"]?.let { assertEquals(it, Json.parseToJsonElement(writeCourse(course!!))) }
@@ -32,6 +32,17 @@ class SpreadsheetTest {
 
     private val capitals =
         "question;answer\r\nCapital of France?;Paris\r\nCapital of Italy?;Rome\r\nCapital of Greece?;Athens\r\n"
+
+    @Test
+    fun aRowThatLostItsIdentifierCouldBeAnyOfThePublishedOnes() {
+        fun read(vararg ids: String) = readSpreadsheet(
+            "id;question;answer\n" + ids.withIndex().joinToString("") { (n, id) -> "$id;question $n;$n\n" },
+            "sheet.csv",
+        )
+        val published = read("один", "два", "три").course!!
+        val gone = compareWithPublished(read("??", "??", "??"), published).filter { it.kind == ProblemKind.DISAPPEARED }
+        assertEquals(emptyList(), gone)
+    }
 
     private fun identifiers(sheet: String) =
         readSpreadsheet(sheet, "sheet.csv").course!!.exercises.associate { it.prompt to it.item }

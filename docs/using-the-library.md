@@ -20,6 +20,7 @@ model](learning-model.md) how the dates are decided.
 - [A file of another study](#a-file-of-another-study)
 - [Backups](#backups)
 - [Opening sooner](#opening-sooner)
+- [Several courses](#several-courses)
 - [What to tell the learner](#what-to-tell-the-learner)
 
 ## Who does what
@@ -66,15 +67,22 @@ all of them, one event in each line, and makes a calendar for each course that i
 left half written by a power cut is reported, and the rest is used:
 
 ```js
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync,
+} from 'node:fs';
 import {
   CourseGrader, CourseSource, ProgressSource, StudyCalendar, StudyHistory, backupsToKeep, countMissing,
   needsWholeHistory, openSnapshot, readSavedLines, studyDay, writeSnapshot,
 } from './retentiva.mjs';
 
-const course = CourseSource.fromFile(readFileSync('course.json', 'utf8'));
-const [problem] = course.validate(false);
-if (problem) throw new Error(`The course has an error in line ${problem.line}: ${problem.message}`);
+function readTheCourse() {
+  const source = CourseSource.fromFile(readFileSync('course.json', 'utf8'));
+  const [problem] = source.validate(false);
+  if (problem) throw new Error(`The course has an error in line ${problem.line}: ${problem.message}`);
+  return source;
+}
+
+let course = readTheCourse();
 const name = 'us-constitution-congress';
 const study = 's-7f3a9c';
 
@@ -82,11 +90,17 @@ const study = 's-7f3a9c';
 const pathOf = (log) => `history/${log === null ? 'study' : Buffer.from(log).toString('hex')}.jsonl`;
 const logOf = (file) => (file === 'study.jsonl' ? null : Buffer.from(file.split('.')[0], 'hex').toString());
 
+// How many bytes of each file have been read or written here. See "Opening sooner".
+const seen = {};
+
 /** Every log, from the byte that is said for each one, or whole. */
 function* savedLogs(from = {}) {
   mkdirSync('history', { recursive: true });
   for (const file of readdirSync('history')) {
-    const saved = readSavedLines(readFileSync(`history/${file}`).subarray(from[file] ?? 0).toString());
+    const path = `history/${file}`;
+    const bytes = readFileSync(path);
+    seen[path] = bytes.length;
+    const saved = readSavedLines(bytes.subarray(from[path] ?? 0).toString());
     if (saved.damagedLines.length > 0) console.log(`${file} has lines that cannot be read: ${saved.damagedLines}`);
     yield { log: logOf(file), lines: saved.lines };
   }
@@ -118,7 +132,7 @@ created once on each one, and must not be copied to another.
 The learner has written an answer to the exercise that asks how old a Representative must be:
 
 ```js
-const grader = CourseGrader.of(course);
+let grader = CourseGrader.of(course);
 const graded = grader.grade('a1.s2.age-1', { response: 'at least 25' });
 console.log(graded.result, graded.verdict.reason, graded.verdict.solution);
 for (const { kind, written, expected } of graded.verdict.differences()) {
@@ -163,9 +177,15 @@ and the differences say that *at* and *least* are not needed.
 const now = () => ({ time: Date.now(), device: 'd-41c8', deviceType: 'computer' });
 const today = () => studyDay(Date.now(), 4);
 
-function save(log, lines) {
+function write(log, lines) {
   // With a line break on each side, half a line does not spoil the next one.
-  appendFileSync(pathOf(log), lines.map((line) => `\n${line}\n`).join(''));
+  const text = lines.map((line) => `\n${line}\n`).join('');
+  appendFileSync(pathOf(log), text);
+  seen[pathOf(log)] = (seen[pathOf(log)] ?? 0) + Buffer.byteLength(text);
+}
+
+function save(log, lines) {
+  write(log, lines);
   return calendar.update(history.add(log, lines));
 }
 
@@ -183,10 +203,12 @@ save(name, [line]);
   Kotlin, are for the log of the whole study.
 - **What the engine decides does not have to be given,** and is replaced if it is.
 - **A mistake is an error,** and nothing is saved: a field that does not exist, a value that is not in its list, an
-  event that goes in the other log, a `day` that is more than two days away from the `time`, or undoing something that
-  is not in that log.
+  item or a section that the course does not have, an event that goes in the other log, a `day` that is more than two
+  days away from the `time`, or undoing something that is not in that log or is already undone.
+- **A `day` one or two days away from the `time` is accepted,** because of time zones. So compute it for each answer.
+- **It does not know the exercises,** so an identifier of an exercise that does not exist is saved: the app has to
+  check it.
 - **Repeating a failure in the same session** is an answer with `repeat`. It is stored and moves nothing.
-- **With several calendars, tell all of them** about every change. One that has nothing to do with it does nothing.
 
 By default, the calendar looks for the least busy day among those of its course. With several courses, say how busy each
 day is with all of them: `calendar.eventFor(fact, now(), (day) => reviewsOn(day))`. A day without a value is free, and
@@ -240,6 +262,7 @@ const period = { device: 'd-41c8', order: [order, order + 3_600_000], time: [tim
 save(name, [calendar.eventFor({ kind: 'void', range: period }, now())]);
 ```
 
+- **Undoing what is already undone is an error.** `historyOf` no longer has it: that is how to know.
 - **A period only reaches the log in which it is recorded.** To undo an hour in several courses, record it in each one.
 - **If something was undone several times, each of those has to be undone** for it to count again. That happens when it
   is undone on two devices, or on its own and in a period.
@@ -256,6 +279,11 @@ save(name, [calendar.eventFor({ kind: 'reset', items }, now())]);
 With a new version of the course, or of the library, what is accepted now can count for the answers of before:
 
 ```js
+// The new version is opened as on the first day: validated, and then the calendar and the grader are made from it.
+course = readTheCourse();
+({ history, calendar } = open());
+grader = CourseGrader.of(course);
+
 function regrade() {
   const { amendments, notGraded } = grader.regrade(calendar);
   for (const amendment of amendments) save(name, [calendar.eventFor(amendment, now())]);
@@ -265,6 +293,7 @@ function regrade() {
 console.log(regrade());
 ```
 
+- **The calendar and the grader have to be of the same version.** If not, `regrade` and `appeal` give an error.
 - **Results only get better,** and doing it again gives nothing new. [Grading](grading.md#when-the-course-changes) says
   what is left alone.
 - **Give the grader its [plug-ins](#a-language-plug-in) first.** Without one that the course asks for, what looks like a
@@ -286,11 +315,13 @@ A plug-in says what the engine does not know about a language. Every part can be
 its [`grader`](course-format.md#rules) rule:
 
 ```js
+// Without capital letters, punctuation or spaces at the ends.
+const bare = (text) => text.toLowerCase().replace(/[.,;:!?"]/g, '').trim();
 const english = {
   decimalSign: '.',
   areEquivalent: (written, accepted) => written.replace('colour', 'color') === accepted.replace('colour', 'color'),
   isAnotherWord: ({ kinds, written }) => kinds.includes('HYPHEN') && written.toLowerCase() === 'its',
-  gradeText: (written, { answers }) => (answers.includes(written)
+  gradeText: (written, { answers }) => (answers.some((answer) => bare(answer) === bare(written))
     ? { result: 'correct' }
     : { result: 'incorrect', explanation: 'Look at the verb', solution: answers[0] }),
 };
@@ -314,6 +345,7 @@ several. Each function also gets what was asked: the exercise, its answers and w
   such as the lowercase of the language of the phone. If its rules change, [grade again](#when-the-course-changes).
 - **The texts arrive as they were written,** with their capital letters, spaces and accents. `isAnotherWord` gets one
   slip at a time: the words that have it and what was expected instead.
+- **In `gradeText` the engine forgives nothing,** so case, spacing and punctuation are up to the plug-in.
 
 ## Grading in Kotlin
 
@@ -346,8 +378,11 @@ object French : Language {
     override val gradesTexts get() = true
 
     override fun gradeText(written: String, asked: Asked) =
-        if (written in asked.answers) TextGrading(AnswerResult.CORRECT)
+        if (asked.answers.any { bare(it) == bare(written) }) TextGrading(AnswerResult.CORRECT)
         else TextGrading(AnswerResult.INCORRECT, explanation = "Look at the verb")
+
+    // Without capital letters, punctuation or spaces at the ends.
+    private fun bare(text: String) = text.lowercase().replace(Regex("[.,;:!?\"]"), "").trim()
 }
 
 /** One way of answering for each kind of screen. [record] saves what happened and adds it, as in the README. */
@@ -395,7 +430,8 @@ save(name, [calendar.eventFor({ kind: 'setting', name: 'targetRetention', value:
 save(null, [history.eventFor({ kind: 'setting', name: 'dailyMinutes', value: [30, 30, 30, 30, 30, 60, 0] }, now())]);
 ```
 
-`update` gives how many dates are now another one.
+`update` gives how many dates are now another one. To go back to the default of a setting, leave `value` out: set to
+`undefined`, it is an error.
 
 ## Another device
 
@@ -425,14 +461,21 @@ console.log(known === study);
 
 For a folder that a service synchronizes, write one file for each log and month, and follow the
 [shared folder rules](architecture.md#shared-folder-rules). Bring in what is there before writing, also from the files
-of this device: they may have something that it does not know:
+of this device. If those have events that it did not know, another device uses its identifier, or this one lost data:
+it takes a new identifier.
 
 ```js
+/** Gives the files that were left out, and why. */
 function share() {
   const read = (path) => ProgressSource.fromFile(readFileSync(path, 'utf8'));
+  const left = [];
   mkdirSync('shared/d-41c8', { recursive: true });
   for (const file of readdirSync('shared', { recursive: true })) {
-    if (file.endsWith('.jsonl')) merge(read(`shared/${file}`));
+    if (!file.endsWith('.jsonl')) continue;
+    const found = read(`shared/${file}`);
+    const { isOfThisStudy, needsUpdate } = history.contentsOf(found);
+    if (isOfThisStudy === false) left.push({ file, why: 'another study' });
+    else if (merge(found) === null) left.push({ file, why: needsUpdate ? 'newer version' : 'not whole' });
   }
   for (const log of [null, ...history.courses]) {
     for (const month of history.months(log)) {
@@ -443,10 +486,13 @@ function share() {
       if (!existsSync(path) || countMissing(ProgressSource.fromFile(text), read(path)) !== 0) writeFileSync(path, text);
     }
   }
+  return left;
 }
 
 share();
 ```
+
+If a file is still not whole the next day, or `needsUpdate` is `true`, tell the learner.
 
 ## A file of another study
 
@@ -456,7 +502,7 @@ because the file is of a newer version:
 
 ```js
 const other = StudyHistory.of('s-02be11');
-other.add(name, [line]);
+other.add(name, [calendar.eventFor(answer, now())]);
 const found = ProgressSource.fromFile(other.write());
 const { isOfThisStudy, logs } = history.contentsOf(found);
 console.log(isOfThisStudy, logs.map(({ course: log, events, newEvents }) => [log, events, newEvents]));
@@ -469,15 +515,25 @@ const { id } = JSON.parse(brought[0].lines[0]);
 save(null, [history.undoImport(id, now())]);
 ```
 
+- **Do not bring in a file in which every `newEvents` is 0.** It has nothing new, and if it was brought in before, it
+  would then have to be undone twice.
+- **The `events` of `contentsOf(file).logs` are a count for each kind.** `file.logs()` gives, for each log, its `study`,
+  its `course` and its `events`, which are lines.
+
 ## Backups
 
 A backup is a file with everything. Before a new one takes the place of the one before, check that nothing is missing:
 
 ```js
 const backup = history.write('d-41c8', Date.now());
-const missing = countMissing(file, ProgressSource.fromFile(backup));
-if (missing === 0) writeFileSync('backup.jsonl', backup);
-else console.log(missing === null ? 'The last backup cannot be read. Keep it apart' : `${missing} events are missing`);
+// The first time, there is no earlier one to look at.
+const earlier = existsSync('backup.jsonl') ? ProgressSource.fromFile(readFileSync('backup.jsonl', 'utf8')) : null;
+const missing = earlier === null ? 0 : countMissing(earlier, ProgressSource.fromFile(backup));
+if (missing === 0) {
+  // If it were written over the earlier one, a power cut could leave neither of them whole.
+  writeFileSync('backup.new', backup, { flush: true });
+  renameSync('backup.new', 'backup.jsonl');
+} else console.log(missing === null ? 'The last backup cannot be read. Keep it apart' : `${missing} events are missing`);
 
 const names = backupsToKeep([{ name: 'backup.jsonl', time: Date.now(), day: today() }], today());
 console.log(missing, names);
@@ -485,22 +541,43 @@ console.log(missing, names);
 
 - **`countMissing` gives `null`** if part of the earlier one cannot be read, because then nobody knows what it had.
 - **`backupsToKeep`** gives the names of those that are kept. The rest can be deleted.
-- **To restore one,** add it like the file of [another device](#another-device). It never erases anything. If it is
-  damaged and there is no better one, use what is left of it: do not look at `isWhole`, and tell the learner that
-  something may be missing.
-- **On the JVM and on Android, use `writeSafely`** instead of writing over a file. If it is interrupted, there is always
-  a whole one.
+- **On the JVM and on Android, `writeSafely`** does the same as the example, and reads what it has written before it
+  changes the name. If it is interrupted, there is always a whole file.
+
+To restore one, add it like the file of [another device](#another-device). It never erases anything. If it is damaged
+and there is no better one, use what is left of it: do not look at `isWhole`, and tell the learner that something may be
+missing. `missingFrom` leaves out the events that lost their header, so ask of which course they are:
+
+```js
+/** `courseOf` asks the learner of which course some events are: its name, or `null` for the whole study. */
+function restore(file, courseOf) {
+  // It is `null` if no header is left, and then `missingFrom` is an error.
+  if (history.contentsOf(file).isOfThisStudy !== null) {
+    for (const { course: log, lines } of history.missingFrom(file)) save(log, lines);
+  }
+  for (const { study: ofStudy, events } of file.logs()) {
+    if (ofStudy !== null || events.length === 0) continue;
+    const log = courseOf(events.length);
+    const known = new Set(history.lines(log));
+    save(log, events.filter((event) => !known.has(event)));
+  }
+}
+
+restore(ProgressSource.fromFile(backup), (count) => name);
+```
 
 ## Opening sooner
 
 A snapshot keeps what was already computed, so that a study opens without going through its history. It is only for the
 device and the version of the engine that wrote it, and can be thrown away at any time. `mark` is a text of the app, to
-know which events were saved later. Here, it says how long the file of each log was, because they only grow:
+know which events were saved later. Here, it says how much of each file was read or written, because they only grow.
+Only one window can have the study open:
 
 ```js
 function writeQuick() {
-  const sizes = readdirSync('history').map((file) => [file, statSync(`history/${file}`).size]);
-  writeFileSync('snapshot.txt', writeSnapshot([calendar], JSON.stringify(Object.fromEntries(sizes))));
+  // If another window has saved something, this one has not read it, and the snapshot would say that it has.
+  const isBehind = readdirSync('history').some((file) => statSync(`history/${file}`).size !== seen[`history/${file}`]);
+  if (!isBehind) writeFileSync('snapshot.txt', writeSnapshot([calendar], JSON.stringify(seen)));
 }
 
 function openQuick() {
@@ -544,6 +621,34 @@ something at the end. These need the whole history, and the library says so befo
 
 A snapshot needs all the calendars of its history, up to date.
 
+## Several courses
+
+Each course has its name, its calendar and its grader, and every calendar is told of every change. One that has nothing
+to do with it does nothing. `writeSnapshot` takes all the calendars, and `openSnapshot` all their courses:
+
+```js
+// In place of a second course, the same one with another identifier.
+const second = CourseSource.fromFile(course.write().replace(name, 'us-states'));
+const desks = new Map([
+  [name, { calendar, grader }],
+  ['us-states', { calendar: StudyCalendar.of(history, 'us-states', second), grader: CourseGrader.of(second) }],
+]);
+const calendars = [...desks.values()].map((desk) => desk.calendar);
+
+function answerIn(id, exercise, response) {
+  const desk = desks.get(id);
+  const { answer: given } = desk.grader.grade(exercise, { response });
+  const event = desk.calendar.eventFor({ ...given, day: today() }, now());
+  write(id, [event]);
+  const change = history.add(id, [event]);
+  for (const each of calendars) each.update(change);
+}
+
+answerIn('us-states', 'a1.s2.age-1', '25');
+const both = writeSnapshot(calendars, JSON.stringify(seen));
+openSnapshot(both, study, [{ name, course }, { name: 'us-states', course: second }]);
+```
+
 ## What to tell the learner
 
 | When | How to know it |
@@ -554,4 +659,4 @@ A snapshot needs all the calendars of its history, up to date.
 | The program is old | `needsUpdate` of a calendar: there is something that this version does not know, and some date may be wrong |
 | A file is of a newer version | `needsUpdate` of `contentsOf(file)`. If its format is newer, nothing of it can be read until the program is updated |
 | A file is of another study | `isOfThisStudy` of `contentsOf(file)` is `false`. It is `null` if nobody knows, because nothing can be read |
-| Part of a file is damaged | `problems` of what was read. Each one has its line |
+| Part of a file is damaged | `problems()` of the file that was read. Each one has its line |

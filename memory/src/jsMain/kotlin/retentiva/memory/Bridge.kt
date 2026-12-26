@@ -124,12 +124,19 @@ class StudyCalendar internal constructor(
     fun states(): Array<PlainItemState> = calendar.states().map(::plain).toTypedArray()
 
     /** What has to be reviewed on a day, the most overdue first. */
-    fun dueOn(day: Int): Array<PlainItemState> = calendar.dueOn(day).map(::plain).toTypedArray()
+    fun dueOn(day: Int): Array<PlainItemState> {
+        requireDay(day)
+        return calendar.dueOn(day).map(::plain).toTypedArray()
+    }
 
     /** The items of a section and of those inside it, to start them over. With `null`, those of the whole course. */
     fun itemsIn(section: String?): Array<String> = calendar.itemsIn(section).toTypedArray()
     fun isExcluded(item: String): Boolean = calendar.isExcluded(item)
-    fun recallOn(day: Int, item: String): Double? = calendar.recallOn(day, item)
+    fun recallOn(day: Int, item: String): Double? {
+        requireDay(day)
+        return calendar.recallOn(day, item)
+    }
+
     fun personalFactorOf(section: String?): Double = calendar.personalFactorOf(section)
     fun targetRetentionOf(section: String?): Double = calendar.targetRetentionOf(section)
 
@@ -152,6 +159,11 @@ class StudyCalendar internal constructor(
         ): StudyCalendar =
             StudyCalendar(ReviewCalendar(history.history, name, syllabusOf(course, options), modelOf(options)))
     }
+}
+
+/** For the compiler it is already a number. With anything else, nothing would seem to be due. */
+private fun requireDay(day: Int) = require(js("Number.isInteger")(day).unsafeCast<Boolean>()) {
+    "The day must be a whole number, such as the one that studyDay gives"
 }
 
 /** A table of the busy days does not have the free ones. */

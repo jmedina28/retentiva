@@ -49,6 +49,7 @@ class Regrading internal constructor(
  * new. It needs the whole history.
  */
 fun Grader.regrade(calendar: ReviewCalendar, generate: Generator? = null): Regrading {
+    requireSameVersion(calendar)
     val log = calendar.history.log(calendar.course)
     val amendments = AmendmentsByAnswer(log)
     val found = mutableListOf<Fact.Amendment>()

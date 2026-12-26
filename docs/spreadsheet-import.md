@@ -41,7 +41,7 @@ seine,Which river flows through Paris?,The Seine,Seine,,,,Europe > Rivers,short-
 | `question` | The question. Required |
 | `answer` | The answer. Required |
 | `id` | The identifier of the item. See [Identifiers](#identifiers) |
-| `other answer` | Another answer that is also accepted. There can be several columns: `other answer 1`, `other answer 2` |
+| `other answer` | Another answer that is also accepted. There can be several columns: `other answer 1`, `other answer 2`. One answer in each cell: `walk / stroll` in one cell is a single answer, and whoever writes `walk` is marked wrong |
 | `wrong` | A wrong option. There can be several columns: `wrong 1`, `wrong 2`. With them, the learner chooses among the options |
 | `explanation` | Shown with the correction |
 | `section` | The section of the item. `Europe > Rivers` is a section inside another one |
@@ -65,6 +65,13 @@ seine,Which river flows through Paris?,The Seine,Seine,,,,Europe > Rivers,short-
 - The titles go only once. If they are repeated further down, as when a sheet is pasted below another one, it is an
   error.
 - Blank rows are ignored.
+- In a sheet, `short-answer` forgives small slips. For abbreviations and names of drugs use wrong options, or
+  [convert the sheet](#check-and-convert) and use [`exact`](course-format.md#short-answer).
+
+**Vocabulary.** Put the reading of a word in `explanation`, to show it with the correction, and also in `other answer`
+if writing it is right. For a sentence with a gap, write `___` in the question: `[[1]]` only works in a course file. A
+sheet cannot keep the two directions of a word apart: [convert it](#check-and-convert) and give both items the same
+`group`. From then on, the course is edited in that file and not in the sheet.
 
 ## Settings
 
@@ -89,9 +96,9 @@ france,What is the capital of France?,Paris
 | `section`, `type` | The value for the rows that do not have their own. `type` does not affect the rows with wrong options |
 | `tags` | Labels added to every row |
 
-Without `name`, the course takes the name of the file. Without `id`, its identifier comes from its name. A learner's
-history belongs to the course with that identifier, so **set `id` before anyone starts studying.** Renaming the file
-would otherwise start a new course, and the progress would be lost.
+Without `name`, the course takes the name of the file, and a file called only `.csv` has none to give. Without `id`,
+its identifier comes from its name. A learner's history belongs to the course with that identifier, so **set `id` before
+anyone starts studying.** Renaming the file would otherwise start a new course, and the progress would be lost.
 
 ## Identifiers
 
@@ -103,7 +110,7 @@ A learner's progress is tied forever to the identifier of each item. This is wha
 | An accent, a capital letter or a punctuation mark of the question is fixed | Nothing is lost | Nothing is lost |
 | A word or a symbol of the question is fixed | Nothing is lost | **It counts as a new question.** Its progress is lost |
 | The answer is fixed | Nothing is lost | Nothing is lost |
-| Two rows have the same question, or differ only in accents, capital letters or punctuation | Each one has its own identifier | It is an error |
+| Two rows have the same question, or differ only in accents, capital letters or punctuation | Each one has its own identifier. The validator warns if their answers are different, unless an accent or punctuation tells the questions apart | It is an error |
 
 Without an `id` column, the identifier is taken from the text of the question: `What is the capital of France?` gives
 `what-is-the-capital-of-france`. It never comes from the row number, because then sorting the sheet would give each
@@ -158,6 +165,8 @@ In Excel, choose File, Save As, and the type "CSV UTF-8 (Comma delimited)". Othe
   same number of cells in every row. If two of them do, it is an error, and a row of titles solves it. The separator can
   also be declared in a first line such as `sep=;`.
 - **Encoding.** UTF-8, UTF-16 and Windows-1252 are recognized. The validator says so when a sheet was not in UTF-8.
+  **Only "CSV UTF-8" and "Unicode Text" keep Japanese, Russian, Greek or Arabic.** Plain "CSV" turns each letter into
+  `?`, and that cannot be undone.
 - **Cells with commas, quotation marks or line breaks.** Spreadsheet programs write them between quotation marks, and
   they are read back as they were. In a sheet written by hand, do the same: a cell that starts with a quotation mark
   must be quoted whole, with the marks inside it written twice, as in `"""To be"" is a verb?"`. Otherwise it is an

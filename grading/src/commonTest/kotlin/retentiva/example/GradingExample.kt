@@ -31,8 +31,11 @@ object French : Language {
     override val gradesTexts get() = true
 
     override fun gradeText(written: String, asked: Asked) =
-        if (written in asked.answers) TextGrading(AnswerResult.CORRECT)
+        if (asked.answers.any { bare(it) == bare(written) }) TextGrading(AnswerResult.CORRECT)
         else TextGrading(AnswerResult.INCORRECT, explanation = "Look at the verb")
+
+    // Without capital letters, punctuation or spaces at the ends.
+    private fun bare(text: String) = text.lowercase().replace(Regex("[.,;:!?\"]"), "").trim()
 }
 
 /** One way of answering for each kind of screen. [record] saves what happened and adds it, as in the README. */

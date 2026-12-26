@@ -19,6 +19,10 @@ internal data class Way(
     val areChargesApart: Boolean = false,
     /** Whether `25 m²` is `25 m2`, as it comes out of most keyboards. */
     val arePowersPlain: Boolean = false,
+    /** Whether the product of two letters, as in `m·a` or `m × a`, is a space. Only in a formula. */
+    val areProductsSpaces: Boolean = false,
+    /** Whether an `x` with a space on each side can be that sign too. */
+    val isXSign: Boolean = false,
 )
 
 /** Whether brackets and hyphens are signs, as in `y = 2(x - 1)`. */
@@ -65,6 +69,9 @@ internal class PieceReader(private val original: String, private val way: Way) {
     private val brackets = mutableListOf<Int>()
     private val signs = mutableListOf<Int>()
     private val leftOut = mutableSetOf<Int>()
+
+    /** Where the last sign is that was read as a space. */
+    private var lastProduct = -1
 
     /** Whether it has something that can also be read [Abbreviations.JOINED] and [Abbreviations.APART]. */
     var hasAbbreviation = false
@@ -173,7 +180,7 @@ internal class PieceReader(private val original: String, private val way: Way) {
         in TYPED, in RAISED_LETTERS -> true
         // `10⁻⁵` has an exponent, and `Cl⁻` and `Ca²⁺` have a charge.
         in RAISED_SIGNS -> original.getOrNull(n + 1)?.let { it in RAISED_DIGITS } != true
-        in RAISED_DIGITS -> isPlainPower(n) || run {
+        in RAISED_DIGITS -> isPlainPower(n) || isRaisedMass(n) || run {
             var end = n
             // No charge has more digits, and looking for its end from each of them would take forever.
             while (end - n < 3 && original.getOrNull(end)?.let { it in RAISED_DIGITS } == true) end++
@@ -188,6 +195,24 @@ internal class PieceReader(private val original: String, private val way: Way) {
         return way.arePowersPlain && original[n] in "²³" && isPartOfWord(before) && !before.isDigit
     }
 
+    /** The `¹⁴` of `¹⁴C`, which is typed `14C`. A mass number has at most three digits. */
+    private fun isRaisedMass(n: Int): Boolean {
+        fun isRaisedDigit(place: Int) = original.getOrNull(place)?.let { it in RAISED_DIGITS } == true
+        var from = n
+        while (n - from < 3 && isRaisedDigit(from - 1)) from--
+        var end = n
+        while (end - n < 3 && isRaisedDigit(end)) end++
+        return isMassNumber(from, end, from - 1)
+    }
+
+    /** Whether the digits between two places, after what is at [before], go with the element that follows. */
+    private fun isMassNumber(from: Int, end: Int, before: Int): Boolean {
+        val previous = original.getOrNull(before)
+        // `x²A` and `(a+b)²A` have a power.
+        val isJoined = isPartOfWord(previous) || previous != null && previous in ")]}|"
+        return end - from in 1..3 && !isJoined && end < original.length && isCapital(end)
+    }
+
     /** Gives how many characters more it has taken. */
     private fun putAsTyped(n: Int): Int {
         when (val character = original[n]) {
@@ -195,12 +220,14 @@ internal class PieceReader(private val original: String, private val way: Way) {
                 val end = endOfExponent(n)
                 // `Ca^2+` and `Na^+`: the sign that follows is put on its own.
                 val isCharge = isCharge(end, n - 1) || end == n
+                // `^14C` is `14C` too.
+                val isMass = original.getOrNull(n + 1).isDigit && isMassNumber(n + 1, end, n - 1)
                 var isFirst = true
                 for (place in n + 1 until end) {
                     val one = original[place]
                     if (one in "()") continue
                     val raised = if (one.isDigit) RAISED_DIGITS[one - '0'] else RAISED_SIGNS[if (one == '+') 0 else 1]
-                    put(if (isCharge) one else raised, if (isFirst) n else place, place + 1)
+                    put(if (isCharge || isMass) one else raised, if (isFirst) n else place, place + 1)
                     isFirst = false
                 }
                 return maxOf(end - n - 1, 0)
@@ -209,7 +236,7 @@ internal class PieceReader(private val original: String, private val way: Way) {
             '\u00B7' -> put('×', n)
             in RAISED_SIGNS -> put(if (character == '\u207A') '+' else '-', n)
             in RAISED_DIGITS -> {
-                if (characters.lastOrNull().isDigit) {
+                if (characters.lastOrNull().isDigit && !isRaisedMass(n)) {
                     hasCharge = true
                     if (way.areChargesApart) put(' ', n)
                 }
@@ -267,6 +294,11 @@ internal class PieceReader(private val original: String, private val way: Way) {
                 if (way.abbreviations == Abbreviations.APART) return n + 2
             }
             character in "()" && isFormula -> bracket(character, n)
+            way.areProductsSpaces && isProduct(text, n) -> {
+                lastProduct = n
+                pause(n)
+            }
+            character == '\u00B7' && isFormula && isBetweenFactors(text, n) -> symbol('×', n)
             character == 'x' && how != ReadAs.EXACTLY && isTimesSign(text, n) -> symbol('×', n)
             isInsideWord(text, n) -> { close(n); joint = Joint.HYPHEN }
             character in PUNCTUATION || character in DASHES || character == '*' && !isTimes(text, n) ->
@@ -305,7 +337,8 @@ internal class PieceReader(private val original: String, private val way: Way) {
 
     private fun close(n: Int) {
         if (open.isEmpty()) return
-        add(PieceKind.WORD, withSortedAccents(open), openFrom, pausedAt ?: n)
+        val word = withSortedAccents(open)
+        add(PieceKind.WORD, if (how != ReadAs.EXACTLY) inLatinIfNumeral(word) else word, openFrom, pausedAt ?: n)
         pausedAt = null
         open.clear()
     }
@@ -318,7 +351,7 @@ internal class PieceReader(private val original: String, private val way: Way) {
 
     /**
      * `2(x + 1)` is not `2x + 1`, but `cos(x)` is `cos x` and `5 € (+ VAT)` is `5 € + VAT`: a bracket counts if there
-     * is a sign between two things inside it.
+     * is a sign between two things inside it. That of `(-2)²` counts too: it is not `-2²`.
      */
     private fun bracket(character: Char, n: Int) {
         close(n)
@@ -329,7 +362,62 @@ internal class PieceReader(private val original: String, private val way: Way) {
         }
         val start = brackets.removeLastOrNull() ?: return
         val last = signs.lastOrNull { it < pieces.lastIndex } ?: -1
-        if (last > start + 1) add(PieceKind.SYMBOL, ")", n, n + 1) else leftOut += start
+        val isBaseWithSign = last == start + 1 && isExponent(characters.getOrNull(n + 1))
+        // With no sign left in `(a × b)²`, its brackets still say something.
+        val hasSeveral = way.areProductsSpaces && pieces.lastIndex > start + 1
+        val counts = last > start + 1 || isBaseWithSign || hasSeveral
+        if (counts) add(PieceKind.SYMBOL, ")", n, n + 1) else leftOut += start
+    }
+
+    /**
+     * Whether there is a product sign at [n] that says no more than a space, as in `m·a` or `2 × π`: not between two
+     * numbers. An `x` can be one, but not the `x` that follows: `a x x b` has a letter in the middle.
+     */
+    private fun isProduct(text: String, n: Int): Boolean {
+        val isSpaced = text.getOrNull(n - 1) == ' ' && text.getOrNull(n + 1) == ' '
+        // Many type `m.a`: the period is only here, and it is no sign anywhere else.
+        if (text[n] !in "×*\u00B7." && !(way.isXSign && text[n] == 'x' && isSpaced)) return false
+        val (before, after) = sidesOf(text, n)
+        val areNumbers = text.getOrNull(before).isDigit && text.getOrNull(after).isDigit
+        return before != lastProduct && !areNumbers && isBetweenFactors(text, n)
+    }
+
+    /** Where what is on each side of the sign at [n] is, with a space or without it. */
+    private fun sidesOf(text: String, n: Int): Pair<Int, Int> {
+        val before = baseFrom(text, if (text.getOrNull(n - 1) == ' ') n - 2 else n - 1, -1)
+        return before to if (text.getOrNull(n + 1) == ' ') n + 2 else n + 1
+    }
+
+    /**
+     * Whether there is something to multiply on each side: a number, a letter on its own or a bracket on one, and on
+     * the other one of those, a word or a root sign. `col·legi` and `ΔH·ΔS` have a word on both.
+     */
+    private fun isBetweenFactors(text: String, n: Int): Boolean {
+        val (before, after) = sidesOf(text, n)
+        val isTermBefore = isTerm(text, before, ")]")
+        val isTermAfter = isTerm(text, after, "([")
+        val isRoot = text.getOrNull(after).let { it != null && it in "√∛∜" }
+        return isTermBefore && (isTermAfter || isLetter(text, after) || isRoot) || isTermAfter && isLetter(text, before)
+    }
+
+    private fun isTerm(text: String, n: Int, brackets: String): Boolean {
+        val one = text.getOrNull(n) ?: return false
+        return one.isDigit || one in brackets || isSingleLetter(text, n)
+    }
+
+    private fun isSingleLetter(text: String, n: Int) = isLetter(text, n) &&
+        !isLetter(text, baseFrom(text, n - 1, -1)) && !isLetter(text, baseFrom(text, n + 1, 1))
+
+    private fun isLetter(text: String, n: Int): Boolean {
+        val one = text.getOrNull(n) ?: return false
+        return isPartOfWord(one) && !one.isDigit && !isRaised(one)
+    }
+
+    /** The first place, going by [step], that is not that of an accent or of something raised. */
+    private fun baseFrom(text: String, place: Int, step: Int): Int {
+        var found = place
+        while (text.getOrNull(found)?.let { isAccent(it) || isRaised(it) } == true) found += step
+        return found
     }
 
     /** The letter of `2 x 3`, which is on the keyboard, and the sign is not. */
@@ -492,7 +580,8 @@ internal class PieceReader(private val original: String, private val way: Way) {
             else -> before < Side.MEDIUM || !isApart
         }
         val isAlone = when {
-            after == Side.NOTHING -> !spaceBefore && before in Side.DIGIT..Side.SHORT
+            // `HCOO-` is an ion, however long it is.
+            after == Side.NOTHING -> !spaceBefore && before in Side.DIGIT..Side.SHORT || isAfterCapital(n)
             spaceAfter || after !in Side.LETTER..Side.SHORT -> false
             else -> isEnding || before <= Side.OPENING && (!isStartOfSentence(text, n) || isWordAlone(text, n))
         }
@@ -502,6 +591,12 @@ internal class PieceReader(private val original: String, private val way: Way) {
             after == Side.NOTHING -> { joint = Joint.HYPHEN; add(PieceKind.WORD, "", n, n + 1) }
             else -> { add(PieceKind.WORD, "", n, n + 1); joint = Joint.HYPHEN }
         }
+    }
+
+    private fun isAfterCapital(n: Int): Boolean {
+        var before = n - 1
+        while (before >= 0 && isAccent(characters[before])) before--
+        return before >= 0 && isCapital(places[before])
     }
 
     /** Whether the bracket before a place is that of `f(` and not that of `the dog (`. */

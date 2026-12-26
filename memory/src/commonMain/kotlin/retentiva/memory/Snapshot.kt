@@ -143,13 +143,14 @@ private fun SnapshotWriter.write(track: Track, place: SyllabusItem) {
         track.practiceThrough.takeIf { it.isFinite() },
         decision?.day, decision?.isTomorrow, decision?.isFinished, decision?.stability, decision?.factor,
         decision?.step, decision?.place, decision?.known, decision?.target, decision?.date, decision?.limit,
-        decision?.isFixed,
+        decision?.isFixed, track.isBackForItsResult,
     )
 }
 
 private fun readTrack(line: SnapshotLine): Track = Track(line.text(0)).apply {
     memory = line.numberOrNull(4)?.let { MemoryState(it, line.number(5)) }
     step = line.whole(6)
+    isBackForItsResult = line.flag(32)
     isAnswered = line.flag(7)
     lastDay = line.whole(8)
     highestDay = line.whole(9)

@@ -78,6 +78,10 @@ class Piece internal constructor(
     internal val isCurrency: Boolean get() = kind == PieceKind.SYMBOL && isCurrency(text[0])
 }
 
+/** What cannot go after the number of a section or of a version. */
+internal fun isSignOfUnit(piece: Piece?) =
+    piece != null && (piece.isCurrency || piece.text == "%" || piece.text == "°")
+
 /** A text that is compared with others. Each way of reading it is computed only once, and only if it is needed. */
 @CourseInternal
 class WrittenText(val text: String) {
@@ -112,7 +116,7 @@ class WrittenText(val text: String) {
             '\u2212' in text -> Formula.WITH_MINUS
             has(::isSignOfOperation) -> Formula.USUAL
             // `50 m² - 3 bedrooms` has no operation.
-            startsWithFunction() || has { text[it] in RAISED_DIGITS } && !hasLongWord() -> Formula.USUAL
+            isFormulaWithoutOperation() || has { text[it] in RAISED_DIGITS } && !hasLongWord() -> Formula.USUAL
             else -> Formula.NONE
         }
         val hasEndings = has { text[it] == ',' && text.getOrNull(it + 1) == ' ' && text.getOrNull(it + 2) == '-' }
@@ -149,6 +153,76 @@ class WrittenText(val text: String) {
         return before !in "+(" && after !in "+)-"
     }
 
+    private fun isFormulaWithoutOperation() = startsWithFunction() || hasBracketOfFormula()
+
+    /** `2(x - 1)` is not `2x - 1`, and `(-2)²` is not `-2²`. `(1914-1918)` is a range. */
+    private fun hasBracketOfFormula(): Boolean {
+        val isInWord by lazy(LazyThreadSafetyMode.NONE) { placesInWords() }
+        // The last bracket that is still open, and what there is in it.
+        var opening = -1
+        var hasSpace = false
+        var hasSubtraction = false
+        for (n in text.indices) when {
+            text[n] == '(' -> {
+                opening = n
+                hasSpace = false
+                hasSubtraction = false
+            }
+            opening < 0 -> Unit
+            text[n] == ')' -> {
+                val isNegativeBase = !hasSpace && text[opening + 1] == '-' && isExponent(text.getOrNull(n + 1))
+                if (hasSubtraction || isNegativeBase) return true
+                opening = -1
+            }
+            isSpace(text[n]) -> hasSpace = true
+            text[n] == '-' && isSubtraction(n, isInWord) -> hasSubtraction = true
+        }
+        return false
+    }
+
+    /** A hyphen between a single small letter and a digit or another single letter, as in `x - 1` or `a² - b`. */
+    private fun isSubtraction(n: Int, isInWord: BooleanArray): Boolean {
+        var before = if (text.getOrNull(n - 1)?.let(::isSpace) == true) n - 2 else n - 1
+        while (text.getOrNull(before)?.let(::isOnALetter) == true) before--
+        val after = if (text.getOrNull(n + 1)?.let(::isSpace) == true) n + 2 else n + 1
+        val (left, right) = text.getOrNull(before) to text.getOrNull(after)
+        if (left == null || right == null || isInWord[before] || isInWord[after]) return false
+        return isSmall(left) && (isLetter(right) || right.isDigit) ||
+            isSmall(right) && (isLetter(left) || left.isDigit)
+    }
+
+    /** The places of what hyphens without spaces join to a word, as everything in `a-t-il` or in `x-ray`. */
+    private fun placesInWords(): BooleanArray {
+        val places = BooleanArray(text.length)
+        var from = 0
+        var letters = 0
+        var hasWord = false
+        for (n in 0..text.length) {
+            val one = text.getOrNull(n)
+            when {
+                one == '-' -> letters = 0
+                one != null && isPartOfWord(one) && !isSpace(one) -> {
+                    if (isLetter(one) && !isOnALetter(one)) letters++
+                    if (letters > 1) hasWord = true
+                }
+                else -> {
+                    if (hasWord) places.fill(true, from, n)
+                    from = n + 1
+                    letters = 0
+                    hasWord = false
+                }
+            }
+        }
+        return places
+    }
+
+    /** An accent, or something raised. */
+    private fun isOnALetter(one: Char) = isAccent(one) || isExponent(one) && one != '^'
+
+    private fun isLetter(one: Char?) = isPartOfWord(one) && one?.let(::isSpace) == false && !one.isDigit
+
+    private fun isSmall(one: Char?) = one != null && one.uppercaseChar() != one
+
     /** `-sin x` or `-log(x)`, which could be what somebody says, as in `-No, thanks`. */
     private fun startsWithFunction(): Boolean {
         if (text.firstOrNull() != '-') return false
@@ -163,10 +237,29 @@ class WrittenText(val text: String) {
      */
     fun waysOf(accepted: WrittenText): List<List<Piece>> = waysIn(accepted.mode, isAccepted = accepted === this)
 
-    private fun waysIn(mode: Mode, isAccepted: Boolean): List<List<Piece>> {
+    private fun usualWay(mode: Mode): Way {
         // `sin x` does not say what the hyphen of `-sin x` is.
-        val formula = if (mode.formula == Formula.NONE && startsWithFunction()) Formula.USUAL else mode.formula
-        val usual = Way(ReadAs.WORDS, formula, mode.hasEndings, hasNames = mode.hasNames)
+        val isOnItsOwn = mode.formula == Formula.NONE && isFormulaWithoutOperation()
+        val formula = if (isOnItsOwn) Formula.USUAL else mode.formula
+        return Way(ReadAs.WORDS, formula, mode.hasEndings, hasNames = mode.hasNames)
+    }
+
+    /**
+     * In a formula, a product sign can also be a space. What is read so is compared only with what is read so too: its
+     * brackets count in another way, and `k/a×b` is not `k/(a b)`.
+     */
+    private fun productKeys(mode: Mode, isAccepted: Boolean, decimalSign: () -> Char?): List<String> {
+        val usual = usualWay(mode)
+        if (usual.formula == Formula.NONE) return emptyList()
+        // An `x` that the author wrote is the letter. In what is answered it can be the sign too.
+        return listOfNotNull(false, true.takeUnless { isAccepted }).mapNotNull { isXSign ->
+            val way = usual.copy(areProductsSpaces = true, isXSign = isXSign)
+            wordKey(read(way).pieces, decimalSign)?.let { "*$it" }
+        }
+    }
+
+    private fun waysIn(mode: Mode, isAccepted: Boolean): List<List<Piece>> {
+        val usual = usualWay(mode)
         val reading = read(usual)
         return buildList {
             add(reading.pieces)
@@ -243,7 +336,8 @@ class WrittenText(val text: String) {
     ): List<String> = when (how) {
         ReadAs.EXACTLY -> emptyList()
         ReadAs.NUMBERS -> listOf(numberKey(unit, decimalSign))
-        ReadAs.WORDS -> waysIn(mode, isAccepted).mapNotNull { wordKey(it, decimalSign) }
+        ReadAs.WORDS -> waysIn(mode, isAccepted).mapNotNull { wordKey(it, decimalSign) } +
+            productKeys(mode, isAccepted, decimalSign)
     }
 
     /**
@@ -289,8 +383,8 @@ class WrittenText(val text: String) {
         val own = pieces.let { if (it.firstOrNull()?.text == "+") it.drop(1) else it }
         if (unit == null || unit.isBlank) return own
         val name = nameOfUnit(unit.numbers)
-        // It can have more pieces than when the author wrote it, such as the periods of `p.m.`
-        for (size in 1 until minOf(own.size, unit.numbers.size + 4)) {
+        // It can have more pieces than when the author wrote it: the periods of `p.m.`, or three for each `s-1`.
+        for (size in 1 until minOf(own.size, 3 * unit.numbers.size + 4)) {
             if (nameOfUnit(own.takeLast(size)) == name) return own.dropLast(size)
             if (nameOfUnit(own.take(size)) == name) return own.drop(size)
             // `-$5` is `-5 $`.
@@ -334,9 +428,6 @@ class WrittenText(val text: String) {
             }
         }
 
-        /** What cannot go after the number of a section or of a version. */
-        fun isSignOfUnit(piece: Piece?) = piece != null && (piece.isCurrency || piece.text == "%" || piece.text == "°")
-
         /** `7.` is 7, `(7)` is too, and `7 years!` is 7 years. But `5!` is another number, and `5"` are inches. */
         fun withoutPunctuation(pieces: List<Piece>): List<Piece> {
             if (pieces.lastOrNull()?.text == "\"" && (pieces.size == 1 || pieces.first().text != "\"")) return pieces
@@ -349,7 +440,15 @@ class WrittenText(val text: String) {
 
         /** What is asked is not the unit, so it can lack accents and periods: `m2` is `m²`, and `pm` is `p.m.` */
         fun nameOfUnit(pieces: List<Piece>) = pieces.filter { it.text != "." }.joinToString("") { it.plain }
-            .replace('²', '2').replace('³', '3')
+            .map { typedInUnit(it) }.joinToString("")
+
+        /** `ug` is `µg` and `s-2` is `s⁻²`: most keyboards have neither `µ` nor what is raised. */
+        fun typedInUnit(character: Char) = when (character) {
+            'μ' -> 'u'
+            '⁻' -> '-'
+            in RAISED_DIGITS -> '0' + RAISED_DIGITS.indexOf(character)
+            else -> character
+        }
     }
 }
 

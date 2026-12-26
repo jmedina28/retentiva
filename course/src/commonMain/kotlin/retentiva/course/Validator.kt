@@ -6,6 +6,8 @@ package retentiva.course
 
 import retentiva.textmap.getOrPut
 import retentiva.textmap.textMap
+import kotlin.math.abs
+import kotlin.math.round
 
 /*
  * What cannot be seen by looking at one field at a time: that everything that is named exists, that each exercise can
@@ -49,15 +51,16 @@ private class Validator(private val result: ReadResult, private val forPublicati
 
     /**
      * What each passage said before each change, from the oldest to the newest: the reading, the passage and the texts.
+     * With the same version of the reading, the change that came out first is the older one.
      */
     private val earlierTexts: Map<String, List<EarlierVersion>> =
-        changes.sortedBy { it.version }
+        changes.sortedWith(compareBy<Change>({ it.version }, { it.since }))
             .flatMap { change -> change.passages.map { change to it } }
             .groupByText({ (change, passage) -> keyOf(change.reading, passage.id) }) { (change, passage) ->
-                EarlierVersion(change.version, passage.before)
+                EarlierVersion(change.version, change.since, passage.before)
             }
 
-    private class EarlierVersion(val until: String?, val text: String)
+    private class EarlierVersion(val until: String?, val since: String, val text: String)
 
     /** If some of the rules have something wrong, they were left out, and it cannot be said that one is missing. */
     private val areRulesKnown = result.isIdentified &&
@@ -77,11 +80,7 @@ private class Validator(private val result: ReadResult, private val forPublicati
         checkItems()
         course.exercises.forEachIndexed(::checkExercise)
         checkChanges()
-        course.mockExams.orEmpty().forEachIndexed { n, exam ->
-            exam.from.forEachIndexed { m, part ->
-                mustExist(sections, part.section, result.place("mockExams", n) + listOf("from", m, "section"))
-            }
-        }
+        checkMockExams()
         checkStudyPlan()
         return findings
     }
@@ -146,7 +145,7 @@ private class Validator(private val result: ReadResult, private val forPublicati
         )
         for ((field, value) in fields) {
             val alreadyReported = result.findings.any { it.place.path == listOf(field) }
-            if (value.isNullOrEmpty() && !alreadyReported) {
+            if (value.isNullOrBlank() && !alreadyReported) {
                 report(
                     ProblemKind.NEEDED_TO_PUBLISH,
                     Place(result.mainFile, listOf(field)),
@@ -307,7 +306,7 @@ private class Validator(private val result: ReadResult, private val forPublicati
 
     private fun checkQuestion(task: Task, citations: List<Citation>?, item: Item?, place: Place) {
         checkTask(task, citations, place)
-        if (isGradedByLanguage(task) && areRulesKnown && item != null && graders[item.section].isNullOrEmpty()) {
+        if (isGradedByLanguage(task) && areRulesKnown && item != null && graders[item.section].isNullOrBlank()) {
             report(
                 ProblemKind.UNANSWERABLE,
                 place + "answerKind",
@@ -365,12 +364,16 @@ private class Validator(private val result: ReadResult, private val forPublicati
 
     /**
      * A citation of an earlier version is looked up in the text that was replaced by the first later change of that
-     * passage.
+     * passage, or by any of them if several were first.
      */
     private fun earlierText(citation: Citation, reading: Reading?): String? {
         val version = citation.version ?: return null
         if (version == reading?.version) return null
-        return earlierTextsOf(citation).firstOrNull { it.until != null && it.until > version }?.text
+        val earlier = earlierTextsOf(citation)
+        val first = earlier.firstOrNull { it.until != null && it.until > version } ?: return null
+        // Nobody can know which of two changes with the same dates was first, so the text of either will do.
+        val alike = earlier.filter { it.until == first.until && it.since == first.since }
+        return (alike.firstOrNull { citation.text in it.text } ?: first).text
     }
 
     private fun earlierTextsOf(citation: Citation) = earlierTexts[keyOf(citation.reading, citation.passage)].orEmpty()
@@ -674,6 +677,97 @@ private class Validator(private val result: ReadResult, private val forPublicati
         }
     }
 
+    private fun checkMockExams() {
+        // With something left out, a section may have more questions than can be seen.
+        val canCount = result.isWhole &&
+            listOf("sections", "items", "exercises").all { result.broken[it].isNullOrEmpty() } &&
+            sections.all.map { it.id }.repeated().isEmpty()
+        val questions by lazy { questionsBySection() }
+        course.mockExams.orEmpty().forEachIndexed { n, exam ->
+            val place = result.place("mockExams", n)
+            exam.from.forEachIndexed { m, part ->
+                mustExist(sections, part.section, result.place("mockExams", n) + listOf("from", m, "section"))
+                val available = if (canCount) questions[part.section] else null
+                if (available != null && part.count > available) {
+                    report(
+                        ProblemKind.WRONG_VALUE,
+                        place + listOf("from", m, "count"),
+                        "It asks for ${part.count} questions, and the section \"${part.section}\" has $available, " +
+                            "with those of the sections inside it. Ask for fewer, or add exercises",
+                    )
+                }
+            }
+            checkPassMark(exam, place)
+        }
+    }
+
+    private fun checkPassMark(exam: MockExam, place: Place) {
+        val passMark = exam.passMark ?: return
+        val marks = exam.marks ?: return
+        val exact = exam.from.sumOf { it.count.toDouble() } * marks.correct
+        // For a computer, three times 0.7 is 2.0999999999999996, and 2.1 can be obtained.
+        val rounded = round(exact * MILLION) / MILLION
+        val most = if (abs(rounded - exact) <= abs(exact) * ROUNDING_ERROR) rounded else exact
+        if (passMark > most) {
+            report(
+                ProblemKind.WRONG_VALUE,
+                place + "passMark",
+                "The most that can be obtained is ${DecimalSerializer.plain(most)}, and " +
+                    "${DecimalSerializer.plain(passMark)} are needed to pass",
+            )
+        }
+    }
+
+    /**
+     * How many questions each section has, with those inside it. What is generated has no limit, so it counts as more
+     * than can be asked for.
+     *
+     * The innermost ones go first, and each gives its items to the one that contains it, moving those of whichever has
+     * fewer. So it takes little even if they are very deep, and an item that is in two of them counts once.
+     */
+    private fun questionsBySection(): Map<String, Long> {
+        val tasks = course.exercises.filter { one -> one.retired != true }.groupByText({ it.item }) { it.task }
+        val questionsOf = tasks.entries.associateByText({ it.key }) { (_, own) ->
+            own.sumOf {
+                when (it) {
+                    is Task.QuestionSet -> it.questions.size.toLong()
+                    is Task.Generated -> NO_LIMIT
+                    else -> 1L
+                }
+            }
+        }
+        val itemsOf = course.items
+            .filter { item -> item.retired != true }
+            .flatMap { item -> (listOfNotNull(item.section) + item.alsoIn.orEmpty()).map { it to item.id } }
+            .groupByText({ it.first }) { it.second }
+        val inside = sections.all.groupByText({ it.parent.orEmpty() }) { it.id }
+        // From the outermost to the innermost. Those that contain themselves are never reached.
+        val downwards = sections.all.filter { sections[it.parent] == null }.mapTo(mutableListOf()) { it.id }
+        var next = 0
+        while (next < downwards.size) downwards += inside[downwards[next++]].orEmpty()
+
+        class Gathered {
+            val items = TextSet()
+            var questions = 0L
+            fun add(item: String) {
+                if (items.add(item)) questions += questionsOf[item] ?: 0L
+            }
+        }
+
+        val gathered = textMap<Gathered>()
+        return downwards.asReversed().associateByText({ it }) { section ->
+            var all = Gathered()
+            itemsOf[section].orEmpty().forEach(all::add)
+            for (one in inside[section].orEmpty()) {
+                var other = checkNotNull(gathered[one])
+                if (other.items.size > all.items.size) all = other.also { other = all }
+                other.items.forEach(all::add)
+            }
+            gathered[section] = all
+            all.questions
+        }
+    }
+
     private fun checkStudyPlan() {
         activities.reportRepeated()
         activities.all.forEachIndexed { n, activity ->
@@ -695,6 +789,13 @@ private class Validator(private val result: ReadResult, private val forPublicati
         const val MOST_PARTS = 1000
         val GAP_MARK = Regex("""\[\[(\d+)\]\]""")
         val IMAGE_EXTENSIONS = listOf("avif", "bmp", "gif", "heic", "jpg", "jpeg", "png", "svg", "tif", "tiff", "webp")
+        const val MILLION = 1_000_000.0
+
+        /** How far from a short number a product of two of them can fall, compared with its size. */
+        const val ROUNDING_ERROR = 1e-12
+
+        /** More than a part of a mock exam can ask for, and small enough to add many. */
+        const val NO_LIMIT = Int.MAX_VALUE.toLong()
     }
 }
 

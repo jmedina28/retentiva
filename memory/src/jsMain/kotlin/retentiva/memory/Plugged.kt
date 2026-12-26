@@ -13,6 +13,7 @@ internal class WithOtherItems(private val course: Syllabus, private val findItem
         SyllabusItem(it.section, it.validSince, it.isShownFirst ?: false, it.isRetired ?: false)
     }
 
+    override fun hasSection(section: String): Boolean = course.hasSection(section)
     override fun itemsOf(reading: String): List<String> = course.itemsOf(reading)
     override fun parentOf(section: String): String? = course.parentOf(section)
     override fun rulesOf(section: String?): ScheduleRules = course.rulesOf(section)

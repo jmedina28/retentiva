@@ -54,6 +54,24 @@ class HistoryTest {
         assertEquals(case["needsUpdate"] != null, histories.first().log("c").needsUpdate)
     }
 
+    /** With one of them, no backup could be written again. */
+    @Test
+    fun aNameThatNoBackupCanHaveIsRefused() {
+        val history = History("s")
+        for (name in listOf("", "\uD83E", "c\uDD50")) {
+            assertFailsWith<IllegalArgumentException> { History(name) }
+            assertFailsWith<IllegalArgumentException> { history.log(name) }
+            assertFailsWith<IllegalArgumentException> { history.add(name, listOf(answer(1))) }
+        }
+        // A space is a name, and a course of which nothing is known yet can be read.
+        assertEquals(0, history.log(" ").size)
+        history.add(" ", listOf(answer(1)))
+        history.add(null, emptyList())
+        assertEquals(0, history.log(null).size)
+        assertEquals(listOf(" "), history.courseNames)
+        assertEquals(2, readProgress(writeProgress(history.logs())).logs.size)
+    }
+
     /** The rules of the document written in the shortest way, however slow it is. */
     private fun countingBySimpleRules(course: List<Event>, study: List<Event>): List<String> {
         val undone = mutableListOf<Entry>()
@@ -262,9 +280,6 @@ class HistoryTest {
             history.log(course).eventFor(Fact.Void(OneEvent(event.reference)), 1000, "a")
         for (event in listOf(here, baseline, unknown)) undo(event, "c")
         undo(minutes, null)
-        // What was already undone can be undone again.
-        history.add("c", listOf(undo(here, "c")))
-        undo(here, "c")
         val elsewhere = listOf(here to null, here to "d", minutes to "c", answer(501) to "c", answer(500, "q") to "c")
         for ((event, course) in elsewhere) {
             assertFailsWith<IllegalArgumentException>("$event in $course") { undo(event, course) }
@@ -279,6 +294,37 @@ class HistoryTest {
             val why = assertFailsWith<IllegalArgumentException>("$event") { amend(event, "p") }.message!!
             assertTrue("not in this log" in why, why)
         }
+    }
+
+    /** A double click would save two voids, and undoing one of them would not bring it back. */
+    @Test
+    fun whatIsAlreadyUndoneIsNotUndoneTwice() {
+        val here = answer(500)
+        val unknown = read("""{"kind":"speech","time":5,"device":"a"}""")
+        val brought = answer(600).copy(origin = listOf("i"))
+        val history = historyOf(here, unknown, brought)
+        fun undo(event: Event) = history.log("c").eventFor(Fact.Void(OneEvent(event.reference)), 1000, "a")
+        fun record(event: Event) = event.also { history.add("c", listOf(it)) }
+        for (event in listOf(here, unknown)) {
+            val first = record(undo(event))
+            val message = assertFailsWith<IllegalArgumentException> { undo(event) }.message
+            assertEquals("It is already undone. To bring it back, undo what undid it", message)
+            // An undo that was undone does not count, and then it can be done again. That one, only once too.
+            val back = record(undo(first))
+            assertFailsWith<IllegalArgumentException> { undo(first) }
+            record(undo(event))
+            assertFailsWith<IllegalArgumentException> { undo(event) }
+            record(undo(back))
+        }
+        // Two devices can undo the same thing: what another one sends is kept.
+        val twice = Event(2000, Fact.Void(OneEvent(here.reference)), device = "b")
+        assertEquals(1, history.add("c", listOf(twice)).added)
+        // A period is not looked at.
+        val period = Fact.Void(VoidTarget.Range(here.device, here.order..here.order, here.time..here.time))
+        history.log("c").eventFor(period, 1000, "a")
+        // With the import that brought it, too.
+        history.add(null, listOf(Event(3000, Fact.Void(VoidTarget.WholeImport("i")), device = "a")))
+        assertFailsWith<IllegalArgumentException> { undo(brought) }
     }
 
     /** What an import brought is undone with it, and not with the event that says so. */
@@ -354,6 +400,23 @@ class HistoryTest {
         assertEquals(listOf(5L, 10L, 11L), history.valid.map { it.time })
     }
 
+    /** What a baseline says it reflects are orders too: up to one that no clock gives, no answer would count. */
+    @Test
+    fun aBaselineThatReflectsWhatNoClockCanGiveIsNotBroughtIn() {
+        val latest = 8_640_000_000_000_000
+        fun baseline(through: Long, practiceThrough: Long? = null) =
+            Event(1, Fact.Baseline("p", 1, through, 2, practiceThrough = practiceThrough), device = null)
+        fun bring(event: Event) = History("s").importOf(fileOf("other", "c" to listOf(event)), null, 1, 50, "a")
+        bring(baseline(latest, latest))
+        for (event in listOf(baseline(latest + 1, practiceThrough = 5), baseline(5, latest + 1))) {
+            assertFailsWith<IllegalArgumentException>("${event.fact}") { bring(event) }
+            // A file of the same study is added whatever it has.
+            val history = History("s")
+            history.add(fileOf("s", "c" to listOf(event)))
+            assertEquals(1, history.valid.size)
+        }
+    }
+
     /** What is given to the app is what will be read, so that everybody computes with the same number. */
     @Test
     fun aNewEventIsAsItWillBeRead() {
@@ -391,6 +454,13 @@ class HistoryTest {
         history.add(null, listOf(undone))
         assertEquals(3, history.valid.size)
         val other = (again.first().events.single().fact as Fact.Import).id
+        val message = assertFailsWith<IllegalArgumentException> { history.undoImport(import.id, 70, "a") }.message
+        assertEquals("It is already undone. To bring it back, undo what undid it", message)
+        // Unless the undo was undone in turn.
+        val back = history.whole.eventFor(Fact.Void(OneEvent(undone.reference)), 65, "a")
+        history.add(null, listOf(back))
+        history.undoImport(import.id, 70, "a")
+        history.add(null, listOf(history.whole.eventFor(Fact.Void(OneEvent(back.reference)), 68, "a")))
         val change = history.add(null, listOf(history.undoImport(other, 70, "a")))
         assertEquals(before, history.valid)
         assertEquals(2, change.of("c").stopped.size)

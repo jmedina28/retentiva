@@ -87,7 +87,12 @@ class ValidatorTest {
     fun nothingPublishedDisappearsOrChangesWithoutSayingSo() = runCases("published.json") { case ->
         val before = readCourse(edited(case.text("from"), case["before"])).course!!
         val edits = JsonArray((case["before"] as? JsonArray).orEmpty() + (case["edits"] as JsonArray))
-        assertProblems(case, compareWithPublished(readCourse(edited(case.text("from"), edits)), before))
+        val result = readCourse(edited(case.text("from"), edits))
+        assertProblems(case, compareWithPublished(result, before))
+        case.texts("warnings")?.let { expected ->
+            assertEquals(emptyList(), validate(result).map { it.inOneLine() })
+            assertEquals(expected, findWarnings(result, before).map { it.inOneLine() }.sorted())
+        }
     }
 
     @Test

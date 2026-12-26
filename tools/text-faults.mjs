@@ -50,9 +50,9 @@ export const TEXT_FAULTS = [
     'Unit',
   ],
   ['the unit cannot go first', 'WrittenText', 'if (nameOfUnit(own.take(size)) == name) return own.drop(size)', 'Unit'],
-  ['a unit has as many pieces as its name', 'WrittenText', 'unit.numbers.size + 4', 'unit.numbers.size + 1'],
+  ['a unit has as many pieces as its name', 'WrittenText', '3 * unit.numbers.size + 4', 'unit.numbers.size + 1'],
   ['the periods of a unit count', 'WrittenText', 'pieces.filter { it.text != "." }', 'pieces'],
-  ['m2 is not m²', 'WrittenText', `.replace('²', '2')`, ''],
+  ['m2 is not m²', 'WrittenText', `'0' + RAISED_DIGITS.indexOf(character)`, 'character'],
   ['punctuation at the end makes another number', 'WrittenText', 'end > 1 && isMark(pieces[end - 1])', 'false'],
   [
     'a factorial is not another number', 'WrittenText',
@@ -98,7 +98,7 @@ export const TEXT_FAULTS = [
     'way.arePowersPlain && original[n] in "²³"',
     'original[n] in "²³"',
   ],
-  ['-sin x is sin x', 'WrittenText', 'mode.formula == Formula.NONE && startsWithFunction()', 'false'],
+  ['-sin x is sin x', 'WrittenText', 'mode.formula == Formula.NONE && isFormulaWithoutOperation()', 'false'],
   ['the unit cannot go after the sign', 'WrittenText', 'own.first().text == "-" && size + 1 < own.size', 'false'],
   [
     'any unit can go after the sign', 'WrittenText',
@@ -140,8 +140,8 @@ export const TEXT_FAULTS = [
   ['the language says nothing of its numbers', 'WrittenNumber', 'course.language?.let(::usualDecimalSign)', 'null'],
   [
     'what the texts show goes after what the language says', 'WrittenNumber',
-    'decimalSignIn(textsOf(course)) ?: course.language?.let(::usualDecimalSign)',
-    'course.language?.let(::usualDecimalSign) ?: decimalSignIn(textsOf(course))',
+    'decimalSignIn(textsOf(course)) ?: signOfLanguage()',
+    'signOfLanguage() ?: decimalSignIn(textsOf(course))',
   ],
   ['in Switzerland it is as in Germany', 'WrittenNumber', 'parts.any { it in OTHER_COUNTRIES }', 'false'],
   ['the language has no country', 'WrittenNumber', "language.lowercase().split('-', '_')", 'listOf(language)'],

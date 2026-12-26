@@ -36,7 +36,14 @@ internal const val WHOLE_STUDY = ""
  * then adds them.
  */
 class History private constructor(val study: String, private val saved: Map<String, LogSummary>?) {
+    /** A name of a [study] that no backup can have, such as an empty one, is an [IllegalArgumentException]. */
     constructor(study: String) : this(study, null)
+
+    init {
+        require(Identifier.accepts(study)) {
+            "No backup could have this study: its name is empty or has half a character. Give its identifier"
+        }
+    }
 
     /** What concerns every course: the settings of the study, and which files were brought in. */
     val whole: LogHistory = logOf(null) { UndoneImports() }
@@ -60,9 +67,19 @@ class History private constructor(val study: String, private val saved: Map<Stri
     val courseNames: List<String>
         get() = buildList { courses.forEach { course, log -> if (log.size > 0) add(course) } }.sorted()
 
-    /** The log of a course, or that of the whole study with `null`. */
-    fun log(course: String?): LogHistory =
-        if (course == null) whole else courses.getOrPut(course) { logOf(course) { whole.undoneHere } }
+    /**
+     * The log of a course, or that of the whole study with `null`. A name that no backup can have, such as an empty
+     * one, is an [IllegalArgumentException].
+     */
+    fun log(course: String?): LogHistory {
+        if (course == null) return whole
+        // Refused now: once it had events, nothing of the history could be written.
+        require(Identifier.accepts(course)) {
+            "No backup could have this course: its name is empty or has half a character. " +
+                "Give its identifier, or null for the whole study"
+        }
+        return courses.getOrPut(course) { logOf(course) { whole.undoneHere } }
+    }
 
     /** Adds what is missing. Adding something that was known changes nothing. */
     fun add(course: String?, events: Collection<Event>): HistoryChange = addAll(listOf(course to events))
@@ -139,7 +156,7 @@ class History private constructor(val study: String, private val saved: Map<Stri
 
     /**
      * The event that undoes a whole import. It goes in the log of the whole study, and holds for every course. One that
-     * is not here is an [IllegalArgumentException].
+     * is not here, or that is already undone, is an [IllegalArgumentException].
      */
     fun undoImport(id: String, time: Long, device: String, deviceType: String? = null): Event {
         var last = whole.highestFrom(id)
@@ -148,6 +165,7 @@ class History private constructor(val study: String, private val saved: Map<Stri
         require(last != null || whole.allEntries.any { (it.event.fact as? Fact.Import)?.id == id }) {
             "There is no import with that identifier"
         }
+        require(!whole.undoneHere.anyOf(listOf(id))) { ALREADY_UNDONE }
         return whole.eventAfter(last, Fact.Void(VoidTarget.WholeImport(id)), time, device, deviceType)
     }
 
@@ -156,7 +174,8 @@ class History private constructor(val study: String, private val saved: Map<Stri
      * at once, and one more that says so, which is the first one. Nothing is added: save them, and then add them.
      *
      * An event with an order that no clock can give is an [IllegalArgumentException]. Nothing could go after it, not
-     * even undoing the import. So is a file of which nothing can be read.
+     * even undoing the import. So is a baseline that reflects up to such an order, and a file of which nothing can be
+     * read.
      */
     fun importOf(
         file: ProgressReading,
@@ -168,7 +187,7 @@ class History private constructor(val study: String, private val saved: Map<Stri
     ): List<EventsToSave> {
         if (!isWhole) throw WholeHistoryNeededException()
         val logs = readableLogs(file)
-        require(logs.all { log -> log.events.all { it.order <= Whole.LATEST_TIME } }) {
+        require(logs.all { log -> log.events.all { it.order <= Whole.LATEST_TIME && it.fact.hasPossibleOrders() } }) {
             "The file has an event with an order that no clock can give"
         }
         // By their name, those that this version knows. A file can have as many others as it likes.
@@ -196,3 +215,7 @@ class History private constructor(val study: String, private val saved: Map<Stri
         fun from(study: String, saved: Map<String, LogSummary>) = History(study, saved)
     }
 }
+
+/** A baseline holds orders too: what goes before them is taken as already counted. */
+private fun Fact.hasPossibleOrders() = this !is Fact.Baseline ||
+    through <= Whole.LATEST_TIME && (practiceThrough ?: through) <= Whole.LATEST_TIME

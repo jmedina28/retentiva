@@ -98,7 +98,7 @@ internal object DecimalSerializer : KSerializer<Double> {
         encoder.encodeSerializableValue(JsonElement.serializer(), JsonUnquotedLiteral(plain(value)))
 
     /** Each platform decides when to write `1.0E-4` and when `0.0001`. Here it is always the second. */
-    private fun plain(value: Double): String {
+    fun plain(value: Double): String {
         val (number, exponent) =
             value.toString().lowercase().split('e').let { it[0].removeSuffix(".0") to (it.getOrNull(1)?.toInt() ?: 0) }
         if (exponent == 0) return number

@@ -24,7 +24,7 @@ import retentiva.textmap.getOrPut
 import retentiva.textmap.textMap
 
 /** The version of the engine. It is stored with each date, to know which answers a fault affected. */
-const val ENGINE_VERSION: String = "0.1"
+const val ENGINE_VERSION: String = "0.2"
 
 /** How busy a day already is, to choose among those that are almost equally good. Infinite if it is a day off. */
 fun interface Workload {
@@ -51,6 +51,9 @@ class ReviewCalendar internal constructor(
     /** From the whole history. To open a course sooner, see [openSnapshot]. */
     constructor(history: History, course: String, syllabus: Syllabus, model: MemoryModel = Fsrs6()) :
         this(history, course, syllabus, model, null)
+
+    /** The version of the course that it was made with, or `null` if it has none. */
+    val version: String? get() = syllabus.version
 
     private val log = history.log(course)
     private var context = contextNow()
@@ -328,8 +331,7 @@ class ReviewCalendar internal constructor(
         if (syllabus.find(item)?.let { syllabus.rulesOf(it.section).steps } != null) return null
         val track = tracks[item]?.takeIf { it.isAnswered } ?: return null
         val memory = track.memory ?: return null
-        val days = maxOf(0L, day.toLong() - track.lastDay).toInt()
-        return model.recall(memory.stability * track.decision!!.factor, days)
+        return model.recall(memory.stability * track.decision!!.factor, track.daysSince(day))
     }
 
     /**
@@ -385,8 +387,9 @@ class ReviewCalendar internal constructor(
      * reviews of this course are counted. An app with several courses can add up those of all of them. If [fact] does
      * not say with which version of the course it was recorded, it gets that of this one.
      *
-     * What cannot be right is an [IllegalArgumentException]: a study day that is far from [time], or undoing or
-     * amending something that is not in the log of this course.
+     * What cannot be right is an [IllegalArgumentException]: a study day that is far from [time], undoing or amending
+     * something that is not in the log of this course, undoing an event that is already undone, or something new about
+     * an item or a section that the course does not have. It does not know the exercises.
      *
      * From a snapshot, it throws [WholeHistoryNeededException] with what could not be added later, so that nothing is
      * saved in vain.
@@ -399,6 +402,7 @@ class ReviewCalendar internal constructor(
         workload: Workload? = null,
     ): Event {
         require(fact !is Fact.Void || fact.target !is VoidTarget.WholeImport) { "Use undoImport of the history" }
+        requireInTheCourse(fact)
         if (fact !is Fact.Answer) return log.eventFor(withVersion(fact), time, device, deviceType)
         // What the app may have copied from another answer is decided again.
         val plain = fact.copy(
@@ -408,17 +412,16 @@ class ReviewCalendar internal constructor(
         )
         val event = log.eventFor(plain, time, device, deviceType)
         if (!fact.counts || fact.isRepeat) return event
-        val place = syllabus.find(fact.item)
-        val rules = syllabus.rulesOf(place?.section)
+        val place = syllabus.find(fact.item)!!
+        val rules = syllabus.rulesOf(place.section)
         val track = tracks[fact.item] ?: Track(fact.item)
         val informed = (event.fact as Fact.Answer).copy(
             engine = ENGINE_VERSION,
             model = model.name.takeIf { rules.steps == null },
-            targetRetention = targetRetentionOf(place?.section),
-            personalFactor = personalFactorOf(place?.section),
+            targetRetention = targetRetentionOf(place.section),
+            personalFactor = personalFactorOf(place.section),
             fingerprint = Checksum(track.fingerprint).toString(),
         )
-        if (place == null) return event.with(informed)
         val after = track.copy()
         val effect = Replay(context, fact.item, place).step(after, log.entryOf(event.copy(fact = informed)))
         settle(after, place)
@@ -429,6 +432,26 @@ class ReviewCalendar internal constructor(
         if (!canChoose) return event.with(informed.copy(due = after.due))
         val chosen = balanced(after, rules, context.targets.of(place.section).now, workload ?: workload(fact.item))
         return event.with(informed.copy(due = chosen, unbalancedDue = after.due.takeIf { it != chosen }))
+    }
+
+    /**
+     * What has just happened has to be about something of the course: if not, it would wait for ever. What names an
+     * event of the log, and what the syllabus does not know, is not looked at.
+     */
+    private fun requireInTheCourse(fact: Fact) {
+        val items = when (fact) {
+            is Fact.Answer -> listOf(fact.item)
+            is Fact.Introduction -> listOf(fact.item)
+            is Fact.Exclusion -> listOf(fact.item)
+            is Fact.Advance -> listOf(fact.item)
+            is Fact.Reset -> fact.items
+            else -> emptyList()
+        }
+        for (item in items) require(syllabus.find(item) != null) {
+            "This course has no item \"$item\". Is it of another course, or the identifier of an exercise?"
+        }
+        val section = (fact as? Fact.Setting)?.section ?: return
+        require(syllabus.hasSection(section)) { "This course has no section \"$section\"" }
     }
 
     /** Without its version, something would no longer count once a text is revised. */
@@ -456,7 +479,8 @@ class ReviewCalendar internal constructor(
         var least = Double.POSITIVE_INFINITY
         var isChosenOff = true
         for (days in decision.daysLike(ideal, rules, target, model)) {
-            val busy = workload.on(later(decision.day, days))
+            // Of the day on which it would really fall: what keeps failing does not go beyond its limit.
+            val busy = workload.on(minOf(decision.limit, later(decision.day, days)))
             require(!busy.isNaN()) { "The workload of a day must be a number" }
             val isOff = busy == Double.POSITIVE_INFINITY
             val distance = (if (days < ideal) ideal - days else days - ideal) / DISTANCE_WEIGHT

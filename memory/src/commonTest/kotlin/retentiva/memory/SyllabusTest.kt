@@ -74,6 +74,24 @@ class SyllabusTest {
     }
 
     @Test
+    fun aRevisionReachesTheItemsThatComeFromTheRevisedText() {
+        fun validSince(kind: String): List<String?> {
+            val syllabus = syllabusOf(
+                """"version": "2027-01-15", "readings": [{"id": "r", "title": "R",
+                "passages": [{"id": "c1", "text": "One."}, {"id": "c2", "text": "Two."}]}],
+                "changes": [{"id": "x", "kind": "$kind", "since": "2027-01-10", "reading": "r",
+                "passages": [{"id": "c1", "before": "Another."}]}],
+                "items": [{"id": "without", "reading": "r"}, {"id": "empty", "reading": "r", "passages": []},
+                {"id": "first", "reading": "r", "passages": ["c1"]},
+                {"id": "second", "reading": "r", "passages": ["c2"]}]""",
+            )
+            return listOf("without", "empty", "first", "second").map { syllabus.find(it)!!.validSince }
+        }
+        assertEquals(listOf("2027-01-10", "2027-01-10", "2027-01-10", null), validSince("revision"))
+        assertEquals(listOf(null, null, null, null), validSince("correction"))
+    }
+
+    @Test
     fun anItemSaysWhetherItIsAskedAndShown() {
         val syllabus = syllabusOf(
             """"sections": [{"id": "s", "name": "S", "rules": {"introduceFirst": false}}],

@@ -218,7 +218,10 @@ data class Item(
     val retired: Boolean? = null,
     val replacedBy: List<String>? = null,
     val extra: AnyValue = null,
-)
+) {
+    /** An empty list says no more than the absence of the field. */
+    val comesFromTheWholeReading: Boolean get() = passages.isNullOrEmpty()
+}
 
 /** What is shown the first time, if there is no reading. */
 @Serializable
@@ -248,7 +251,7 @@ data class Change(
 enum class ChangeKind { @SerialName("correction") CORRECTION, @SerialName("revision") REVISION }
 
 @Serializable
-data class EarlierText(val id: String, val before: String, val extra: AnyValue = null)
+data class EarlierText(@NotBlank val id: String, val before: String, val extra: AnyValue = null)
 
 @Serializable
 data class MockExam(

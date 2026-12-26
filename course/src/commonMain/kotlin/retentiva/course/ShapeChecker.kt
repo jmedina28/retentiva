@@ -15,6 +15,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.math.absoluteValue
+import kotlin.math.floor
 
 /**
  * Compares what is in a file with the classes of the course: nothing required is missing, nothing is left over and each
@@ -223,7 +224,8 @@ internal class ShapeChecker(private val report: (ProblemKind, List<Any>, String)
     }
 
     private fun probability(value: JsonElement) {
-        val number = value.asNumber
+        // The history keeps six decimals, rounded in this way, so what it would read is what has to be allowed.
+        val number = value.asNumber?.let { floor(it * MILLION + 0.5) / MILLION }
         if (number == null || number < LEAST_PROBABLE || number >= 1) {
             fail(ProblemKind.WRONG_VALUE, "Must be at least 0.5 and below 1. Write 85% as 0.85")
         }
@@ -266,6 +268,7 @@ internal class ShapeChecker(private val report: (ProblemKind, List<Any>, String)
         const val TEXT = "text"
         const val EXTRA = "extra"
         const val LEAST_PROBABLE = 0.5
+        const val MILLION = 1_000_000.0
         const val LETTERS_PER_TYPO = 4
         const val LONGEST_NAME = 60
     }

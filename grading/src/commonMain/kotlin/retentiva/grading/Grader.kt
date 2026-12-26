@@ -170,6 +170,7 @@ class Grader(
     fun appeal(
         calendar: ReviewCalendar, answer: Event, parts: Set<String>? = null, generate: Generator? = null,
     ): Fact.Amendment? {
+        requireSameVersion(calendar)
         val fact = requireNotNull(answer.fact as? Fact.Answer) { "Only an answer can be appealed" }
         val grading = gradeAgain(fact, generate, isAppeal = true) ?: return null
         val unknown = parts?.firstOrNull { it !in grading.verdict.parts }
@@ -179,6 +180,15 @@ class Grader(
         val amendments = calendar.history.log(calendar.course).valid.mapNotNull { it.fact as? Fact.Amendment }
         val now = amendments.lastOrNull { it.item == fact.item && it.answer == reference }?.result ?: fact.result
         return if (isBetter(result, than = now)) Fact.Amendment(fact.item, reference, result, BY_LEARNER) else null
+    }
+
+    /** What is graded would be recorded with the version of the calendar, and with another one it stops counting. */
+    internal fun requireSameVersion(calendar: ReviewCalendar) {
+        fun named(version: String?) = if (version == null) "no version" else "the version $version"
+        require(course.version == calendar.version) {
+            "The grader has ${named(course.version)} of the course, and the calendar ${named(calendar.version)}. " +
+                "Make both from the same course"
+        }
     }
 }
 

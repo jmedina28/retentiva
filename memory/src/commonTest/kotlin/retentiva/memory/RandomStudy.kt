@@ -223,7 +223,15 @@ internal class RandomStudy(seed: Int, private val steps: Int = 90, private val r
         if (restarts && chance(0.05)) snapshots[device] = device.snapshot()
         if (restarts && chance(0.05)) snapshots[device]?.let(device::open)
         fun record(fact: Fact) = device.save(
-            course, device.withWhole { device.calendars.getValue(course).eventFor(fact, time, device.name) },
+            course,
+            device.withWhole {
+                try {
+                    device.calendars.getValue(course).eventFor(fact, time, device.name)
+                } catch (_: IllegalArgumentException) {
+                    // About an item that is not in the course: it is as if another device had recorded it.
+                    device.history.log(course).eventFor(fact, time, device.name)
+                }
+            },
         )
         if (chance(0.7)) {
             val session = if (chance(0.15)) SessionKind.OPTIONAL_PRACTICE else SessionKind.DAILY
@@ -276,7 +284,13 @@ internal class RandomStudy(seed: Int, private val steps: Int = 90, private val r
         val import = (event.fact as? Fact.Import)?.id ?: event.origin.randomOrNull(random)
         val undone = device.withWhole {
             when {
-                import != null -> device.history.undoImport(import, time, device.name)
+                import != null -> try {
+                    device.history.undoImport(import, time, device.name)
+                } catch (_: IllegalArgumentException) {
+                    val brought = (device.history.courseNames + null).flatMap { device.history.log(it).events }
+                    val last = brought.filter { import in it.origin }.maxOf { it.order }
+                    device.undoneElsewhereToo(null, VoidTarget.WholeImport(import), last, time)
+                }
                 chance(0.25) -> {
                     val range = VoidTarget.Range(
                         event.device, event.order..event.order + DAY, event.time..event.time + DAY,
@@ -284,12 +298,25 @@ internal class RandomStudy(seed: Int, private val steps: Int = 90, private val r
                     device.history.log(log).eventFor(Fact.Void(range), time, device.name)
                 }
                 else -> {
-                    val fact = Fact.Void(VoidTarget.OneEvent(event.reference))
-                    device.history.log(log).eventFor(fact, time, device.name)
+                    val target = VoidTarget.OneEvent(event.reference)
+                    try {
+                        device.history.log(log).eventFor(Fact.Void(target), time, device.name)
+                    } catch (_: IllegalArgumentException) {
+                        device.undoneElsewhereToo(log, target, event.order, time)
+                    }
                 }
             }
         }
         device.save(if (import != null) null else log, undone)
+    }
+
+    /**
+     * A second void, as another device would send it: this one does not prepare it. It gets the order that a void of a
+     * period that ends at [last] would get, because both go after what they name.
+     */
+    private fun Device.undoneElsewhereToo(log: String?, target: VoidTarget, last: Long, time: Long): Event {
+        val period = VoidTarget.Range(name, last..last, time..time)
+        return history.log(log).eventFor(Fact.Void(period), time, name).copy(fact = Fact.Void(target))
     }
 
     /** A file of another study, which sometimes has already been brought, and sometimes has another one inside. */

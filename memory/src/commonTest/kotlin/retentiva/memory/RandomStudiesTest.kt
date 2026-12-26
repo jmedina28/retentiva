@@ -96,6 +96,6 @@ class RandomStudiesTest {
                 for (character in text) digest = digest * 31 + character.code
             }
         }
-        assertEquals("-19d1d0b24434409d", digest.toString(16))
+        assertEquals("-42122bca9014c411", digest.toString(16))
     }
 }

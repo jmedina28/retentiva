@@ -46,7 +46,9 @@ The `answerKind` of a `short-answer` exercise says how strictly to read the resp
 | `number` | Another [way of writing the same number](#numbers), with its unit or without it. In letters, also a wrong accent or hyphen | Never | Any other number |
 | `exact` | Case and spacing | Never | Anything else |
 
-The language plug-in sets the limit between a few wrong words and many in a dictation.
+The language plug-in sets the limit between a few wrong words and many in a dictation. A `sentence` and a `dictation`
+are graded by the plug-in alone, so what the table says is not a mistake there is up to it: the engine forgives nothing,
+not even case, spacing or punctuation.
 
 A gap that the learner types, in a `gap-fill` exercise, follows the rules of `word`. A gap that the learner fills by
 choosing from `distractors` or `gapOptions` must match an accepted answer exactly: what is chosen has no typing errors.
@@ -69,7 +71,7 @@ warning, because the accent is part of the word.
 ### What is the same text
 
 The same text can be stored in several ways, depending on the keyboard and the system. None of this is a mistake in any
-exercise, `exact` included:
+exercise, `exact` included, but a `sentence` and a `dictation` reach the [plug-in](#languages-as-plug-ins) as written:
 
 - an accent stored apart from its letter, and the cedilla that old keyboards put under the Romanian `ș` and `ț`;
 - wide letters, invisible characters and the digits of other scripts, with their signs;
@@ -103,18 +105,35 @@ spaces or both:
 | `10:30 a. m.` | `10:30 am` | `10:30 pm` |
 | `J. K. Rowling` | `J K Rowling` | `K. Rowling` |
 | `52 av. J.-C.` | `52 av. JC` | `52 ap. J.-C.` |
+| `9.8`, a number in `m s⁻²` | `9.8 m s-2` | `9.8 m s2` |
+| `C♯` | `C#` | `C` |
+| `F = m·a` | `F = m a` | `F = ma` |
+| `XX век` | `ХХ век` | `XIX век` |
+| `¹⁴C` | `14C` | `C14` |
+
+In a formula, a `·` with a number, a letter on its own or a bracket on one side, and one of those, a word or a root sign
+on the other, is the sign `×`, also without spaces. Between such things, unless both are numbers, `·`, `×`, `*`, a `.`
+and a space are all the product, so `2·π·r` is `2 π r` and `m.ΔT` is `m·ΔT`, and a course that tells the dot product
+from the cross product needs `exact`. Between two words, as in `col·legi` or `ΔH·ΔS`, the `·` is not a sign.
+
+What is answered can also have an `x` with a space on each side for that sign. In an accepted answer such an `x` is the
+letter, so an author writes `·` or `×`. A course that tells `2H` from `²H` needs `exact` too, because a mass number can
+be typed as `14C` is.
 
 **Signs** such as `+` or `%` are not punctuation: `C++` is not `C`. If the accepted answer has the sign of an operation,
 such as `=`, `×` or a `+` between two things, it is a formula, and so is a power without words of four letters or more.
 Then a hyphen is a minus sign, unless it is next to one of those words. If it has the real minus sign, `−`, every hyphen
-is one. The brackets with an operation inside count too, and so does the prime of a derivative. In a formula, `²` cannot
-be written as `2`:
+is one. The brackets with an operation inside count too, and so does the prime of a derivative. A bracket with a hyphen
+between a single small letter and a digit or another single letter, as in `2(x - 1)`, also makes a formula, unless
+hyphens without spaces join them to a word, as in `(a-t-il)`. So does a negative base with its exponent, as in `(-2)²`.
+In a formula, `²` cannot be written as `2`:
 
 | Accepted | The same | Not the same |
 | --- | --- | --- |
 | `y = -cos(x)` | `y = - cos x` | `y = cos x` |
 | `y = 2(x + 1)` | `y=2(x+1)` | `y = 2x + 1` |
 | `f'(x) = 2x` | `f’(x) = 2x` | `f(x) = 2x` |
+| `(-2)²` | `(-2)^2` | `-2²` |
 
 Anywhere else, what a hyphen says depends on what is next to it, because keyboards write all of them with the same key:
 
@@ -122,7 +141,7 @@ Anywhere else, what a hyphen says depends on what is next to it, because keyboar
 | --- | --- | --- |
 | Next to a sign or a bracket, before a number, or between two single letters or two numbers | A minus sign or a range | `f(x)` for `f(-x)` is `incorrect` |
 | Between two words, or a word and a number, without a space on some side | It joins them | `covid 19` for `covid-19` is `partial` |
-| At one end of a word of one or two letters | Nobody knows: a charge, an ending or a minus sign | `Cl` for `Cl-` is `partial` |
+| At one end of a word of one or two letters, or after a capital letter | Nobody knows: a charge, an ending or a minus sign | `Cl` for `Cl-` is `partial` |
 | Anywhere else, such as between two words with a space on each side, or before what somebody says | A dash, which is punctuation | `Paris, Lyon` for `Paris - Lyon` is `correct` |
 
 Without any other sign, `sin x - cos x` has a dash. Write it with the real minus sign, or as part of a formula. That of
@@ -170,8 +189,11 @@ known study says how many letters to forgive. This is a design choice, and it lo
 - **The last letter has to be right.** Many languages say there who, how many or when: `gata`, `gato` and `gatas`. A
   mistake in an ending is almost never a slip of the finger.
 - **An accent counts as a change,** so a word has a typing error or a wrong accent, not both.
-- **Never a digit, a Roman numeral, or a word too many or too few.** `XVII` is not `XVIII`.
+- **Never a digit, a Roman numeral, or a word too many or too few.** `XVII` is not `XVIII`, and `XVIIe` is not
+  `XVIIIe`.
 - **Never in scripts in which one character is often a word,** such as Chinese, Japanese, Thai or Korean.
+- **Two words of the same kind can be one letter apart,** such as the months `junio` and `julio`, and the engine cannot
+  know it. The author puts the other one in [`confusables`](course-format.md#short-answer), or the course uses both.
 
 Some typing errors are rejected because of this. A learner who does not agree can [say so](#learner-appeals). The other
 way round, accepting another word, teaches a mistake and nobody notices it.
@@ -212,7 +234,8 @@ these that says something decides:
 4. how the texts of the course are written. Only a number that cannot be anything else says it, such as `1.234,5`,
    `1,234,567` or `12,5 %`. In `Article 9.3` or `at 10.30`, the period is not that of a number with decimals;
 5. the `language` of the course, if it writes them in the same way everywhere: `1,000` is a thousand in `en`. It says
-   nothing in `es`, because it depends on the country.
+   nothing in `es`, because it depends on the country. Nor if the course has `teaches` and the two languages do not have
+   the same usual sign, or one of them has none, because the answers can be in that one.
 
 If none of them does, the response is `incorrect`, unless it is written like the answer. The engine never accepts a
 number that could be another one. Nor does it calculate: `1/2` is not `0.5`, `1e3` is not `1000`, and `seven` is `7`
@@ -267,9 +290,9 @@ answer** to the item. The engine also stores which questions were right.
 | `nearPassMark` | Optional. How many questions must be right for the result to be `partial`. With fewer, it is `incorrect` |
 | `marks`, in each question | What the question is worth in an exam |
 
-Only the questions that are `correct` count towards these numbers. If they reach `passMark` only with the help of those
-that are `partial`, the result is `partial`. If a question is `not-asked` and the result depends on it, the whole set is
-`not-asked`, and the learner tries again.
+Only the questions that are `correct` or `easy` count towards these numbers. If they reach `passMark` only with the help
+of those that are `partial`, the result is `partial`. If a question is `not-asked` and the result depends on it, the
+whole set is `not-asked`, and the learner tries again.
 
 The hints and the doubt are of the whole answer: two hints in two questions make the set `incorrect`, however many are
 right.

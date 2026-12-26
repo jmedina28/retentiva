@@ -211,7 +211,32 @@ const COURSE_FAULTS = [
   ],
   ['lines are counted wrongly', 'JsonParser', `text[linesCountedUpTo++] == '\\n'`, `text[linesCountedUpTo++] == '\\r'`],
   // Consistency
-  ['a published course need not say whose it is', 'Validator', 'value.isNullOrEmpty() && !alreadyReported', 'false'],
+  ['a published course need not say whose it is', 'Validator', 'value.isNullOrBlank() && !alreadyReported', 'false'],
+  [
+    'spaces are enough to say whose it is', 'Validator',
+    'value.isNullOrBlank() && !alreadyReported',
+    'value.isNullOrEmpty() && !alreadyReported',
+  ],
+  [
+    'a blank grader corrects sentences', 'Validator',
+    'graders[item.section].isNullOrBlank()',
+    'graders[item.section].isNullOrEmpty()',
+  ],
+  [
+    'a target retention is not rounded before it is checked', 'ShapeChecker',
+    'floor(it * MILLION + 0.5) / MILLION',
+    'it',
+  ],
+  [
+    'a passage that changed can have a blank identifier', 'ShapeChecker',
+    'whole.getElementAnnotations(n)',
+    'whole.getElementAnnotations(n).filterNot { it is NotBlank && whole.serialName.endsWith("EarlierText") }',
+  ],
+  [
+    'a reading left without passages can have changes to any', 'PublishedComparison',
+    'if (new == null) return',
+    'if (new.isNullOrEmpty()) return',
+  ],
   ['what is wrong is also reported as missing', 'Validator', '!alreadyReported', 'true'],
   ['a personal course must say as much', 'Validator', 'forPublication && result.isIdentified', 'result.isIdentified'],
   [
@@ -436,8 +461,15 @@ const COURSE_FAULTS = [
   ['old citations are looked up in the current text', 'Validator', 'earlierText(citation, reading)', 'null'],
   [
     'old citations are looked up in the first change of the list', 'Validator',
-    '.sortedBy { it.version }',
-    '.sortedBy { 0 }',
+    'compareBy<Change>({ it.version }, { it.since })', 'compareBy<Change>({ 0 })',
+  ],
+  [
+    'with the same version, the first change of the list is the older', 'Validator',
+    'compareBy<Change>({ it.version }, { it.since })', 'compareBy<Change>({ it.version })',
+  ],
+  [
+    'of two changes that nothing tells apart, only one is read', 'Validator',
+    'citation.text in it.text', 'false',
   ],
   ['old citations are looked up in earlier changes too', 'Validator', 'it.until > version', 'true'],
   ['a change without a version is not mentioned', 'Validator', 'hasUndatedChange(citation)', 'false'],
@@ -750,9 +782,29 @@ const COURSE_FAULTS = [
     'keyOf(reading.id, old.id, old.text) in recorded',
     'recorded.any { it.startsWith(keyOf(reading.id, old.id)) }',
   ],
-  ['an old change can record a new one', 'PublishedComparison', 'change.since > before.version', 'true'],
+  ['an old change can record a new one', 'PublishedComparison', 'change.since > published.version', 'true'],
   ['a published change can be edited', 'PublishedComparison', 'old != change', 'false'],
-  ['a new change can belong to an old version', 'PublishedComparison', '!isLater(change)', 'false'],
+  ['a new change can belong to an old version', 'PublishedComparison', '!isLater(change, before)', 'false'],
+  [
+    'a quotation that changed on its own is not mentioned', 'PublishedComparison',
+    'isTheRestTheSame && citations != published',
+    'false',
+  ],
+  [
+    'an item that does not come from a revised passage is not mentioned', 'PublishedComparison',
+    '!comesFromIt',
+    'false',
+  ],
+  [
+    'a quotation that is the answer is read again', 'PublishedComparison',
+    'task is Task.SelfAssessed && task.answer == null',
+    'false',
+  ],
+  [
+    'an item with an empty list of passages comes from none', 'PublishedComparison',
+    'item.comesFromTheWholeReading', 'item.passages == null',
+  ],
+  ['a correction is taken for a revision', 'PublishedComparison', 'it.kind == ChangeKind.REVISION', 'true'],
   ['the version can go back', 'PublishedComparison', 'new < old', 'false'],
   ['the version can be removed', 'PublishedComparison', 'isBroken("version")', 'true'],
   ['a version that is not understood seems to be removed', 'PublishedComparison', 'isBroken("version")', 'false'],
@@ -801,7 +853,62 @@ const COURSE_FAULTS = [
     'false',
   ],
   ['four gaps are too many', 'Warnings', 'gaps > MOST_GAPS', 'gaps >= MOST_GAPS'],
+  [
+    'an item that waits to be mastered is not mentioned', 'Warnings',
+    'byItem.getValue(it.value.id).all { one -> one.value.availableFrom != null }',
+    'false',
+  ],
+  ['a mock exam can ask for more questions than there are', 'Validator', 'part.count > available', 'false'],
+  ['a pass mark can be more than can be obtained', 'Validator', 'passMark > most', 'false'],
+  ['a first option that is never correct is not mentioned', 'Warnings', 'byChance >= TOO_UNLIKELY', 'true'],
+  [
+    'an answer that is more than a number is not mentioned', 'Warnings',
+    'rest.any { it.kind == PieceKind.WORD || isSignOfUnit(it) }',
+    'false',
+  ],
+  [
+    'options that only differ in a space are not mentioned', 'Warnings',
+    'looks.map(::joinedToNumbers).repeated().isNotEmpty()',
+    'false',
+  ],
+  ['a mistake that adds marks is not mentioned', 'Warnings', '(exam.marks?.wrong ?: 0.0) > 0', 'false'],
+  [
+    'something external has no limit in a mock exam', 'Validator',
+    '1L',
+    '(if (it is Task.External) NO_LIMIT else 1L)',
+  ],
+  ['two answers in one are not mentioned', 'Warnings', 'task.answers.any(::looksLikeTwo)', 'false'],
+  [
+    'the same question with different answers is not mentioned', 'Warnings',
+    'one.answers.none { it in shared }',
+    'false',
+  ],
+  [
+    'the same question with different answers ignores accents', 'Warnings',
+    'WrittenText(small).look',
+    'plain(exercise.prompt)',
+  ],
   // Spreadsheets
+  ['letters lost in many rows are not an error', 'Spreadsheet', 'isSavedWithoutLetters && row.hasLostLetters', 'false'],
+  [
+    'a row of question marks is taken for lost letters', 'Spreadsheet',
+    'rows.count { it.hasLostLetters } >= ROWS_THAT_TELL',
+    'true',
+  ],
+  ['an error of the spreadsheet program is not mentioned', 'Spreadsheet', 'cells.any(::isErrorOfTheProgram)', 'false'],
+  [
+    'a repeated question only asks for an identifier', 'Spreadsheet',
+    '"Row $earlier has the same question, or one that differs only in accents, capital letters or punctuation. '
+      + 'Say in the question what tells them apart, as in \\"bank (of a river)\\". If they ask for the same thing, '
+      + 'remove one. If the difference is only an accent, give each one its own identifier, in a column called '
+      + '\\"id\\""',
+    '"Row $earlier has the same question. Give each one its own identifier, in a column called \\"id\\""',
+  ],
+  [
+    'a lost identifier is taken for one', 'Spreadsheet',
+    'row.identifier?.takeUnless(::isOnlyQuestionMarks)',
+    'row.identifier',
+  ],
   [
     'identifiers come from the row', 'Spreadsheet',
     'one(Column.QUESTION)?.let(::identifierFrom)?.ifEmpty { null }',
@@ -813,6 +920,12 @@ const COURSE_FAULTS = [
   ['two extra columns can have the same name', 'Spreadsheet', 'extras.toTextSet().size < extras.size', 'false'],
   ['a question can give an empty identifier', 'Spreadsheet', 'id.isEmpty()', 'false'],
   ['a name can give an empty identifier', 'Spreadsheet', 'findings.isEmpty() && courseId.isEmpty()', 'false'],
+  ['a course can have no name', 'Spreadsheet', 'findings.isEmpty() && courseName.isBlank()', 'false'],
+  [
+    'a dash stays in the name of an extra column', 'Spreadsheet',
+    ".trimStart(' ', ':', '.', '-', '_')",
+    ".trimStart(' ', ':', '.')",
+  ],
   [
     'the copy with identifiers is another course', 'Spreadsheet',
     'listOf("name" to courseName, "id" to courseId)',
@@ -1008,6 +1121,49 @@ const COURSE_FAULTS = [
   ],
   ['Windows-1252 is read as if it were Latin-1', 'TextDecoder', 'FROM_80_TO_9F[code - 0x80]', 'code.toChar()'],
   ['what is not a text is read as one', 'TextDecoder', 'code in UNDEFINED', 'false'],
+
+  // What is compared
+  [
+    'a bracket does not make a formula', 'WrittenText', 'startsWithFunction() || hasBracketOfFormula()',
+    'startsWithFunction()',
+  ],
+  ['a word with hyphens has subtractions', 'WrittenText', 'isInWord[before] || isInWord[after]', 'false'],
+  ['a unit needs its own signs', 'WrittenText', 'typedInUnit(it)', 'it'],
+  ['a typed unit has no more pieces', 'WrittenText', '3 * unit.numbers.size + 4', 'unit.numbers.size + 4'],
+  [
+    'a sharp and a flat are only themselves', 'PieceReader', 'TYPED.getValue(character)',
+    'if (character == \'♯\' || character == \'♭\') character.toString() else TYPED.getValue(character)',
+  ],
+  ['the product of two letters is not a space', 'PieceReader', 'way.areProductsSpaces && isProduct(text, n)', 'false'],
+  [
+    'a product leaves no brackets', 'PieceReader',
+    'way.areProductsSpaces && pieces.lastIndex > start + 1', 'false',
+  ],
+  ['an x after a sign is one too', 'PieceReader', 'before != lastProduct', 'true'],
+  ['an x that the author wrote is the sign too', 'WrittenText', 'true.takeUnless { isAccepted }', 'true'],
+  ['a period is no way of typing a product', 'PieceReader', '"×*\\u00B7."', '"×*\\u00B7"'],
+  ['a dot in a formula is no sign', 'PieceReader', 'isFormula && isBetweenFactors(text, n)', 'false'],
+  ['a word after a sign is no factor', 'PieceReader', 'isLetter(text, after)', 'false'],
+  ['a word before a sign is no factor', 'PieceReader', 'isLetter(text, before)', 'false'],
+  ['a root is no factor', 'PieceReader', 'it != null && it in "√∛∜"', 'false'],
+  [
+    'a number is no factor of a product', 'PieceReader',
+    'text.getOrNull(before).isDigit && text.getOrNull(after).isDigit',
+    'text.getOrNull(before).isDigit || text.getOrNull(after).isDigit',
+  ],
+  ['both readings of a product are compared', 'WrittenText', '"*$it"', 'it'],
+  ['Cyrillic letters are not Roman', 'Characters', 'ROMAN_NUMERAL.matches(latin)', 'false'],
+  ['any Cyrillic word is Roman', 'Characters', 'ROMAN_NUMERAL.matches(latin)', 'true'],
+  ['a single Cyrillic letter is Roman', 'Characters', 'word.length < 2', 'false'],
+  ['a mass number stays raised', 'PieceReader', '!isJoined', 'false'],
+  ['every raised number is a mass number', 'PieceReader', '!isJoined', 'true'],
+  ['a mass number after ^ stays raised', 'PieceReader', 'original.getOrNull(n + 1).isDigit && isMassNumber(n + 1, end, n - 1)', 'false'],
+  [
+    'a negative base does not need its brackets', 'PieceReader',
+    'last == start + 1 && isExponent(characters.getOrNull(n + 1))', 'false',
+  ],
+  ['the charge of a long ion is a dash', 'PieceReader', 'isAfterCapital(n)', 'false'],
+  ['what is taught writes its numbers as the explanations', 'WrittenNumber', 'usualDecimalSign(taught) == sign', 'true'],
 ];
 
 /** The modules, with their faults and the classes that test them. */

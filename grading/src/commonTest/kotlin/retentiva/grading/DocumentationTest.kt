@@ -10,6 +10,7 @@ import retentiva.course.Problem
 import retentiva.course.readCourse
 import retentiva.course.validate
 import retentiva.example.Exercises
+import retentiva.example.French
 import retentiva.memory.ReviewCalendar
 import retentiva.memory.syllabus
 import retentiva.progress.AnswerResult
@@ -106,6 +107,10 @@ class DocumentationTest {
         assertEquals(AnswerResult.PARTIAL, exercises.judge("s", knewIt = true, wasHard = true, day = 20_833).result)
         exercises.courseHasChanged()
         assertEquals(3, history.log("c").valid.size)
+        val sentence = courseAsking(
+            "Le pain.", more = """, "answerKind": "sentence"""", course = """{ "rules": { "grader": "fr" } }""",
+        )
+        assertEquals(AnswerResult.CORRECT, Grader(sentence, mapOf("fr" to French)).write(" le pain").result)
     }
 
     private fun resultOf(answer: String, written: String, more: String = "") =
@@ -114,11 +119,13 @@ class DocumentationTest {
     @Test
     fun whatIsTheSameText() {
         val text = section("What is the same text")
-        val rows = Regex("""\| `([^`]+)` \| `([^`]+)` \| `([^`]+)` \|""").findAll(text).map { it.destructured }.toList()
-        assertEquals(14, rows.size)
-        for ((accepted, same, other) in rows) {
-            assertEquals(AnswerResult.CORRECT, resultOf(accepted, same), "$same for $accepted")
-            assertEquals(AnswerResult.INCORRECT, resultOf(accepted, other), "$other for $accepted")
+        val row = Regex("""\| `([^`]+)`(?:, a number in `([^`]+)`)? \| `([^`]+)` \| `([^`]+)` \|""")
+        val rows = row.findAll(text).map { it.destructured }.toList()
+        assertEquals(20, rows.size)
+        for ((accepted, unit, same, other) in rows) {
+            val more = if (unit == "") "" else """, "answerKind": "number", "unit": "$unit""""
+            assertEquals(AnswerResult.CORRECT, resultOf(accepted, same, more), "$same for $accepted")
+            assertEquals(AnswerResult.INCORRECT, resultOf(accepted, other, more), "$other for $accepted")
         }
         val hyphens = Regex("""\| `([^`]+)` for `([^`]+)` is `([a-z]+)` \|""").findAll(text).toList()
         assertEquals(4, hyphens.size)
@@ -134,13 +141,20 @@ class DocumentationTest {
     fun whatIsNotATypingError() {
         val words = Regex("`([^`]+)`").findAll(section("Typing errors")).map { it.groupValues[1] }.toList()
         assertEquals(
-            listOf("casa", "cosa", "three", "tree", "legal", "ilegal", "gata", "gato", "gatas", "XVII", "XVIII"), words,
+            listOf(
+                "casa", "cosa", "three", "tree", "legal", "ilegal", "gata", "gato", "gatas", "XVII", "XVIII", "XVIIe",
+                "XVIIIe", "junio", "julio", "confusables",
+            ),
+            words,
         )
         val pairs = listOf(
             "casa" to "cosa", "three" to "tree", "XVIII" to "XVII", "legal" to "ilegal",
-            "gata" to "gato", "gata" to "gatas",
+            "gata" to "gato", "gata" to "gatas", "XVIIIe" to "XVIIe",
         )
         for ((one, other) in pairs) assertEquals(AnswerResult.INCORRECT, resultOf(one, other), "$one and $other")
+        assertEquals(AnswerResult.PARTIAL, resultOf("julio", "junio"))
+        val listed = """, "confusables": [{ "value": "junio", "meaning": "m" }]"""
+        assertEquals(AnswerResult.INCORRECT, resultOf("julio", "junio", listed))
     }
 
     @Test

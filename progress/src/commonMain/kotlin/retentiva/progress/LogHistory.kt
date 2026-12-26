@@ -9,6 +9,8 @@ import retentiva.textmap.getOrPut
 import retentiva.textmap.textMap
 import kotlin.math.abs
 
+internal const val ALREADY_UNDONE = "It is already undone. To bring it back, undo what undid it"
+
 /** What changed in a log when some events were added to it. */
 class LogChange internal constructor(
     /** The events that were not known, or that were known only from an import. */
@@ -277,7 +279,8 @@ class LogHistory internal constructor(
      * not know the first.
      *
      * [time] is what the clock of the device says, right or wrong. What cannot be right is an
-     * [IllegalArgumentException]: a study day that is far from that time, or undoing or amending what is not here.
+     * [IllegalArgumentException]: a study day that is far from that time, undoing or amending what is not here, or
+     * undoing an event that is already undone.
      *
      * From a snapshot, it throws [WholeHistoryNeededException] with what could not be added later.
      */
@@ -298,9 +301,14 @@ class LogHistory internal constructor(
             val named = (fact.target as? VoidTarget.OneEvent)?.event ?: return
             require(named.kind != IMPORT) { "Use undoImport, which also undoes everything that the import brought" }
             val key = keyOf(named)
-            require(allEntries.any { it.event.time == named.time && keyOf(it.event.reference) == key }) {
+            val found = groups.filter {
+                it.first().event.time == named.time && keyOf(it.first().event.reference) == key
+            }
+            require(found.isNotEmpty()) {
                 "What is undone is not in this log. It may be in that of another course, or in that of the whole study"
             }
+            // With two voids, undoing one of them would not bring it back.
+            require(found.any(::isStanding)) { ALREADY_UNDONE }
         }
         if (fact is Fact.Amendment) {
             val named = allEntries.map { it.event }.filter {
@@ -310,6 +318,13 @@ class LogHistory internal constructor(
             require(named.isNotEmpty()) { "The answer that is amended is not in this log" }
             require(named.any { (it.fact as Fact.Answer).item == fact.item }) { "That answer is of another item" }
         }
+    }
+
+    /** Whether it has not been undone. What is not understood is never among those that count. */
+    private fun isStanding(copies: List<Entry>): Boolean {
+        val first = copies.first()
+        return if (first.event.fact is Fact.Unknown) validity.counts(copies)
+        else counting.binarySearch(first, ByPlace) >= 0
     }
 
     /** Some kinds only have an effect in the log of a course, and others only in that of the whole study. */
