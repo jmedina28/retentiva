@@ -132,7 +132,8 @@ expanding.
 [Kang et al., 2014](https://doi.org/10.3758/s13423-014-0636-z) ·
 [Karpicke and Bauernschmidt, 2011](https://doi.org/10.1037/a0023436) ·
 [Gerbier et al., 2014](https://doi.org/10.1080/09658211.2014.944916) ·
-[Su et al., 2023](https://doi.org/10.1109/TKDE.2023.3251721)
+[Su et al., 2023](https://doi.org/10.1109/TKDE.2023.3251721) ·
+[Karpicke and Roediger, 2010](https://doi.org/10.3758/MC.38.1.116)
 
 ### Reviewing when forgetting is near
 
