@@ -142,6 +142,36 @@ class GradingCasesTest {
         assertEquals("correct ACCEPTED", Grader(courseWith(set, reading)).grade("x", attempt).asText())
     }
 
+    /** Where the conditions have not changed the result, the result already says it. */
+    @Test
+    fun whatTheLearnerSaidIsRecordedIfTheResultDoesNotSayIt() {
+        val judged = Grader(courseWith(json("""{ "type": "self-assessed", "answer": "4" }""") as JsonObject))
+        fun recorded(attempt: Attempt, grader: Grader = judged) = grader.grade("x", attempt).answerOn(1).assessment
+        val (easy, normal, hard) = listOf(Effort.NONE, Effort.NORMAL, Effort.HARD).map { SelfAssessment(true, it) }
+        val changed = listOf(
+            Attempt(assessment = easy, hints = 1), Attempt(assessment = normal, isDoubtful = true),
+            Attempt(assessment = normal, lookedAtText = true), Attempt(assessment = hard, hints = 2),
+        )
+        assertEquals(changed.map { it.assessment }, changed.map { recorded(it) })
+        val same = listOf(
+            Attempt(assessment = easy), Attempt(assessment = hard, hints = 1),
+            Attempt(assessment = SelfAssessment(false), hints = 2), Attempt(assessment = easy, isBlank = true),
+        )
+        assertEquals(List(same.size) { null }, same.map { recorded(it) })
+        // It may have been generated.
+        val made = Grader(courseWith(json("""{ "type": "generated", "generator": "g", "parameters": 1 }""") as JsonObject))
+        val generated = Attempt(assessment = easy, hints = 1, generated = Task.SelfAssessed(answer = "4"))
+        assertEquals(easy, recorded(generated, made))
+        // No other type has one, and in a set each part already says what its question was worth.
+        val written = Attempt(JsonPrimitive("right"), hints = 1, assessment = easy)
+        assertEquals(null, recorded(written, Grader(courseAsking("right"))))
+        val set = json("""{ "type": "question-set", "reading": "r", "passMark": 1,
+            "questions": [{ "id": "q", "type": "self-assessed", "prompt": "?", "answer": "4" }] }""") as JsonObject
+        val reading = json("""{ "readings": [{ "id": "r", "title": "R", "passages": [] }] }""") as JsonObject
+        val questions = Attempt(hints = 1, assessment = easy, questions = mapOf("q" to Supplied(easy)))
+        assertEquals(null, recorded(questions, Grader(courseWith(set, reading))))
+    }
+
     @Test
     fun aMistakeOfTheAppIsAnError() {
         val grader = Grader(courseAsking("right"))

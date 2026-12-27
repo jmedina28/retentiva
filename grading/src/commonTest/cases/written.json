@@ -649,9 +649,21 @@
     "given": { "1.000": "incorrect DIFFERENT", "1,000": "incorrect DIFFERENT", "1 000": "correct ACCEPTED" }
   },
   {
-    "name": "what the course shows goes before what its language says",
+    "name": "what the language of the course says goes before what its texts show",
     "kind": "number", "answers": ["1000"],
     "course": { "language": "en", "readings": [{ "id": "r", "title": "R", "passages": [{ "id": "1", "text": "It has 2.500.000 people." }] }] },
+    "given": { "1.000": "incorrect DIFFERENT", "1,000": "correct ACCEPTED" }
+  },
+  {
+    "name": "a single quotation does not change how the numbers of a course are read",
+    "kind": "number", "answers": ["1000"],
+    "course": { "language": "en", "readings": [{ "id": "r", "title": "R", "passages": [{ "id": "1", "text": "It says 12,5 %." }] }] },
+    "given": { "1,000": "correct ACCEPTED", "1": "incorrect DIFFERENT", "1.000": "incorrect DIFFERENT" }
+  },
+  {
+    "name": "if the language says nothing the texts do",
+    "kind": "number", "answers": ["1000"],
+    "course": { "language": "es", "readings": [{ "id": "r", "title": "R", "passages": [{ "id": "1", "text": "It has 2.500.000 people." }] }] },
     "given": { "1.000": "correct ACCEPTED", "1,000": "incorrect DIFFERENT" }
   },
   {

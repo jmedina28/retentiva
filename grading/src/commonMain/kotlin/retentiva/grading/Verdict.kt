@@ -62,17 +62,37 @@ class Verdict internal constructor(
         get() = wordResults?.withIndex()?.associate { (n, result) -> "${n + 1}" to result }
             ?: parts.mapValues { it.value.result }.ifEmpty { null }
 
-    /**
-     * What it would be worth if what the learner wrote were right too. Only in the parts with these [names], if some
-     * are given.
-     */
-    internal fun ifRight(names: Set<String>? = null): AnswerResult = when {
+    /** What it would be worth if what the learner wrote were right too. */
+    internal fun ifRight(): AnswerResult = when {
         isWritten -> AnswerResult.CORRECT
         parts.isEmpty() -> result
-        else -> scoring(parts.map { (name, part) ->
-            if (names == null || name in names) part.ifRight() else part.result
-        })
+        else -> scoring(parts.values.map { it.ifRight() })
     }
+
+    private val hasWriting: Boolean get() = isWritten || parts.values.any { it.hasWriting }
+
+    /**
+     * What it is worth after an appeal of the parts with these [names], or of all of them, or `null` if nothing of that
+     * was written. Each of the other parts is worth the better of what was [stored] of it and what it is worth [again].
+     */
+    internal fun appealed(names: Set<String>?, stored: Map<String, AnswerResult>, again: Verdict?): AnswerResult? {
+        if (parts.isEmpty()) return AnswerResult.CORRECT.takeIf { isWritten }
+        var isAnythingWritten = false
+        val results = parts.map { (name, part) ->
+            val before = better(stored[name], again?.parts?.get(name)?.result)
+            if ((names == null || name in names) && part.hasWriting) {
+                isAnythingWritten = true
+                better(before, part.ifRight())
+            } else before
+        }
+        return if (isAnythingWritten) scoring(results) else null
+    }
+}
+
+/** What is not known counts as wrong. */
+private fun better(one: AnswerResult?, other: AnswerResult?): AnswerResult {
+    val first = one ?: AnswerResult.INCORRECT
+    return if (other != null && isBetter(other, than = first)) other else first
 }
 
 /** Every part has to be right. What is almost right in one of them is almost right as a whole. */

@@ -29,8 +29,8 @@ data class Attempt(
 /** What is needed to grade a question of a set, and is neither in the course nor in the response. */
 data class Supplied(val assessment: SelfAssessment? = null, val generated: Task? = null)
 
-/** What the learner says after seeing the answer. If the learner did not know it, the effort is not asked. */
-data class SelfAssessment(val knewIt: Boolean, val effort: Effort = Effort.NORMAL)
+/** What the learner says after seeing the answer. It is part of the history, because an answer can store it. */
+typealias SelfAssessment = retentiva.progress.SelfAssessment
 
 /** How hard it was to recall. */
-enum class Effort { NONE, NORMAL, HARD }
+typealias Effort = retentiva.progress.Effort

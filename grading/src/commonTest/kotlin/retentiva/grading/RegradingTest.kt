@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import retentiva.course.Course
 import retentiva.course.Task
+import retentiva.memory.ENGINE_VERSION
 import retentiva.memory.ReviewCalendar
 import retentiva.memory.openSnapshot
 import retentiva.memory.syllabus
@@ -339,6 +340,22 @@ class RegradingTest {
         assertEquals(listOf("correct course"), regraded("""["kitten"]""", set(1, """"cat"""", null), single))
     }
 
+    /** What was stored of a question is what its gap has to be better than, to be distrusted. */
+    @Test
+    fun aGapInASetThatIsNotBetterIsGraded() {
+        fun set(day: Int, gap: String, answers: String) = version(
+            day, """{ "type": "question-set", "reading": "r", "passMark": 2, "questions": [
+                { "id": "q", "type": "gap-fill", "prompt": "?", "text": "[[1]]", "gaps": [["$gap"]] },
+                { "id": "w", "type": "short-answer", "prompt": "?", "answers": $answers }
+            ] }""", """, "readings": [{ "id": "r", "title": "R", "passages": [] }]""",
+        )
+        val device = Device("a", set(1, "mondey", """["voiture"]"""))
+        device.answer(Attempt(json("""{ "q": ["mondey"], "w": "auto" }""")))
+        // Now it is only almost right.
+        device.open(set(2, "monday", """["voiture", "auto"]"""))
+        assertEquals(listOf("partial course"), device.regrade().asText())
+    }
+
     /** Nobody chooses a word with a typing error. */
     @Test
     fun aWordThatCouldBeChosen() {
@@ -366,6 +383,57 @@ class RegradingTest {
         // The author says that it is almost right.
         device.open(gap(3, """, "nearMisses": ["maizon"]"""))
         assertEquals(listOf("partial course"), device.regrade().asText())
+    }
+
+    /** A wrong word that was chosen can differ from the right one only in what is forgiven when it is typed. */
+    @Test
+    fun aGapOnlyGetsBetterWithExactlyWhatIsAccepted() {
+        fun gap(day: Int, accepted: List<String>, more: String = "") = version(
+            day, """{ "type": "gap-fill", "text": "[[1]]",
+                "gaps": [[${accepted.joinToString { "\"$it\"" }}]] $more }""",
+        )
+        fun regraded(
+            text: String, before: Course, after: Course, languages: Map<String, Language> = emptyMap(),
+            change: (Fact.Answer) -> Fact.Answer = { it },
+        ) = Device("a", before, languages).run {
+            answer(Attempt(json("""["$text"]""")), change = change)
+            open(after)
+            regrade().let { it.asText() to it.notGraded }
+        }
+        val refused = emptyList<String>() to 1
+        for ((good, wrong) in listOf("Monday" to "monday", "1.5" to "1,5", "Dr." to "Dr", "Yes!" to "Yes?")) {
+            val listed = gap(1, listOf(good), """, "distractors": ["$wrong"]""")
+            assertEquals(refused, regraded(wrong, listed, gap(2, listOf(good))), wrong)
+        }
+        fun typed(text: String, before: String, after: String) =
+            regraded(text, gap(1, listOf(before)), gap(2, listOf(before, after)))
+        val better = listOf("correct course") to 0
+        assertEquals(better, typed("color", "colour", "color"))
+        assertEquals(better, typed(" ice  pop ", "ice cream", "ice pop"))
+        assertEquals(better, typed("can't", "cannot", "can’t"))
+        assertEquals(refused, typed("color", "colour", "Color"))
+        // The same of what comes close.
+        fun close(text: String) =
+            regraded(text, gap(1, listOf("Monday")), gap(2, listOf("Monday"), """, "nearMisses": ["moon"]"""))
+        assertEquals(listOf("partial course") to 0, close("moon"))
+        assertEquals(refused, close("Moon"))
+        // What was almost right is not right with a capital letter either.
+        val before = gap(1, listOf("Monday"), """, "nearMisses": ["tuesday"]""")
+        assertEquals(refused, regraded("tuesday", before, gap(2, listOf("Monday", "Tuesday"))))
+        // And neither if nobody stored what it was worth.
+        val unknown = regraded("color", gap(1, listOf("colour")), gap(2, listOf("colour", "Color"))) {
+            it.copy(parts = null)
+        }
+        assertEquals(refused, unknown)
+        // What the plug-in says is equivalent looks different.
+        val equivalent = object : Language {
+            override fun areEquivalent(written: String, accepted: String, asked: Asked) = true
+        }
+        val plugged = version(
+            2, """{ "type": "gap-fill", "text": "[[1]]", "gaps": [["colour"]] }""",
+            """, "rules": { "grader": "en" }""",
+        )
+        assertEquals(refused, regraded("hue", gap(1, listOf("colour")), plugged, mapOf("en" to equivalent)))
     }
 
     /** What was right of a sentence can be wrong of the one that is there now. */
@@ -468,6 +536,53 @@ class RegradingTest {
         without.answer("auto")
         without.open(courseAsking("voiture", "auto"))
         assertEquals(emptyList(), without.regrade().amendments)
+    }
+
+    /** It may have been right to say that it is worth less, by a rule that this one does not have. */
+    @Test
+    fun whatANewerVersionAmendedIsLeftAlone() {
+        fun amended(vararg amendments: Triple<AnswerResult, String?, String?>): Pair<Device, Event> {
+            val device = Device("a", asking(2, "voiture"))
+            val answer = device.answer("auto")
+            val reference = AnswerReference(answer.time, answer.order, answer.device)
+            for ((result, version, engine) in amendments) {
+                val fact = Fact.Amendment("x", reference, result, "course", version = version, engine = engine)
+                device.history.add("c", listOf(Event(++device.clock, fact, device = "b")))
+            }
+            device.open(asking(2, "voiture", "auto"))
+            return device to answer
+        }
+        val cases = listOf(
+            Triple("2027-01-03", null, false), Triple(null, "99.0", false), Triple("2027-01-02", ENGINE_VERSION, true),
+            Triple("2027-01-01", "0.2", true), Triple(null, null, true),
+        )
+        for ((version, engine, isRegraded) in cases) {
+            val (device) = amended(Triple(INCORRECT, version, engine))
+            assertEquals(if (isRegraded) 1 else 0, device.regrade().amendments.size, "Amended with $version, $engine")
+        }
+        // Any of those that hold, and not only the last one.
+        val (device) = amended(Triple(INCORRECT, null, "99.0"), Triple(INCORRECT, null, null))
+        assertEquals(emptyList(), device.regrade().amendments)
+        // The learner decides all the same.
+        val (appealed, answer) = amended(Triple(INCORRECT, "2027-01-03", "99.0"))
+        assertEquals(CORRECT, appealed.grader.appeal(appealed.calendar, answer)?.result)
+    }
+
+    /** And whoever records it again says with what, and not who did it first. */
+    @Test
+    fun theBestThatANewerVersionRecordedStillHolds() {
+        val device = Device("a", asking(1, "voiture"))
+        val answer = device.answer("auto")
+        val reference = AnswerReference(answer.time, answer.order, answer.device)
+        fun amendment(result: AnswerResult, version: String?, engine: String?) =
+            Fact.Amendment("x", reference, result, "course", version = version, engine = engine)
+        for (fact in listOf(amendment(CORRECT, "2027-01-03", "99.0"), amendment(PARTIAL, null, null))) {
+            device.history.add("c", listOf(Event(++device.clock, fact, device = "b")))
+        }
+        device.open(asking(1, "voiture"))
+        val again = device.grader.regrade(device.calendar).amendments.single()
+        assertEquals(amendment(CORRECT, null, null), again)
+        assertEquals(amendment(CORRECT, "2027-01-01", ENGINE_VERSION), device.record(again).fact)
     }
 
     @Test

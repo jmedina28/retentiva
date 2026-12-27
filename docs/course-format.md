@@ -946,7 +946,7 @@ identifiers, a few rules apply.
 | An item or an exercise is retired | It is no longer asked. Past answers are kept and still count |
 | An accepted answer is added | Past answers that gave it and were marked wrong [are graded again](grading.md#when-the-course-changes), and most become correct |
 | An accepted answer is removed | It counts for new answers. Past ones keep their result |
-| Pairs, entries or gaps change places | Past answers are not graded again. The validator warns about it |
+| Pairs, entries or gaps change places | Past answers to pairs and entries are not graded again. Those to gaps are [in a few cases](grading.md#when-the-course-changes), so one that two gaps accept can become right. The validator warns about it |
 | The text of a reading changes, as a `correction` | Nothing |
 | The text of a reading changes, as a `revision` | For the items that come from those passages, answers given with earlier versions stop counting. The learner sees what changed and is asked again. Nothing else is affected. An item comes from a passage only if its own `reading` and `passages` say so: a citation is not enough |
 
@@ -1179,6 +1179,7 @@ a slip, so some of their places are always listed.
 | A mistake adds marks | `marks.wrong` of a mock exam is above 0 | Design choice |
 | A written answer looks like two | A `short-answer` of the kind `word` or `exact` has an answer such as `walk / stroll`, with a letter on each side | Design choice |
 | The same question has different answers | `short-answer` and `self-assessed` of different items have the same prompt, no `context`, `media` or `speech`, and no answer in common. Those of a `question-set` are not checked | Design choice |
+| A number can be read in two ways | An accepted answer of a `short-answer` of the kind `word` or `number`, or of a gap that is typed and not chosen, has a number such as `1.000`, and [nothing says](grading.md#numbers) which of the two it is. Or only the texts say it, and they read it with decimals that end in zero, as thousands do: `1.000` in `es` with `12.5 %` in a text. Or the `language` reads it as a number with decimals, and the numbers of the texts that cannot be anything else say the opposite. Not where a `grader` rule applies, nor if another accepted answer writes it in a way that is only one of the two. Usually a slip, so some places are always listed | Design choice |
 | The parts of an exercise have moved | The pairs, the entries or the gaps are not in the place that they had in the published version. Their answers are stored in order, so those of before could count for another one, or [cannot be graded again](grading.md#when-the-course-changes). Put them back, and add the new ones at the end | Design choice |
 | Only the quotation of a revised passage has changed | Since the published version, an exercise or a question of a set has other citations and nothing else is new. A quotation with the role `context` does not count. Nor `self-assessed` without `answer` | Design choice |
 | A revised passage is quoted by an item that does not come from it | The role is `supports` or there is none, and the `reading` and `passages` of the item, already published, do not include it | Design choice |

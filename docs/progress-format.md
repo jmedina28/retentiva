@@ -323,6 +323,7 @@ What is not recorded here cannot be recovered, so an answer stores what happened
 | `blank` | boolean | No | The learner left it blank. The default is `false` |
 | `result` | `"correct"`, `"partial"`, `"incorrect"`, `"easy"`, `"not-asked"` | Yes | See [Result values](grading.md#result-values) |
 | `parts` | object | No | In an exercise with several parts, the result of each one. See [Responses](#responses) |
+| `assessment` | object | No | In a `self-assessed` exercise, what the learner said: `knewIt`, `true` or `false`, and `effort`, `"none"`, `"normal"` or `"hard"`, which is left out if it is `normal`. Only if the hints, the doubt or having looked at the text made the `result` another one: if not, the result already says it |
 | `milliseconds` | milliseconds | No | Time taken, as it was measured, however long. If a limit is needed, it is applied when the number is used |
 
 **The conditions**
@@ -402,6 +403,12 @@ that follow it. They show that the answer came after the change, even if its clo
   "fingerprint": "5a0b77c4",
   "knownTargetChange": 1800172800000
 }
+```
+
+And one to an exercise that the learner judged: it took no effort, but there was a hint.
+
+```json
+{ "kind": "answer", "time": 1800432100000, "device": "d-9b20", "item": "proofing", "exercise": "proofing-1", "day": 20838, "version": "2027-01-15", "result": "partial", "assessment": { "knewIt": true, "effort": "none" }, "hints": 1 }
 ```
 
 #### Responses
@@ -486,9 +493,21 @@ the answer.
 | `answer` | object | Yes | Which answer: its `time`, its `order` if it is not the same, and its `device` if it has one |
 | `result` | the same as in an [answer](#answer) | Yes | The new result |
 | `by` | string | No | `learner`: "my answer is also right". `course`: a new version of the course accepts that response. Any other value is accepted, and changes nothing |
+| `parts` | array of identifiers | No | The parts that the learner says are right, at least one, with the names that they have in [Responses](#responses). Only if some were named. It has those of the appeals before this one too |
+| `version` | identifier | No | Version of the course with which it was recorded |
+| `engine` | identifier | No | Version of the engine that recorded it |
+
+The last two do not change what the amendment is worth. They tell which rules it came from, so that a program with older
+ones does not [grade again](grading.md#when-the-course-changes) what it amended.
 
 ```json
 { "kind": "amendment", "time": 1800000070000, "device": "d-41c8", "item": "le-pain", "answer": { "time": 1800000060000, "device": "d-41c8" }, "result": "correct", "by": "learner" }
+```
+
+One of a learner who appealed the first and the third gap of an exercise:
+
+```json
+{ "kind": "amendment", "time": 1800500000000, "device": "d-9b20", "item": "past-tense", "answer": { "time": 1800499000000, "device": "d-9b20" }, "result": "correct", "by": "learner", "parts": ["1", "3"], "version": "2027-01-15", "engine": "0.3" }
 ```
 
 ### `void`
@@ -784,7 +803,7 @@ loses or alters them:
 | --- | --- |
 | A field that it does not know, in an event that it knows | It keeps the field, returns it with the event and uses the rest |
 | A kind of event that it does not know | It keeps the event and returns it as it was. It warns that it needs an update, because its dates may differ from those of the other device. With `"skippable": true`, it does not warn |
-| A value that it does not know where the format has a closed list, a setting that it does not know, or a field that it does not know inside the `answer` of an amendment or the `range` of a void | The same as with a kind that it does not know. The event is not understood, and its fields are kept as they came |
+| A value that it does not know where the format has a closed list, a setting that it does not know, or a field that it does not know inside the `answer` of an amendment, the `assessment` of an answer or the `range` of a void | The same as with a kind that it does not know. The event is not understood, and its fields are kept as they came |
 | An answer or a baseline with a `model` that it does not know | It uses the event and computes with its own model. It warns too |
 | A header with a higher `format` | It does not open the file and does not modify it. The app needs an update |
 

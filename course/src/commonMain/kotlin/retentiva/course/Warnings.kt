@@ -186,6 +186,15 @@ enum class WarningKind(
         "",
         isAccident = true,
     ),
+    AMBIGUOUS_NUMBER(
+        "written answers with a number that can be read in two ways, such as 1.000",
+        "Whoever writes 1000 can be marked wrong, or whoever writes 1 right. List the number without separators too. " +
+            "If the language of the course does not say which sign goes before the decimals, a number in its texts " +
+            "that cannot be anything else, such as 1.234,5, says it. An app can say it too, with \"decimalSign\".",
+        "A design choice",
+        "",
+        isAccident = true,
+    ),
     ONLY_QUOTATION_CHANGED(
         "exercises that quote a revised passage and in which only the quotation has changed",
         "The quotation is the new one, and the answer may still be the old one. Read each one again with the new text.",
@@ -219,7 +228,10 @@ fun findWarnings(course: Course): List<Warning> = findWarnings(readBuilt(course)
 
 private class WarningFinder(private val result: ReadResult) {
     private val course = result.understood
-    private val schedules = SectionTree(course).Rule { it.schedule }
+    private val tree = SectionTree(course)
+    private val schedules = tree.Rule { it.schedule }
+    private val graders = tree.Rule { it.grader }
+    private val writings = CourseWritings(course)
     private val items = course.items.associateByText { it.id }
 
     /** Each exercise in use, with its position in the list. */
@@ -228,17 +240,20 @@ private class WarningFinder(private val result: ReadResult) {
         .filter { (_, exercise) -> exercise.retired != true && items[exercise.item]?.retired != true }
     private val byItem = inUse.groupByText({ it.value.item }) { it }
 
-    /** What is asked in each of them, and where. The questions of a set count one by one. */
-    private val tasksInUse: List<Pair<Task, Place>> = inUse.flatMap { (index, exercise) ->
-        val place = result.place("exercises", index)
-        val task = exercise.task
-        if (task !is Task.QuestionSet) listOf(task to place)
+    private val tasksInUse: List<Pair<Task, Place>> = inUse.flatMap(::tasksOf)
+
+    /** What is asked in an exercise, and where. The questions of a set count one by one. */
+    private fun tasksOf(one: IndexedValue<Exercise>): List<Pair<Task, Place>> {
+        val place = result.place("exercises", one.index)
+        val task = one.value.task
+        return if (task !is Task.QuestionSet) listOf(task to place)
         else task.questions.mapIndexed { n, question -> question.task to place + listOf("questions", n) }
     }
 
     fun all(): List<Warning> = listOfNotNull(
         singleExercise(), differentAnswers(), visibleElsewhere(), tellingLength(), longestIsCorrect(), manyGaps(),
         neverAsked(), neverFirst(), notOnlyANumber(), sameOption(), penaltyAdds(), twoInOne(), sameQuestion(),
+        ambiguousNumber(),
     )
 
     private fun warning(kind: WarningKind, places: List<Place>, outOf: Int): Warning? {
@@ -494,6 +509,61 @@ private class WarningFinder(private val result: ReadResult) {
         }
         val places = asked.filter { it.isConfusable }.map { result.place("exercises", it.index) }
         return warning(WarningKind.SAME_QUESTION, places, asked.size)
+    }
+
+    private fun ambiguousNumber(): Warning? {
+        val places = mutableListOf<Place>()
+        var written = 0
+        for (one in inUse) {
+            // A language plug-in can say which sign it is.
+            val hasPlugIn = !graders[items[one.value.item]?.section].isNullOrBlank()
+            for ((task, place) in tasksOf(one)) {
+                val (how, accepted) = typedAnswers(task) ?: continue
+                written++
+                val unit = (task as? Task.ShortAnswer)?.unit
+                if (!hasPlugIn && accepted.any { hasNumberInDoubt(it, how, unit) }) places += place
+            }
+        }
+        return warning(WarningKind.AMBIGUOUS_NUMBER, places, written)
+    }
+
+    /** What is accepted where words or a number are typed, gap by gap, and how it is read. */
+    private fun typedAnswers(task: Task): Pair<ReadAs, List<List<String>>>? = when {
+        task is Task.ShortAnswer && task.answerKind == AnswerKind.NUMBER -> ReadAs.NUMBERS to listOf(task.answers)
+        task is Task.ShortAnswer && (task.answerKind == null || task.answerKind == AnswerKind.WORD) ->
+            ReadAs.WORDS to listOf(task.answers)
+        task is Task.GapFill && task.gapOptions.isNullOrEmpty() && task.distractors.isNullOrEmpty() ->
+            ReadAs.WORDS to task.gaps
+        else -> null
+    }
+
+    /**
+     * Whether some number of the [answers] can be a thousand or one, nothing says which, and no other answer lists it
+     * in a way that is only one of them.
+     */
+    private fun hasNumberInDoubt(answers: List<String>, how: ReadAs, unit: String?): Boolean {
+        val numbers = answers.map { answer ->
+            answer to WrittenText(answer).piecesAs(how).mapNotNull { piece -> piece.number?.takeIf { it.isAmbiguous } }
+        }
+        val (ambiguous, clear) = numbers.partition { it.second.isNotEmpty() }
+        if (ambiguous.isEmpty()) return false
+        if (writings.decimalSignIn(answers, areQuantities = how == ReadAs.NUMBERS) != null) return false
+        val others = clear.map { WrittenText(it.first) }
+        val unitText = unit?.let(::WrittenText)
+        return ambiguous.any { (answer, inIt) ->
+            val written = WrittenText(answer)
+            // As numbers, `1.000` is also 1.
+            inIt.any(::isInDoubt) &&
+                others.none { other -> ".,".any { other.isSameAs(written, ReadAs.NUMBERS, unitText) { it } } }
+        }
+    }
+
+    private fun isInDoubt(number: WrittenNumber): Boolean {
+        // Thousands end in zero, and hardly anybody writes one at the end of three decimals.
+        val usual = writings.signOfLanguage
+            ?: return writings.signOfTexts.let { it == null || number.hasDecimalsAfter(it) && number.endsInZero }
+        // A course that does not write as its language does. A thousand is still read as its language reads it.
+        return number.hasDecimalsAfter(usual) && writings.signOfTexts.let { it != null && it != usual }
     }
 
     private companion object {

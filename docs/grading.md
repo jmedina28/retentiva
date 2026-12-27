@@ -28,7 +28,8 @@ four ratings of FSRS-6.
   Looking at a text that was not in view counts as one hint, and reading one that the exercise shows does not.
 - **Learners can mark an answer as doubtful,** and a right answer then becomes `partial`. When the engine grades, it
   does not ask about doubt, because judging one's own knowledge can change what is remembered.
-- **What was left blank is `incorrect`,** whatever else there is, and nothing is stored of its parts.
+- **What was left blank is `incorrect`,** whatever else there is. If its parts are stored, as those of a `question-set`,
+  each one is `incorrect` too.
 - **The other conditions only lower a result.** What was `incorrect` or `not-asked` on its own stays as it was. They
   are of the whole answer: each part is stored with what it was worth without them.
 - **Speed does not affect the result.** Time is used only to plan the day. Whether speed by itself shows how well
@@ -231,11 +232,11 @@ these that says something decides:
 1. how the accepted answers of the exercise are written;
 2. the language plug-in;
 3. the app, if it says it when it opens the course;
-4. how the texts of the course are written. Only a number that cannot be anything else says it, such as `1.234,5`,
-   `1,234,567` or `12,5 %`. In `Article 9.3` or `at 10.30`, the period is not that of a number with decimals;
-5. the `language` of the course, if it writes them in the same way everywhere: `1,000` is a thousand in `en`. It says
+4. the `language` of the course, if it writes them in the same way everywhere: `1,000` is a thousand in `en`. It says
    nothing in `es`, because it depends on the country. Nor if the course has `teaches` and the two languages do not have
-   the same usual sign, or one of them has none, because the answers can be in that one.
+   the same usual sign, or one of them has none, because the answers can be in that one;
+5. how the texts of the course are written. Only a number that cannot be anything else says it, such as `1.234,5`,
+   `1,234,567` or `12,5 %`. In `Article 9.3` or `at 10.30`, the period is not that of a number with decimals.
 
 If none of them does, the response is `incorrect`, unless it is written like the answer. The engine never accepts a
 number that could be another one. Nor does it calculate: `1/2` is not `0.5`, `1e3` is not `1000`, and `seven` is `7`
@@ -364,8 +365,13 @@ against it. The engine lists what was appealed, the most frequent first, for who
 - **Only what was written can be appealed.** Choosing the wrong option leaves nothing to discuss. If a question is
   wrong, it is [withdrawn](#retired-and-faulty-questions).
 - **A dictation cannot be appealed,** because what is heard is what has to be written.
-- **In an exercise with several parts,** the learner appeals all those that were written, or only some of them. If the
+- **A gap from another version of the course cannot be appealed.** It may have offered words then, and nobody knows
+  whether the word was typed or chosen.
+- **In an exercise with several parts,** the learner appeals all those that were written, or only some of them. Each of
+  the others is worth the better of what it was and what [grading it again](#when-the-course-changes) gives now. If the
   whole would be worth the same, there is nothing to record.
+- **One appeal adds to another.** The parts that the learner named before, in an amendment that was not undone, go with
+  the new ones. Those that the exercise no longer has are left out.
 
 An amendment recomputes only the item it affects.
 
@@ -387,8 +393,9 @@ graded again, with the hints and the doubt that it had:
   and both have to be undone.
 - **What does not count is left alone:** exercises that were withdrawn, earlier versions of a revised text, items that
   were started over and repetitions within a session.
-- **Doing it again gives nothing new,** also on another device. An answer that was graded with a newer version of the
-  course, or of the engine, is left for a device that has it.
+- **Doing it again gives nothing new,** also on another device. An answer that was graded or amended with a newer version
+  of the course, or of the engine, is left for a device that has it. The best result that was already recorded holds
+  all the same.
 
 Some answers cannot be graded again, and stay as they were. In doubt, nothing is changed: a mistake that stays brings a
 review too soon, and a wrong correction stores for good that the learner knew it.
@@ -401,8 +408,9 @@ review too soon, and a wrong correction stores for good that the learner knew it
   they always stay as they were.
 - **Those of a `true-false` or a `spot-error` from another version,** because what they say depends on a text that may
   have changed.
-- **In a gap from another version, a word that would now have a typing error.** It could have been chosen among words
-  that are not offered any more, and what is chosen has no typing errors.
+- **In a gap from another version that offers no words now, a word that would be worth more than before,** unless it
+  looks the same as an answer or a near miss of the author, capital letters and punctuation included. It could have been
+  chosen among words that are not offered any more, and what is chosen is not forgiven anything.
 - **What looks like a slip, if the course asks for a language plug-in and the app has not given it.** The plug-in could
   say that it is another word.
 

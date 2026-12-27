@@ -44,9 +44,9 @@ class Regrading internal constructor(
  * the course changes. Results only get better: what is accepted now counts for the answers of before, and what is no
  * longer accepted counts from now on.
  *
- * It leaves alone what the learner appealed, what the learner undid, and what does not count: withdrawn exercises,
- * earlier versions of a revised text and items that were started over. Doing it twice, or on two devices, gives nothing
- * new. It needs the whole history.
+ * It leaves alone what the learner appealed, what the learner undid, what was graded or amended with a newer course or
+ * engine, and what does not count: withdrawn exercises, earlier versions of a revised text and items that were started
+ * over. Doing it twice, or on two devices, gives nothing new. It needs the whole history.
  */
 fun Grader.regrade(calendar: ReviewCalendar, generate: Generator? = null): Regrading {
     requireSameVersion(calendar)
@@ -63,10 +63,11 @@ fun Grader.regrade(calendar: ReviewCalendar, generate: Generator? = null): Regra
         if (now == AnswerResult.CORRECT || now == AnswerResult.EASY) continue
         // One of another device that did not know it, and that is worth less, may hold now.
         val better = own.lastOrNull { isBetter(it.result, than = now) }
-        if (better != null) { found += better; continue }
+        // Who records it again says with what.
+        if (better != null) { found += better.copy(version = null, engine = null); continue }
         // Somebody decided it.
         if (own.any { it.by != BY_COURSE }) continue
-        if (isNewer(fact)) continue
+        if (isNewer(fact) || own.any { isNewer(it) }) continue
         val result = gradeAgain(fact, generate)?.result
         if (result == null) notGraded++
         else if (isBetter(result, than = now) && !amendments.wasUndone(item, reference, result)) {
@@ -82,11 +83,14 @@ private val WITHOUT_EFFECT = setOf(
 )
 
 /** Whether another device graded it with a newer course, or a newer engine, which can ask for more than this one. */
-private fun Grader.isNewer(answer: Fact.Answer): Boolean {
-    val version = answer.version
+internal fun Grader.isNewer(answer: Fact.Answer): Boolean = isNewer(answer.version, answer.engine)
+
+private fun Grader.isNewer(amendment: Fact.Amendment): Boolean = isNewer(amendment.version, amendment.engine)
+
+private fun Grader.isNewer(version: String?, engine: String?): Boolean {
     if (version != null && (course.version == null || version > course.version!!)) return true
     val own = ENGINE_VERSION.split('.').map { it.toInt() }
-    val its = answer.engine?.split('.')?.map { it.toIntOrNull() ?: return false } ?: return false
+    val its = engine?.split('.')?.map { it.toIntOrNull() ?: return false } ?: return false
     for (n in 0 until maxOf(own.size, its.size)) {
         val difference = (its.getOrNull(n) ?: 0) compareTo (own.getOrNull(n) ?: 0)
         if (difference != 0) return difference > 0

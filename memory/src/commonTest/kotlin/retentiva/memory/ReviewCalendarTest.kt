@@ -147,6 +147,24 @@ class ReviewCalendarTest {
         assertNull((App(courseWith(exact)).answer("p1", today)).version)
     }
 
+    /** A program with older rules then knows that it has to leave it alone. */
+    @Test
+    fun aCorrectionSaysWithWhatItWasRecorded() {
+        val dated = object : Syllabus by courseWith(exact) { override val version = "2027-01-15" }
+        fun recorded(syllabus: Syllabus, version: String?): List<String?> {
+            val app = App(syllabus)
+            val answer = app.record(answer("p1", today, INCORRECT), today * DAY)
+            val reference = AnswerReference(answer.time, answer.order, answer.device)
+            // Whoever wrote it, and with whatever another one said.
+            val given = Fact.Amendment("p1", reference, CORRECT, "teacher", version = version, engine = "99.0")
+            val saved = app.record(given, today * DAY + 1).fact as Fact.Amendment
+            return listOf(saved.version, saved.engine)
+        }
+        assertEquals(listOf<String?>("2027-01-15", ENGINE_VERSION), recorded(dated, null))
+        assertEquals(listOf<String?>("2026", ENGINE_VERSION), recorded(dated, "2026"), "What the app says is kept")
+        assertEquals(listOf(null, ENGINE_VERSION), recorded(courseWith(exact), null))
+    }
+
     /** It would wait for ever, and the learner would believe that it was done. */
     @Test
     fun whatTheCourseDoesNotHaveIsRefused() {

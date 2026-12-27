@@ -139,9 +139,9 @@ export const TEXT_FAULTS = [
   ],
   ['the language says nothing of its numbers', 'WrittenNumber', 'course.language?.let(::usualDecimalSign)', 'null'],
   [
-    'what the texts show goes after what the language says', 'WrittenNumber',
-    'decimalSignIn(textsOf(course)) ?: signOfLanguage()',
-    'signOfLanguage() ?: decimalSignIn(textsOf(course))',
+    'what the language says goes after what the texts show', 'WrittenNumber',
+    'signOfLanguage ?: signOfTexts',
+    'signOfTexts ?: signOfLanguage',
   ],
   ['in Switzerland it is as in Germany', 'WrittenNumber', 'parts.any { it in OTHER_COUNTRIES }', 'false'],
   ['the language has no country', 'WrittenNumber', "language.lowercase().split('-', '_')", 'listOf(language)'],

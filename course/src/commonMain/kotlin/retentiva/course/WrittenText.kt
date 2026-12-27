@@ -344,7 +344,7 @@ class WrittenText(val text: String) {
      * What two texts have in common if nobody can see the difference between them: how their accents are stored, the
      * shape of their apostrophes and quotation marks, and how many spaces they have.
      */
-    internal val look: String get() = buildString {
+    val look: String get() = buildString {
         for (one in text) when {
             isInvisible(one, null) -> Unit
             isSpace(one) -> if (isNotEmpty() && last() != ' ') append(' ')

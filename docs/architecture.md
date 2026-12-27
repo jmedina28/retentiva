@@ -86,7 +86,7 @@ its history.
 | `answer` | The learner answered. See [What an answer records](#what-an-answer-records) |
 | `reading` | The learner finished a reading, and how long it took |
 | `introduction` | A new item was shown before being asked |
-| `amendment` | The result of an earlier answer was corrected, for example because the learner's answer is also valid. The original stays |
+| `amendment` | The result of an earlier answer was corrected, for example because the learner's answer is also valid. The original stays. It has the parts that the learner appealed, and the version of the course and of the engine |
 | `void` | Something was undone: one event, a range from one device or a whole imported file |
 | `withdrawal` | An exercise was faulty. It is not asked again, and its answers stop counting |
 | `exclusion` | The learner set an item aside, or brought it back |
@@ -163,7 +163,7 @@ What is not recorded here cannot be recovered, so an answer stores what happened
 | Aspect | Content |
 | --- | --- |
 | Question | The item, the exercise and the course version. For a generated exercise, its inputs |
-| Response | What the learner answered, which parts were right, the result and the time taken |
+| Response | What the learner answered, which parts were right, the result and the time taken. What the learner said of an answer that only they can judge, if the result does not say it |
 | Conditions | [Daily session, mock exam, optional practice](learning-model.md#session-flow) or repetition of a failure. Hesitation, hints, whether the learner looked at the text or left it blank |
 | Effect | Whether it counts. Practice that the learner asked not to count is stored, and so is a correct answer that was not the one asked for |
 | Decision | The due date, and the date without [workload balancing](learning-model.md#workload-balancing) |

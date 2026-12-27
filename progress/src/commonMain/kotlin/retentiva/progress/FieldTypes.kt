@@ -212,6 +212,7 @@ internal class OneOf<T : Any>(private val values: List<T>, private val written: 
 
 internal val ResultValue = OneOf(AnswerResult.entries) { it.written }
 internal val SessionValue = OneOf(SessionKind.entries) { it.written }
+internal val EffortValue = OneOf(Effort.entries) { it.name.lowercase() }
 
 internal class ListOf<T : Any>(private val type: FieldType<T>, private val sizes: IntRange, expected: String) :
     FieldType<List<T>>(expected) {

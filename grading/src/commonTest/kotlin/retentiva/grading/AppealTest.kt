@@ -17,6 +17,8 @@ import retentiva.progress.AnswerResult.PARTIAL
 import retentiva.progress.Event
 import retentiva.progress.Fact
 import retentiva.progress.History
+import retentiva.progress.VoidTarget
+import retentiva.progress.reference
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -26,8 +28,110 @@ import kotlin.test.assertTrue
 class AppealTest {
     private var time = 1_800_000_000_000
 
-    private fun Grading.asEvent(device: String = "a") =
-        Event(++time, answerOn(20_833), order = time + 5, device = device)
+    private fun Grading.asEvent(device: String = "a", version: String? = null) =
+        Event(++time, answerOn(20_833).copy(version = version), order = time + 5, device = device)
+
+    private fun inVersion(day: Int, exercise: String) = graderOf(
+        exercise, """{ "version": "2027-01-0$day", "readings": [{ "id": "r", "title": "R", "passages": [] }] }""",
+    )
+
+    /** A word and another question. One of the two is enough to come close. */
+    private fun two(day: Int, other: String, vararg accepted: String = arrayOf("grey")) = inVersion(
+        day, """{ "type": "question-set", "reading": "r", "passMark": 2, "nearPassMark": 1, "questions": [
+            { "id": "a", "type": "short-answer", "prompt": "?",
+              "answers": [${accepted.joinToString { "\"$it\"" }}] },
+            { "id": "b", "prompt": "?", $other }
+        ] }""",
+    )
+
+    /** What an appeal gives with the grader [now], of an answer that was given with [then]. */
+    private fun appealed(
+        then: Grader, now: Grader, response: String, parts: Set<String>? = null,
+    ): AnswerResult? {
+        val answer = then.grade("x", Attempt(json(response))).asEvent(version = then.course.version)
+        return now.appeal(answer, parts)?.result
+    }
+
+    @Test
+    fun onlyWhatIsAppealedChanges() {
+        fun statement(day: Int, text: String, isTrue: Boolean) =
+            two(day, """"type": "true-false", "statement": "$text", "isTrue": $isTrue""")
+        val response = """{ "a": "gray", "b": true }"""
+        // The other part was right, and the author has changed its sentence.
+        val right = appealed(statement(1, "One", true), statement(2, "Two", false), response, setOf("a"))
+        assertEquals(CORRECT, right)
+        // It was wrong, and it stays wrong.
+        val (then, now) = statement(1, "One", false) to statement(2, "Two", true)
+        assertEquals(
+            listOf(PARTIAL, PARTIAL, null),
+            listOf(setOf("a"), null, setOf("b")).map { appealed(then, now, response, it) },
+        )
+        assertEquals(null, appealed(then, now, response, emptySet()))
+    }
+
+    @Test
+    fun theOtherPartsAreWorthTheBetterOfThenAndNow() {
+        fun word(day: Int, vararg accepted: String) =
+            two(day, """"type": "short-answer", "answers": [${accepted.joinToString { "\"$it\"" }}]""")
+        val response = """{ "a": "gray", "b": "center" }"""
+        val (one, both) = word(1, "centre") to word(2, "centre", "center")
+        assertEquals(CORRECT, appealed(one, both, response, setOf("a")))
+        assertEquals(CORRECT, appealed(word(1, "centre", "center"), word(2, "centre"), response, setOf("a")))
+        // Graded with a newer course, it is left for a device that has it.
+        assertEquals(PARTIAL, appealed(word(3, "centre"), both, response, setOf("a")))
+    }
+
+    @Test
+    fun whatWasNotWrittenCannotBeAppealed() {
+        fun choice(correct: Int) = """{ "type": "choice", "options": ["x", "y"], "correct": $correct }"""
+        fun pairs(one: String, other: String) = """{ "type": "match", "pairs": [
+            { "left": "l", "right": "$one" }, { "left": "m", "right": "$other" } ] }"""
+        val cases = listOf(
+            Triple(
+                """{ "type": "true-false", "statement": "One", "isTrue": false }""",
+                """{ "type": "true-false", "statement": "Two", "isTrue": true }""", "true",
+            ),
+            Triple(choice(0), choice(1), """"y""""),
+            Triple(pairs("a", "b"), pairs("b", "a"), """["b", "a"]"""),
+            Triple(
+                """{ "type": "order", "steps": ["1", "2"] }""", """{ "type": "order", "steps": ["2", "1"] }""",
+                """["2", "1"]""",
+            ),
+        )
+        for ((then, now, response) in cases) {
+            val results = listOf(1, 2).map { appealed(inVersion(1, then), inVersion(it, now), response) }
+            assertEquals(listOf(null, null), results, now)
+        }
+    }
+
+    /** A gap of another version may have offered words then. */
+    @Test
+    fun aGapIsOnlyWrittenWithTheSameVersion() {
+        val gap = """{ "type": "gap-fill", "text": "[[1]]", "gaps": [["colour"]] }"""
+        val (first, second) = inVersion(1, gap) to inVersion(2, gap)
+        assertEquals(CORRECT, appealed(first, first, """["color"]"""))
+        assertEquals(null, appealed(first, second, """["color"]"""))
+        // Nor is it known of an answer that does not say its version.
+        assertEquals(null, second.appeal(second.grade("x", Attempt(json("""["color"]"""))).asEvent()))
+        // In a set, the question with a word is still written, and the one with gaps is not.
+        fun set(day: Int) = two(day, """"type": "gap-fill", "text": "[[1]]", "gaps": [["colour"]]""")
+        val response = """{ "a": "gray", "b": ["color"] }"""
+        assertEquals(PARTIAL, appealed(set(1), set(2), response))
+        assertEquals(null, appealed(set(1), set(2), response, setOf("b")))
+        assertEquals(CORRECT, appealed(set(1), set(1), response))
+    }
+
+    @Test
+    fun aSentenceWithoutItsLanguageWasWrittenAllTheSame() {
+        fun grader(kind: String) = Grader(courseAsking(
+            "Il pleut", more = """, "answerKind": "$kind"""", course = """{ "rules": { "grader": "fr" } }""",
+        ))
+        val answer = Event(
+            1, Fact.Answer("x", "x", 20_833, INCORRECT, response = JsonPrimitive("Il pleu")), device = "a",
+        )
+        assertEquals(CORRECT, grader("sentence").appeal(answer)?.result)
+        assertEquals(null, grader("dictation").appeal(answer))
+    }
 
     /** In a history with nothing else. */
     private fun Grader.appeal(answer: Event, parts: Set<String>? = null, generate: Generator? = null) =
@@ -141,6 +245,82 @@ class AppealTest {
         assertEquals(listOf(null, null), listOf(setOf("1"), null).map { grader.appeal(calendar, answer, it) })
     }
 
+    /** Three words to write. One right comes close, and all of them are needed to be right. */
+    private inner class ThreeWords {
+        val grader = graderOf(
+            """{ "type": "question-set", "reading": "r", "passMark": 3, "nearPassMark": 1, "questions": [
+                { "id": "a", "type": "short-answer", "prompt": "?", "answers": ["one"] },
+                { "id": "b", "type": "short-answer", "prompt": "?", "answers": ["two"] },
+                { "id": "c", "type": "short-answer", "prompt": "?", "answers": ["three"] }
+            ] }""", """{ "readings": [{ "id": "r", "title": "R", "passages": [] }] }""",
+        )
+        private val history = History("s")
+        private val calendar = ReviewCalendar(history, "c", grader.course.syllabus())
+        val answer = add(grader.grade("x", Attempt(json("""{ "a": "un", "b": "deux", "c": "trois" }"""))).asEvent())
+
+        fun add(event: Event) = event.also { calendar.update(history.add("c", listOf(it))) }
+        fun record(fact: Fact) = add(Event(++time, fact, device = "a"))
+        fun amend(result: AnswerResult, by: String, vararg parts: String) =
+            record(Fact.Amendment("x", answer.answerReference, result, by, parts.asList().ifEmpty { null }))
+
+        fun appeal(vararg parts: String) = grader.appeal(calendar, answer, parts.toSet())
+        fun appealAll() = grader.appeal(calendar, answer)
+    }
+
+    @Test
+    fun oneAppealAddsToAnother() = with(ThreeWords()) {
+        val first = appeal("c")!!
+        assertEquals(PARTIAL to listOf("c"), first.result to first.parts)
+        record(first)
+        // In the order of the exercise, and each one once.
+        val both = appeal("c", "b", "a")!!
+        assertEquals(CORRECT to listOf("a", "b", "c"), both.result to both.parts)
+        assertEquals(both, appeal("b", "a"))
+        // Naming none is all of them, as before.
+        assertEquals(CORRECT to null, appealAll()!!.run { result to parts })
+        assertEquals(null, appeal())
+    }
+
+    /** All the amendments of the learner that hold, and not only the last one. */
+    @Test
+    fun thePartsOfEveryAppealAreAdded() = with(ThreeWords()) {
+        amend(PARTIAL, "learner", "c")
+        amend(PARTIAL, "learner", "b")
+        assertEquals(listOf("a", "b", "c"), appeal("a")!!.parts)
+    }
+
+    @Test
+    fun whatWasUndoneOrNotSaidByTheLearnerIsNotAdded() {
+        with(ThreeWords()) {
+            val undone = amend(PARTIAL, "learner", "c")
+            record(Fact.Void(VoidTarget.OneEvent(undone.reference)))
+            val some = appeal("a", "b")
+            assertEquals(null, some?.parts?.takeIf { "c" in it })
+        }
+        with(ThreeWords()) {
+            amend(PARTIAL, "course", "c")
+            amend(PARTIAL, "teacher", "c")
+            // One of before does not say which ones they were.
+            amend(PARTIAL, "learner")
+            assertEquals(null, appeal("a", "b"))
+        }
+    }
+
+    @Test
+    fun aPartThatIsGoneIsLeftOut() = with(ThreeWords()) {
+        amend(PARTIAL, "learner", "gone", "c")
+        assertEquals(listOf("a", "b", "c"), appeal("a", "b")!!.parts)
+        assertFailsWith<IllegalArgumentException> { appeal("a", "gone") }
+        Unit
+    }
+
+    /** It has no parts, and the list of an amendment cannot be empty. */
+    @Test
+    fun anExerciseWithoutPartsNamesNone() {
+        val grader = Grader(courseAsking("voiture"))
+        assertEquals(null, grader.appeal(grader.write("auto").asEvent(), emptySet())!!.parts)
+    }
+
     @Test
     fun aQuestionThatWasGeneratedCanBeAppealed() {
         val set = graderOf(
@@ -171,7 +351,8 @@ class AppealTest {
         appeal(answers[1])
         // The same one, on another device.
         appeal(answers[1], "b")
-        val gaps = add(grader.grade("g", Attempt(json("""["un", "dos"]"""))).asEvent())
+        // A gap is only known to have been written if the answer says that it had this version.
+        val gaps = add(grader.grade("g", Attempt(json("""["un", "dos"]"""))).asEvent(version = "2027-01-02"))
         appeal(gaps)
         // What the course corrected is not here, and neither is what was not appealed.
         val other = add(grader.write("char").asEvent())

@@ -21,6 +21,15 @@ class WrittenNumber private constructor(
     /** Whether it could not be anything else. `3.1` can also be a chapter and its section. */
     internal val isCertain: Boolean,
 ) {
+    /** Whether it can be a thousand or one, as `1.000`. */
+    internal val isAmbiguous: Boolean get() = whole != null && withDecimals != null
+
+    /** Whether its comma or period is read as the one before the decimals. */
+    internal fun hasDecimalsAfter(decimalSign: Char): Boolean = sign == decimalSign
+
+    /** Whether, read with decimals, the last of them is a zero, as in `2.500`. */
+    internal val endsInZero: Boolean get() = zeros > 0
+
     /** With its zeros, 5.10 is not 5.1. They matter in what is not a quantity, such as the number of a section. */
     private fun decimalsWith(areZerosKept: Boolean): String =
         if (areZerosKept && zeros > 0) "$withDecimals and $zeros zeros" else withDecimals!!
@@ -163,17 +172,20 @@ internal fun usualDecimalSign(language: String): Char? {
 /** How a course writes its numbers. It is looked at only once, and only if some number can be read in two ways. */
 @CourseInternal
 class CourseWritings(private val course: Course) {
-    /** The sign that goes before the decimals in its texts or, if they do not say it, in its language. */
-    val ownDecimalSign: Char? by lazy(LazyThreadSafetyMode.NONE) {
-        decimalSignIn(textsOf(course)) ?: signOfLanguage()
-    }
+    /**
+     * The sign that goes before the decimals in its language or, if that one does not say it, in its texts. A single
+     * quotation in another language would otherwise change how all its numbers are read.
+     */
+    val ownDecimalSign: Char? by lazy(LazyThreadSafetyMode.NONE) { signOfLanguage ?: signOfTexts }
 
     /** The language is that of the explanations, and the answers can be in the one that the course teaches. */
-    private fun signOfLanguage(): Char? {
-        val sign = course.language?.let(::usualDecimalSign) ?: return null
-        val taught = course.teaches ?: return sign
-        return sign.takeIf { usualDecimalSign(taught) == sign }
+    internal val signOfLanguage: Char? by lazy(LazyThreadSafetyMode.NONE) {
+        val sign = course.language?.let(::usualDecimalSign)
+        val taught = course.teaches
+        sign.takeIf { taught == null || usualDecimalSign(taught) == sign }
     }
+
+    internal val signOfTexts: Char? by lazy(LazyThreadSafetyMode.NONE) { decimalSignIn(textsOf(course)) }
 
     /** The same in the answers that an exercise accepts, and whether what they say is how much. */
     fun decimalSignIn(answers: List<String>, areQuantities: Boolean): Char? =

@@ -332,9 +332,9 @@ class WrittenTextTest {
         assertEquals(',', signOf(""""prompt": "?", "type": "short-answer", "answers": ["1,5 %"]"""))
         val question = """"questions": [{ "id": "q", "prompt": "1,5 %?", $asked }]"""
         assertEquals(',', signOf(""""prompt": "?", "type": "question-set", "reading": "r", "passMark": 1, $question"""))
-        // And if no text says it, its language.
+        // Its language goes before all of them.
         assertEquals('.', signOf(""""prompt": "?", $asked""", language = "en"))
-        assertEquals(',', signOf(""""prompt": "?", $asked""", "1,5 %", "en"))
+        assertEquals('.', signOf(""""prompt": "?", $asked""", "1,5 %", "en"))
     }
 
     @Test

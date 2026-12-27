@@ -178,6 +178,7 @@ internal object AnswerShape : FactShape<Fact.Answer>("answer") {
     private val isBlank = flag("blank") { it.isBlank }
     private val result = required(RESULT, ResultValue) { it.result }
     private val parts = optional("parts", ByName(ResultValue)) { it.parts }
+    private val assessment = optional("assessment", AssessmentValue) { it.assessment }
     private val milliseconds = optional(MILLISECONDS, Whole.AMOUNT) { it.milliseconds }
     private val session = usual("session", SessionValue, SessionKind.DAILY) { it.session }
     private val sessionStart = optional("sessionStart", Whole.TIME) { it.sessionStart }
@@ -207,6 +208,7 @@ internal object AnswerShape : FactShape<Fact.Answer>("answer") {
         response = values[response],
         isBlank = values[isBlank],
         parts = values[parts],
+        assessment = values[assessment],
         milliseconds = values[milliseconds],
         session = values[session],
         sessionStart = values[sessionStart],
@@ -265,8 +267,13 @@ internal object AmendmentShape : FactShape<Fact.Amendment>("amendment") {
     private val answer = required("answer", AnswerReferenceValue) { it.answer }
     private val result = required(RESULT, ResultValue) { it.result }
     private val by = optional("by", Text) { it.by }
+    private val parts = optional("parts", SomeIdentifiers) { it.parts }
+    private val version = optional(VERSION, Identifier) { it.version }
+    private val engine = optional("engine", Identifier) { it.engine }
 
-    override fun build(values: Values) = Fact.Amendment(values[item], values[answer], values[result], values[by])
+    override fun build(values: Values) = Fact.Amendment(
+        values[item], values[answer], values[result], values[by], values[parts], values[version], values[engine],
+    )
 }
 
 internal object VoidShape : FactShape<Fact.Void>("void") {

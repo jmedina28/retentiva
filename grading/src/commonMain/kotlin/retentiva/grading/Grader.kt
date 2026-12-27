@@ -36,7 +36,7 @@ class Grader(
     /**
      * The sign that goes before the decimals in the language of the course, if the app knows it: a comma or a period.
      * It decides whether `1.000` is a thousand or one if the answers and the plug-in do not say it. Without it, the
-     * texts of the course decide.
+     * language of the course decides or, if that one does not say it, its texts.
      */
     private val decimalSign: Char? = null,
 ) {
@@ -135,34 +135,44 @@ class Grader(
      * there or is another one, what the learner answered is not offered any more, only the learner could judge it, or
      * the app has not given the language plug-in.
      */
-    internal fun gradeAgain(answer: Fact.Answer, generate: Generator?, isAppeal: Boolean = false): Grading? {
-        val exercise = exercises[answer.exercise]?.takeIf { it.item == answer.item } ?: return null
-        val attempt = Attempt(
-            answer.response, answer.isBlank, answer.hints, answer.isDoubtful, answer.lookedAtText,
-            generated =
-                if (exercise.task is Task.Generated) generate?.generate(exercise, null, answer.inputs) else null,
-            questions = (exercise.task as? Task.QuestionSet)?.questions.orEmpty()
-                .filter { it.task is Task.Generated }
-                .associateByText({ it.id }) { question ->
-                    val inputs = (answer.inputs as? JsonObject)?.get(question.id)
-                    Supplied(generated = generate?.generate(exercise, question.id, inputs))
-                },
-        )
+    internal fun gradeAgain(answer: Fact.Answer, generate: Generator?): Grading? {
+        val exercise = exerciseOf(answer) ?: return null
+        return gradeEarlier(exercise, attemptOf(answer, exercise, generate), answer, isAppeal = false)
+    }
+
+    private fun exerciseOf(answer: Fact.Answer): Exercise? =
+        exercises[answer.exercise]?.takeIf { it.item == answer.item }
+
+    private fun attemptOf(answer: Fact.Answer, exercise: Exercise, generate: Generator?) = Attempt(
+        answer.response, answer.isBlank, answer.hints, answer.isDoubtful, answer.lookedAtText,
+        generated = if (exercise.task is Task.Generated) generate?.generate(exercise, null, answer.inputs) else null,
+        questions = (exercise.task as? Task.QuestionSet)?.questions.orEmpty()
+            .filter { it.task is Task.Generated }
+            .associateByText({ it.id }) { question ->
+                val inputs = (answer.inputs as? JsonObject)?.get(question.id)
+                Supplied(generated = generate?.generate(exercise, question.id, inputs))
+            },
+    )
+
+    private fun gradeEarlier(exercise: Exercise, attempt: Attempt, answer: Fact.Answer, isAppeal: Boolean): Grading? {
         val isSameCourse = answer.version != null && answer.version == course.version
+        val isSameVersion = course.version == answer.version
         return try {
-            grade(exercise, attempt, Earlier(isSameCourse, isAppeal, answer.parts.orEmpty()))
+            grade(exercise, attempt, Earlier(isSameCourse, isSameVersion, isAppeal, answer.parts.orEmpty()))
         } catch (_: NotAResponse) {
             null
         }
     }
 
     /**
-     * What to record if the learner says "my answer is also right", or `null` if there is nothing to say: the answer
-     * is not one that is written, what was asked was to write what is heard, or it would be worth the same.
+     * What to record if the learner says "my answer is also right", or `null` if there is nothing to say: nothing of
+     * what is appealed was written, or it would be worth the same. A dictation is not written, because what is heard is
+     * what has to be written, and neither is what goes in a gap if the course has another version now.
      *
      * In an exercise with several parts, all those that were written count as right or, if some [parts] are named,
-     * only those. If the learner appeals one after another, name each time all of them: the last amendment is the one
-     * that holds. The hints and the doubt stay as they were.
+     * only those. Each of the others is worth the better of what it was and what [regrade] would give it now. If the
+     * learner appeals one after another, the parts that were named before go with those named now, so it is enough to
+     * name the new ones. The hints and the doubt stay as they were.
      *
      * It is compared with what the answer is worth now in the [calendar], which needs its whole history. For a
      * `generated` exercise, [generate] makes it again.
@@ -172,14 +182,25 @@ class Grader(
     ): Fact.Amendment? {
         requireSameVersion(calendar)
         val fact = requireNotNull(answer.fact as? Fact.Answer) { "Only an answer can be appealed" }
-        val grading = gradeAgain(fact, generate, isAppeal = true) ?: return null
+        val exercise = exerciseOf(fact) ?: return null
+        // What is generated is made only once.
+        val attempt = attemptOf(fact, exercise, generate)
+        val grading = gradeEarlier(exercise, attempt, fact, isAppeal = true) ?: return null
         val unknown = parts?.firstOrNull { it !in grading.verdict.parts }
         require(unknown == null) { "The exercise \"${fact.exercise}\" has no part \"$unknown\"" }
-        val result = grading.resultIfRight(parts)
         val reference = answer.answerReference
         val amendments = calendar.history.log(calendar.course).valid.mapNotNull { it.fact as? Fact.Amendment }
-        val now = amendments.lastOrNull { it.item == fact.item && it.answer == reference }?.result ?: fact.result
-        return if (isBetter(result, than = now)) Fact.Amendment(fact.item, reference, result, BY_LEARNER) else null
+            .filter { it.item == fact.item && it.answer == reference }
+        val before = textSet(amendments.filter { it.by == BY_LEARNER }.flatMap { it.parts.orEmpty() })
+        // In the order of the exercise. What it does not have any more is left out.
+        val named = parts?.let { now ->
+            grading.verdict.parts.keys.filter { it in now || now.isNotEmpty() && before[it] != null }
+        }
+        val again = if (isNewer(fact)) null else gradeEarlier(exercise, attempt, fact, isAppeal = false)
+        val right = grading.verdict.appealed(named?.toSet(), fact.parts.orEmpty(), again?.verdict) ?: return null
+        val result = grading.withConditions(right)
+        if (!isBetter(result, than = amendments.lastOrNull()?.result ?: fact.result)) return null
+        return Fact.Amendment(fact.item, reference, result, BY_LEARNER, named?.ifEmpty { null })
     }
 
     /** What is graded would be recorded with the version of the calendar, and with another one it stops counting. */
@@ -216,10 +237,10 @@ class Grading internal constructor(
     val limit: Limit? get() = limited.second
 
     /** Whether it makes sense to offer "my answer is also right". See [Grader.appeal]. */
-    val canAppeal: Boolean get() = isBetter(resultIfRight(), than = result)
+    val canAppeal: Boolean get() = isBetter(withConditions(verdict.ifRight()), than = result)
 
-    internal fun resultIfRight(parts: Set<String>? = null): AnswerResult =
-        limited(verdict.ifRight(parts), attempt).first
+    /** What a response that is worth [right] is worth in the conditions in which it was given. */
+    internal fun withConditions(right: AnswerResult): AnswerResult = limited(right, attempt).first
 
     /** What has to be recorded. The app adds the time taken, the session and, if it was generated, its inputs. */
     fun answerOn(day: Int): Fact.Answer = Fact.Answer(
@@ -230,6 +251,10 @@ class Grading internal constructor(
         response = attempt.response,
         isBlank = attempt.isBlank || verdict.reason == Reason.BLANK,
         parts = verdict.partResults,
+        // Once the conditions have changed it, the result alone does not say what the learner said.
+        assessment = attempt.assessment.takeIf {
+            verdict.reason == Reason.LEARNER && !attempt.isBlank && result != verdict.result
+        },
         isDoubtful = attempt.isDoubtful,
         hints = attempt.hints,
         lookedAtText = attempt.lookedAtText,

@@ -123,18 +123,24 @@ internal fun signOf(sign: String?): Char? = sign.orNull()?.let {
 }
 
 /** An answer with the fields of the format, without those that have their default value. */
-internal fun plain(grading: Grading, response: Any?): Any {
+internal fun plain(grading: Grading): Any {
     val answer = grading.answerOn(day = 0)
     val plain = js("{}")
     plain.kind = "answer"
     plain.item = answer.item
     plain.exercise = answer.exercise
     plain.result = answer.result.written
-    if (response != null) plain.response = response
+    // A copy of what was graded, and not what the app gave: it can empty its form before saving.
+    answer.response?.let { plain.response = plain(it) }
     if (answer.isBlank) plain.blank = true
     answer.parts?.let { parts ->
         plain.parts = js("{}")
         for ((name, result) in parts) plain.parts[name] = result.written
+    }
+    answer.assessment?.let { said ->
+        plain.assessment = js("{}")
+        plain.assessment.knewIt = said.knewIt
+        if (said.effort != Effort.NORMAL) plain.assessment.effort = said.effort.name.lowercase()
     }
     if (answer.isDoubtful) plain.doubtful = true
     if (answer.hints > 0) plain.hints = answer.hints
@@ -153,6 +159,7 @@ internal fun plain(amendment: Fact.Amendment): Any {
     plain.answer = answer
     plain.result = amendment.result.written
     if (amendment.by != null) plain.by = amendment.by
+    amendment.parts?.let { plain.parts = it.toTypedArray() }
     return plain.unsafeCast<Any>()
 }
 

@@ -85,7 +85,7 @@ class PlainVerdict internal constructor(private val verdict: Verdict) {
     }.toTypedArray()
 }
 
-class PlainGrading internal constructor(private val grading: Grading, response: Any?) {
+class PlainGrading internal constructor(private val grading: Grading) {
     /** The result to record, with the hints and the rest of the conditions. */
     val result: String get() = grading.result.written
 
@@ -97,7 +97,7 @@ class PlainGrading internal constructor(private val grading: Grading, response: 
     val canAppeal: Boolean get() = grading.canAppeal
 
     /** What has to be recorded. The app adds the `day` and what else it knows, such as the `milliseconds`. */
-    val answer: Any = plain(grading, response)
+    val answer: Any = plain(grading)
 }
 
 /** What a language plug-in is told about the exercise. */
@@ -183,7 +183,7 @@ class CourseGrader private constructor(private val grader: Grader) {
     fun canGrade(exercise: String): Boolean = grader.canGrade(exercise)
 
     fun grade(exercise: String, attempt: AttemptOfAnApp): PlainGrading {
-        return PlainGrading(grader.grade(exercise, attemptOf(attempt)), attempt.response)
+        return PlainGrading(grader.grade(exercise, attemptOf(attempt)))
     }
 
     /**

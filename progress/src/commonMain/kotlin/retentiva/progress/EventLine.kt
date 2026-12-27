@@ -271,6 +271,38 @@ internal object EventReferenceValue : FieldType<EventReference>(
     }
 }
 
+private const val KNEW_IT = "knewIt"
+private const val EFFORT = "effort"
+
+internal object AssessmentValue : Inner<SelfAssessment>(
+    "an object with \"$KNEW_IT\", true or false, and its \"$EFFORT\" if it is not \"normal\"",
+    setOf(KNEW_IT, EFFORT),
+) {
+    override fun build(fields: JsonObject): SelfAssessment? {
+        val knewIt = fields[KNEW_IT]?.let(Flag::read) ?: return null
+        val effort = fields.optional(EFFORT, EffortValue, Effort.NORMAL) ?: return null
+        return SelfAssessment(knewIt, effort)
+    }
+
+    /** An effort that is not known is new too, and not only a field. */
+    override fun isFromNewer(value: JsonElement): Boolean {
+        if (value !is JsonObject || value[KNEW_IT]?.let(Flag::read) == null) return false
+        val effort = value[EFFORT] ?: return true
+        return EffortValue.read(effort) != null || EffortValue.isFromNewer(effort)
+    }
+
+    override fun accepts(value: SelfAssessment) = true
+
+    override fun write(value: SelfAssessment, to: StringBuilder) {
+        to.append("{\"$KNEW_IT\":").append(value.knewIt)
+        if (value.effort != Effort.NORMAL) {
+            to.append(",\"$EFFORT\":")
+            EffortValue.write(value.effort, to)
+        }
+        to.append('}')
+    }
+}
+
 internal object RangeValue : Inner<VoidTarget.Range>(
     "an object with the first and the last \"$ORDER\", the first and the last \"$TIME\", and the \"$DEVICE\" if any",
     setOf(DEVICE, ORDER, TIME),

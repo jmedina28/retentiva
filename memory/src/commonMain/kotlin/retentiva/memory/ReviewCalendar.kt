@@ -23,8 +23,8 @@ import retentiva.textmap.TextMap
 import retentiva.textmap.getOrPut
 import retentiva.textmap.textMap
 
-/** The version of the engine. It is stored with each date, to know which answers a fault affected. */
-const val ENGINE_VERSION: String = "0.2"
+/** The version of the engine. It is stored with each date and each correction, to know which rules they came from. */
+const val ENGINE_VERSION: String = "0.3"
 
 /** How busy a day already is, to choose among those that are almost equally good. Infinite if it is a day off. */
 fun interface Workload {
@@ -461,6 +461,8 @@ class ReviewCalendar internal constructor(
         is Fact.Introduction -> fact.copy(version = versionOf(fact.version))
         is Fact.Advance -> fact.copy(version = versionOf(fact.version))
         is Fact.Withdrawal -> fact.copy(version = versionOf(fact.version))
+        // Who records it says with what, as in an answer.
+        is Fact.Amendment -> fact.copy(version = versionOf(fact.version), engine = ENGINE_VERSION)
         is Fact.Reading -> fact.copy(
             version = versionOf(fact.version),
             knownReset = syllabus.itemsOf(fact.reading).mapNotNull(log::latestReset).maxOrNull(),

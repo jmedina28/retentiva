@@ -63,6 +63,8 @@ sealed interface Fact {
         val isBlank: Boolean = false,
         /** The result of each part, by its number or, in a question set, by the identifier of the question. */
         val parts: Map<String, AnswerResult>? = null,
+        /** What the learner said in a `self-assessed` exercise, if the [result] does not say it. */
+        val assessment: SelfAssessment? = null,
         val milliseconds: Long? = null,
         val session: SessionKind = SessionKind.DAILY,
         /** When that session began. */
@@ -131,6 +133,12 @@ sealed interface Fact {
         val result: AnswerResult,
         /** `learner`, `course`, or any other text. */
         val by: String? = null,
+        /** The parts that the learner says are right, if some were named. */
+        val parts: List<String>? = null,
+        /** The version of the course with which it was recorded. */
+        val version: String? = null,
+        /** The version of the engine that recorded it. */
+        val engine: String? = null,
     ) : Fact
 
     /** Something was undone. */

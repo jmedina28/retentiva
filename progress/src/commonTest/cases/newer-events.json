@@ -14,5 +14,7 @@
   {"name": "a void of two things", "line": "{\"kind\":\"void\",\"time\":1800000000000,\"import\":\"x\",\"range\":{\"order\":[1,2],\"time\":[1,2]}}", "isUnderstood": false},
   {"name": "a new way to name an answer", "line": "{\"kind\":\"amendment\",\"time\":1800000000000,\"item\":\"a\",\"answer\":{\"time\":1,\"attempt\":2},\"result\":\"correct\"}", "isUnderstood": false},
   {"name": "a new limit in a range", "line": "{\"kind\":\"void\",\"time\":1800000000000,\"range\":{\"order\":[1,2],\"time\":[1,2],\"items\":[\"a\"]}}", "isUnderstood": false},
+  {"name": "a new effort", "line": "{\"kind\":\"answer\",\"time\":1800000000000,\"item\":\"a\",\"exercise\":\"a-1\",\"day\":20833,\"result\":\"partial\",\"assessment\":{\"knewIt\":true,\"effort\":\"huge\"},\"hints\":1}", "isUnderstood": false},
+  {"name": "a new field in what the learner said", "line": "{\"kind\":\"answer\",\"time\":1800000000000,\"item\":\"a\",\"exercise\":\"a-1\",\"day\":20833,\"result\":\"partial\",\"assessment\":{\"knewIt\":true,\"sure\":1},\"hints\":1}", "isUnderstood": false},
   {"name": "a void of an event of a new kind", "line": "{\"kind\":\"void\",\"time\":1800000000000,\"event\":{\"kind\":\"badge\",\"time\":1,\"badge\":\"x\",\"level\":3}}", "isUnderstood": true}
 ]

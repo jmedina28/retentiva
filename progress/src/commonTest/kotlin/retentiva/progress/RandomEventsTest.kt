@@ -72,6 +72,9 @@ class RandomEventsTest {
             AnswerReference(time(), order(), maybe(::identifier)),
             result(),
             maybe(::text),
+            maybe { list(1..4, ::identifier) },
+            maybe(::identifier),
+            maybe(::identifier),
         )
         4 -> Fact.Void(
             when (random.nextInt(3)) {
@@ -127,6 +130,7 @@ class RandomEventsTest {
         response = maybe(::json),
         isBlank = chance(0.2),
         parts = maybe { list(0..5) { text() to result() }.toMap() },
+        assessment = maybe { SelfAssessment(random.nextBoolean(), Effort.entries.random(random)) },
         milliseconds = maybe(::amount),
         session = SessionKind.entries.random(random),
         sessionStart = maybe(::time),
@@ -205,7 +209,7 @@ class RandomEventsTest {
         val reading = readProgress(text)
         assertEquals(emptyList(), reading.problems)
         assertEquals(logs, reading.logs.map { EventLog(it.header!!, it.events) })
-        assertEquals("a1ed7eb8", Checksum().apply { addLine(text) }.toString())
+        assertEquals("6f5ac71a", Checksum().apply { addLine(text) }.toString())
     }
 
     /** Lines with something changed at random are read or reported, and those that are read can be written. */

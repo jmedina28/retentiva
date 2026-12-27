@@ -238,6 +238,12 @@ test('the learner appeals, and the history is graded again', () => {
   assert.equal(study.grader.appeal(study.calendar, gaps, ['1']), null);
   assert.equal(study.grader.appeal(study.calendar, gaps, ['1', '2']).result, 'correct');
   assert.equal(study.grader.appeal(study.calendar, gaps, [1, 2]).result, 'correct');
+  const named = study.grader.appeal(study.calendar, gaps, [2, 1]);
+  assert.deepEqual(named.parts, ['1', '2']);
+  named.parts.pop();
+  assert.deepEqual(study.grader.appeal(study.calendar, gaps, ['1', '2']).parts, ['1', '2']);
+  const saved = JSON.parse(study.calendar.eventFor({ ...named, parts: ['2'] }, at(20_002)));
+  assert.deepEqual([saved.parts, saved.version, saved.engine], [['2'], '2027-01-01', '0.3']);
   assert.throws(() => study.grader.appeal(study.calendar, gaps, ['3']), /"g" has no part "3"/);
   assert.throws(() => study.grader.appeal(study.calendar, gaps, '1'), /must be a list/);
 
@@ -268,6 +274,37 @@ test('the learner appeals, and the history is graded again', () => {
   for (const one of amendments) study.record(one, at(20_005));
   assert.equal(study.grader.regrade(study.calendar, () => null).amendments.length, 0);
   assert.equal(study.grader.regrade(study.calendar).notGraded, 1);
+});
+
+test('what has to be recorded is a copy of what was given', () => {
+  const grader = CourseGrader.of(courseWith([
+    exercise('g', { type: 'gap-fill', text: '[[1]] [[2]]', gaps: [['un'], ['deux']] }),
+    exercise('q', {
+      type: 'question-set', reading: 'r', passMark: 1,
+      questions: [{ id: 'a', type: 'gap-fill', prompt: '?', text: '[[1]]', gaps: [['un']] }],
+    }),
+  ]));
+  const gaps = ['un', 'two'];
+  const graded = grader.grade('g', { response: gaps });
+  gaps.fill('');
+  assert.deepEqual(graded.answer.response, ['un', 'two']);
+  const questions = { a: ['un'] };
+  const set = grader.grade('q', { response: questions });
+  questions.a[0] = '';
+  delete questions.a;
+  assert.deepEqual(set.answer.response, { a: ['un'] });
+});
+
+test('what the learner said goes in the answer if the result does not say it', () => {
+  const course = courseWith([exercise('s', { type: 'self-assessed', answer: 'x' })]);
+  const grader = CourseGrader.of(course);
+  const said = (knewIt, effort, hints) => grader.grade('s', { assessment: { knewIt, effort }, hints }).answer;
+  assert.deepEqual(said(true, 'none', 1).assessment, { knewIt: true, effort: 'none' });
+  assert.deepEqual(said(true, 'normal', 1).assessment, { knewIt: true });
+  assert.equal('assessment' in said(true, 'hard', 1), false);
+  const study = open(course);
+  const line = study.calendar.eventFor({ ...said(true, 'none', 1), day: 20_000 }, at(20_000));
+  assert.deepEqual(JSON.parse(line).assessment, { knewIt: true, effort: 'none' });
 });
 
 test('an app knows which word was pointed at', () => {

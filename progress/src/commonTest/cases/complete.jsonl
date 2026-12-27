@@ -12,10 +12,10 @@
 {"kind":"answer","time":1800000180000,"order":1800000180417,"device":"d-9b20","deviceType":"computer","item":"conjugation","exercise":"vendre-future-1","day":20833,"version":"2027-01-15","inputs":{"verb":"vendre","tense":"future","seed":12345678901234567890},"response":null,"blank":true,"result":"incorrect","parts":{"1":"correct","2":"partial","3":"incorrect","4":"easy","5":"not-asked"},"milliseconds":0,"session":"mock-exam","sessionStart":1800000170000,"exam":"mid-term","repeat":true,"doubtful":true,"hints":2,"lookedAtText":true,"counts":false,"due":20840,"unbalancedDue":20839,"engine":"0.1","model":"fsrs-6","targetRetention":0.999999,"personalFactor":0.000001,"fingerprint":"00000000","knownTargetChange":1799990000000,"knownReset":1799000000000,"origin":["inner","outer"],"skippable":true,"extra":{"app":[1.50,null,true,{"é":"\"\\/\n\t\r\b\f\u0001"}]}}
 {"kind":"answer","time":1800000240000,"device":"d-41c8","deviceType":"phone","item":"verb","exercise":"verb-1","day":20833,"result":"easy","session":"optional-practice","due":"never"}
 {"kind":"answer","time":1800000300000,"device":"d-41c8","deviceType":"phone","item":"verb","exercise":"verb-2","day":20833,"response":["a","","👍🏽 é"],"result":"not-asked"}
-{"kind":"answer","time":1800000300001,"device":"d-41c8","deviceType":"phone","item":"verb","exercise":"verb-2","day":20833,"result":"partial"}
+{"kind":"answer","time":1800000300001,"device":"d-41c8","deviceType":"phone","item":"verb","exercise":"verb-2","day":20833,"result":"partial","assessment":{"knewIt":true,"effort":"none"},"hints":1}
 {"kind":"reading","time":1800000360000,"device":"d-9b20","deviceType":"computer","reading":"a1.s2","day":20833,"version":"2027-01-15","milliseconds":94000,"knownReset":1799000000000}
 {"kind":"activity","time":1800000420000,"device":"d-9b20","deviceType":"computer","activity":"letter","exercise":"bakery-letter-1","day":20833,"milliseconds":1260000,"extra":{"words":180}}
-{"kind":"amendment","time":1800000480000,"device":"d-41c8","deviceType":"phone","item":"le-pain","answer":{"time":1800000060000,"device":"d-41c8"},"result":"correct","by":"learner"}
+{"kind":"amendment","time":1800000480000,"device":"d-41c8","deviceType":"phone","item":"le-pain","answer":{"time":1800000060000,"device":"d-41c8"},"result":"correct","by":"learner","parts":["1","3"],"version":"2027-01-15","engine":"0.3"}
 {"kind":"amendment","time":1800000480001,"device":"d-41c8","deviceType":"phone","item":"conjugation","answer":{"time":1800000180000,"order":1800000180417,"device":"d-9b20"},"result":"partial"}
 {"kind":"void","time":1800000540000,"device":"d-41c8","deviceType":"phone","event":{"kind":"answer","time":1800000180000,"order":1800000180417,"device":"d-9b20","item":"conjugation"}}
 {"kind":"void","time":1800000540001,"device":"d-41c8","deviceType":"phone","event":{"kind":"setting","time":1800000840000,"device":"d-41c8","name":"targetRetention","section":"words"}}
@@ -34,4 +34,4 @@
 {"kind":"baseline","time":1799999999000,"item":"le-croissant","day":20820,"version":"2027-01-01","through":1798886400000,"practiceThrough":1798972800000,"due":20842,"stability":21.504,"difficulty":5.31,"model":"fsrs-6","targetRetention":0.9,"personalFactor":1.12,"step":3,"mastered":true,"failing":true,"successes":6,"failures":1,"firstSeen":20760,"origin":["d-41c8-1"],"extra":{"box":5}}
 {"kind":"baseline","time":1799999999000,"item":"verb","day":-100000000,"through":0,"due":"never"}
 {"kind":"prior-answer","time":1798886400000,"item":"le-croissant","exercise":"le-croissant-1","day":20820,"result":"correct","milliseconds":2500,"predictedRecall":0.913}
-{"events":28,"checksum":"ddc49f28","part":2}
+{"events":28,"checksum":"d47eaf73","part":2}

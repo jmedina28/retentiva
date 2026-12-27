@@ -29,6 +29,8 @@ internal class NotAResponse(message: String) : IllegalArgumentException(message)
 /** An answer of the history, which was given with what the course said then. */
 internal class Earlier(
     isSameCourse: Boolean,
+    /** Whether the course has the same version as then, also if neither of them says one. */
+    val isSameVersion: Boolean,
     /** Whether the learner says that it is right, and not the course. */
     val isAppeal: Boolean,
     /** What was stored of its parts. */
@@ -168,7 +170,7 @@ internal class TaskGrader(private val around: Surroundings, private val question
                     val asked = Asked(exercise, question, n + 1, AnswerKind.WORD, task.gaps[n], emptyList(), null)
                     val verdict = graded(text, wanted(asked, nearMisses = task.nearMisses.orEmpty()))
                     val isListed = verdict.reason == Reason.ACCEPTED || verdict.reason == Reason.NEAR_MISS
-                    if (verdict.isSlip && couldBeChosen(n)) {
+                    if (couldBeChosen(n, verdict.result) && !looksAsListed(task, n, text)) {
                         fail("could have been chosen among words that are not offered now")
                     }
                     // A phone can add a capital letter or a space to one of the wrong words that are offered.
@@ -178,12 +180,20 @@ internal class TaskGrader(private val around: Surroundings, private val question
             }
         }
         if (earlier?.isOtherCourse == true && results.size > 1) checkOrder(results.map { it.result })
-        return inParts(results)
+        // A gap of another version may have offered words then, and nobody knows whether it was typed or chosen.
+        val isUnknown = earlier?.isSameVersion == false
+        return inParts(if (isUnknown) results.map { Verdict(it.result, it.reason, it.solution) } else results)
     }
 
-    /** What was typed with that slip would have been worth more then, unless the word that it looks like is new. */
-    private fun couldBeChosen(n: Int) =
-        earlier?.isOtherCourse == true && resultOfGap(n) == AnswerResult.INCORRECT
+    /** What was typed would have been worth more then, unless something that it matches is new. */
+    private fun couldBeChosen(n: Int, now: AnswerResult) =
+        earlier?.isOtherCourse == true && isBetter(now, than = resultOfGap(n) ?: AnswerResult.INCORRECT)
+
+    /** Whether nobody could see a difference between what was given and what the author wrote for it to match. */
+    private fun looksAsListed(task: Task.GapFill, n: Int, text: String): Boolean {
+        val look = WrittenText(text).look
+        return (task.gaps[n] + task.nearMisses.orEmpty()).any { WrittenText(it).look == look }
+    }
 
     /**
      * What a gap was worth when it was answered, if it was stored. Of a question of a set only the whole was: to be
@@ -242,6 +252,10 @@ internal class TaskGrader(private val around: Surroundings, private val question
         if (!isText) return graded(text, wanted(asked, task = task))
         if (WrittenText(text).isBlank) return Verdict(AnswerResult.INCORRECT, Reason.BLANK, solutionOf(task))
         if (language?.gradesTexts != true) {
+            // The learner wrote it, whether or not something can grade it now.
+            if (earlier?.isAppeal == true && kind == AnswerKind.SENTENCE) {
+                return Verdict(AnswerResult.INCORRECT, Reason.LANGUAGE, solutionOf(task), isWritten = true)
+            }
             throw NotAResponse("No language plug-in can grade the $name. Ask canGrade before using it")
         }
         val grading = language.gradeText(text, asked)

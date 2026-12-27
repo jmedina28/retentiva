@@ -199,8 +199,8 @@ save(name, [line]);
 - **Ask for one event at a time.** Save and add each one before asking for the next. If the answers of a mock exam are
   all prepared at the end, each one still has its own order, but the date of the second is decided without the first.
 - **`calendar.eventFor` is for what happens in a course.** It completes an answer with its date and how it was decided,
-  and everything with the version of the course. `history.eventFor` in JavaScript, and `history.whole.eventFor` in
-  Kotlin, are for the log of the whole study.
+  a correction with the version of the engine, and whatever has a field for it with the version of the course.
+  `history.eventFor` in JavaScript, and `history.whole.eventFor` in Kotlin, are for the log of the whole study.
 - **What the engine decides does not have to be given,** and is replaced if it is.
 - **A mistake is an error,** and nothing is saved: a field that does not exist, a value that is not in its list, an
   item or a section that the course does not have, an event that goes in the other log, a `day` that is more than two
@@ -228,7 +228,9 @@ for (const { line: event, effect, description } of calendar.historyOf('a1.s2.age
 - **`state` gives `null`** if nothing is known about the item, or if the course does not have it.
 - **`dueOn` gives what has to be reviewed on a day,** the most overdue first, without what was set aside or retired. An
   item that was only shown is due on that same day.
-- **`historyOf` explains a date.** Each event says what it changed, or why it changed nothing.
+- **`historyOf` explains a date.** Each event says what it changed, or why it changed nothing. Corrections are not in
+  that list, and the answer has its first result there: if the date does not match it, look for an `amendment` in
+  `history.lines(name)`.
 - **`recallOn` gives the probability of recall** on a day. In a fixed schedule nobody knows it, and it is `null`.
 
 ## Correcting and undoing
@@ -244,9 +246,9 @@ for (const { exercise, response, times } of grader.appeals(history, name)) conso
 
 - **It is private,** because it has what the learner wrote. Ask before it leaves the device.
 - **In an exercise with several parts,** name the ones that the learner says are right: `appeal(calendar, line, ['2'])`.
-  If the others are still wrong, there is nothing to record yet. When the learner says it of one more, name all of them:
-  `appeal(calendar, line, ['2', '3'])`. The last amendment is the one that holds. In the list of appeals, `parts` has
-  all the parts that were not right.
+  If the others are still wrong, there is nothing to record yet, and nothing remembers what was said: name all of them
+  the next time, `appeal(calendar, line, ['2', '3'])`. Once an amendment is saved, its parts go with those named later.
+  In the list of appeals, `parts` has all the parts that were not right.
 - **If the exercise is `generated`,** the function that makes it again goes in fourth place, as [when the course
   changes](#when-the-course-changes). In `appeals`, too.
 

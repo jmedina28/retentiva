@@ -888,6 +888,40 @@ const COURSE_FAULTS = [
     'WrittenText(small).look',
     'plain(exercise.prompt)',
   ],
+  [
+    'a number that can be read in two ways is not mentioned', 'Warnings',
+    'accepted.any { hasNumberInDoubt(it, how, unit) }',
+    'false',
+  ],
+  ['a plug-in cannot say how to read a number', 'Warnings', '!hasPlugIn', 'true'],
+  [
+    'what is only exact is read as words', 'Warnings',
+    'task.answerKind == null || task.answerKind == AnswerKind.WORD', 'true',
+  ],
+  ['gaps that are chosen are typed', 'Warnings', 'task.gapOptions.isNullOrEmpty()', 'true'],
+  ['gaps with wrong words are typed', 'Warnings', 'task.distractors.isNullOrEmpty()', 'true'],
+  [
+    'the answers do not say how a number is read', 'Warnings',
+    'writings.decimalSignIn(answers, areQuantities = how == ReadAs.NUMBERS) != null', 'false',
+  ],
+  [
+    'a number that is listed in another way is still in doubt', 'Warnings',
+    'others.none { other -> ".,".any { other.isSameAs(written, ReadAs.NUMBERS, unitText) { it } } }', 'true',
+  ],
+  [
+    'the texts do not clear any doubt', 'Warnings',
+    'it == null || number.hasDecimalsAfter(it) && number.endsInZero', 'true',
+  ],
+  [
+    'a thousand that only the texts make one is not mentioned', 'Warnings',
+    'number.hasDecimalsAfter(it) && number.endsInZero', 'false',
+  ],
+  ['decimals that do not end in zero are in doubt', 'Warnings', 'number.endsInZero', 'true'],
+  ['a thousand against the texts is in doubt', 'Warnings', 'number.hasDecimalsAfter(usual)', 'true'],
+  [
+    'a course that does not write as its language is not mentioned', 'Warnings',
+    'writings.signOfTexts.let { it != null && it != usual }', 'false',
+  ],
   // Spreadsheets
   ['letters lost in many rows are not an error', 'Spreadsheet', 'isSavedWithoutLetters && row.hasLostLetters', 'false'],
   [
