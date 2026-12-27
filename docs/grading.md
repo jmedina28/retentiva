@@ -386,6 +386,10 @@ graded again, with the hints and the doubt that it had:
 - **Results only get better.** What is no longer accepted counts from then on, and not for what was already answered.
   From `incorrect`, a result can become `not-asked`, which counts for nothing, `partial` or `correct`. What was
   `not-asked` only changes to `correct`.
+- **In a `question-set`, each question is worth the better of what it was and what it is worth now,** and the set is
+  scored with that. So a question that is accepted now is not cancelled by another that no longer is. A question is
+  compared as a whole, also if it has several parts. An `order`, a `match` or a `gap-fill` that is not in a set is
+  graded only as the course is now: the best of each step of an `order` could make right an order that never was.
 - **What the learner decided stays:** what was appealed, and a correction of the course that was undone on its own. One
   that was undone with everything else of some hour or of a file is made again.
 - **The best result that was recorded is the one that holds.** If a device that did not know it recorded a worse one

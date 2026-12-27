@@ -68,7 +68,7 @@ fun Grader.regrade(calendar: ReviewCalendar, generate: Generator? = null): Regra
         // Somebody decided it.
         if (own.any { it.by != BY_COURSE }) continue
         if (isNewer(fact) || own.any { isNewer(it) }) continue
-        val result = gradeAgain(fact, generate)?.result
+        val result = gradeAgain(fact, generate, keepsWhatWasRight = true)?.result
         if (result == null) notGraded++
         else if (isBetter(result, than = now) && !amendments.wasUndone(item, reference, result)) {
             found += Fact.Amendment(item, reference, result, BY_COURSE)

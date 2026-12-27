@@ -659,6 +659,156 @@ class ReviewCalendarTest {
         assertNotEquals(factor, app.calendar.personalFactorOf(null))
     }
 
+    /**
+     * A study brought from another program: for each item there is something that is already in its baseline, and then
+     * what the log has with the same time, which [logged] makes of the answer. Gives the personal factor.
+     */
+    private fun factorWithPrior(
+        item: (Int) -> String = { "p$it" },
+        later: Long = 0,
+        place: SyllabusItem = SyllabusItem(),
+        logged: App.(Fact.Answer, Long) -> Unit,
+    ): Double {
+        val app = App(courseWith(items = 120, place = place))
+        val time = today * DAY
+        app.take((0 until 60).map {
+            val result = if (it % 2 == 0) INCORRECT else CORRECT
+            Event(time + it, Fact.PriorAnswer("p$it", today, result, predictedRecall = 0.9))
+        })
+        for (n in 0 until 60) app.logged(answer(item(n), today), time + n + later)
+        return app.calendar.personalFactorOf(null)
+    }
+
+    private fun App.amend(answer: Event, result: AnswerResult): Event {
+        val reference = AnswerReference(answer.time, answer.order, answer.device)
+        val fact = Fact.Amendment((answer.fact as Fact.Answer).item, reference, result)
+        return record(fact, answer.time + 100)
+    }
+
+    /** The answers of these tests are the first of their item, so only the prior ones say something of the factor. */
+    @Test
+    fun onlyAnAnswerThatCountsTakesThePlaceOfAPriorOne() {
+        val alone = factorWithPrior { _, _ -> }
+        val hidden = factorWithPrior { fact, time -> record(fact, time) }
+        assertTrue(alone < 0.9, "$alone")
+        assertEquals(1.0, hidden)
+        val counting = listOf<(Fact.Answer) -> Fact.Answer>(
+            { it.copy(hints = 1) }, { it.copy(isBlank = true, result = INCORRECT) }, { it.copy(isDoubtful = true) },
+            { it.copy(session = SessionKind.OPTIONAL_PRACTICE) },
+        )
+        for (change in counting) assertEquals(hidden, factorWithPrior { fact, time -> record(change(fact), time) })
+        val notCounting = listOf<(Fact.Answer) -> Fact.Answer>(
+            { it.copy(counts = false) }, { it.copy(isRepeat = true) }, { it.copy(result = NOT_ASKED) },
+        )
+        for (change in notCounting) assertEquals(alone, factorWithPrior { fact, time -> record(change(fact), time) })
+        // The second one of a day counts too.
+        assertEquals(hidden, factorWithPrior { fact, time ->
+            record(fact, time - 1)
+            record(fact, time)
+        })
+        // And one of two with the same time is enough.
+        assertEquals(hidden, factorWithPrior { fact, time ->
+            record(fact.copy(counts = false), time)
+            take(listOf(Event(time, fact, device = "b")))
+        })
+        // With another time, or about another item, it says nothing of the prior one.
+        assertEquals(alone, factorWithPrior(later = 1_000) { fact, time -> record(fact, time) })
+        assertEquals(alone, factorWithPrior(item = { "p${it + 60}" }) { fact, time -> record(fact, time) })
+    }
+
+    @Test
+    fun anAmendmentSaysWhetherAnAnswerTakesThePlaceOfAPriorOne() {
+        val alone = factorWithPrior { _, _ -> }
+        fun amended(first: AnswerResult, vararg then: AnswerResult) = factorWithPrior { fact, time ->
+            val answered = record(fact.copy(result = first), time)
+            for (result in then) amend(answered, result)
+        }
+        assertEquals(alone, amended(INCORRECT, NOT_ASKED))
+        assertEquals(1.0, amended(NOT_ASKED, CORRECT))
+        // The last one holds, unless it was undone.
+        assertEquals(1.0, amended(INCORRECT, NOT_ASKED, CORRECT))
+        fun undone(first: AnswerResult, then: AnswerResult) = factorWithPrior { fact, time ->
+            val answered = record(fact.copy(result = first), time)
+            record(Fact.Void(VoidTarget.OneEvent(amend(answered, then).reference)), time + 200)
+        }
+        assertEquals(1.0, undone(INCORRECT, NOT_ASKED))
+        assertEquals(alone, undone(NOT_ASKED, CORRECT))
+    }
+
+    /** What does not count for another reason hides nothing either. */
+    @Test
+    fun whatDoesNotCountForAnyOtherReasonDoesNotTakeThePlaceOfAPriorAnswer() {
+        val alone = factorWithPrior { _, _ -> }
+        val withdrawn = factorWithPrior { fact, time ->
+            record(fact, time)
+            record(Fact.Withdrawal(fact.exercise), time + 100)
+        }
+        // The answers do not say any version of the course, so theirs is an earlier one.
+        val revised = factorWithPrior(place = SyllabusItem(validSince = "2027-01-02")) { fact, time ->
+            record(fact, time)
+        }
+        // The prior answer sorts after starting over, and the answer before.
+        val startedOver = factorWithPrior { fact, time ->
+            // The same prior answer as before, saved again where starting over does not reach.
+            val result = if (fact.item.drop(1).toInt() % 2 == 0) INCORRECT else CORRECT
+            val prior = Fact.PriorAnswer(fact.item, today, result, predictedRecall = 0.9)
+            take(listOf(
+                Event(time, fact, device = "b"),
+                Event(time + DAY / 2, Fact.Reset(listOf(fact.item)), device = "b"),
+                Event(time, prior, order = time + DAY, device = "c"),
+            ))
+        }
+        val inTheBaseline = factorWithPrior { fact, time ->
+            val known = record(fact, time).order
+            val baseline = Fact.Baseline(fact.item, today, known, today + 9, stability = 9.0, difficulty = 5.0)
+            take(listOf(Event(known + 1, baseline)))
+        }
+        assertEquals(List(4) { alone }, listOf(withdrawn, revised, startedOver, inTheBaseline))
+    }
+
+    @Test
+    fun aPriorAnswerNeverMovesItsItem() {
+        val app = App(courseWith())
+        val time = today * DAY
+        val changes = listOf<(Fact.Answer) -> Fact.Answer>(
+            { it }, { it.copy(counts = false) }, { it.copy(isRepeat = true) }, { it.copy(result = NOT_ASKED) },
+        )
+        changes.forEachIndexed { n, change -> app.record(change(answer("p$n", today)), time + n) }
+        fun known() = app.calendar.states().map { listOf(it.item, it.due, it.memory, it.failures) }
+        val before = known()
+        app.take(changes.indices.map {
+            Event(time + it, Fact.PriorAnswer("p$it", today, INCORRECT, predictedRecall = 0.9), device = "b")
+        })
+        assertEquals(before, known())
+    }
+
+    @Test
+    fun aSnapshotGivesTheSameWithAPriorAnswerAndItsAmendment() {
+        val course = courseWith(items = 60)
+        val app = App(course)
+        val time = today * DAY
+        app.take((0 until 60).map {
+            Event(time + it, Fact.PriorAnswer("p$it", today, INCORRECT, predictedRecall = 0.9))
+        })
+        val answers = (0 until 60).map { app.record(answer("p$it", today), time + it) }
+        val text = writeSnapshot(listOf(app.calendar), "m")
+        val courses = mapOf("c" to course)
+        val saved = openSnapshot(text, "s", courses)!!.calendars.getValue("c")
+        assertEquals(1.0, saved.personalFactorOf(null))
+        val amendments = answers.map { app.amend(it, NOT_ASKED) }
+        assertFailsWith<WholeHistoryNeededException> { saved.history.add("c", amendments) }
+        val whole = App(course).apply { take(app.history.log("c").events) }.calendar
+        assertTrue(app.calendar.personalFactorOf(null) < 0.9)
+        assertEquals(whole.personalFactorOf(null), app.calendar.personalFactorOf(null))
+        val again = openSnapshot(writeSnapshot(listOf(app.calendar), "m"), "s", courses)!!.calendars.getValue("c")
+        assertEquals(whole.personalFactorOf(null), again.personalFactorOf(null))
+        val next = answer("p1", today + 9)
+        val dates = listOf(whole, app.calendar, again).map {
+            (it.eventFor(next, time + 9 * DAY, "a").fact as Fact.Answer).due
+        }
+        assertEquals(List(3) { dates[0] }, dates)
+    }
+
     @Test
     fun theLevelFollowsTheMemorySpan() {
         val levels = listOf(1, 10, 11, 40, 41, 400).map { days ->

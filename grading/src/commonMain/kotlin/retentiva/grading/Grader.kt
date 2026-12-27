@@ -135,9 +135,10 @@ class Grader(
      * there or is another one, what the learner answered is not offered any more, only the learner could judge it, or
      * the app has not given the language plug-in.
      */
-    internal fun gradeAgain(answer: Fact.Answer, generate: Generator?): Grading? {
+    internal fun gradeAgain(answer: Fact.Answer, generate: Generator?, keepsWhatWasRight: Boolean = false): Grading? {
         val exercise = exerciseOf(answer) ?: return null
-        return gradeEarlier(exercise, attemptOf(answer, exercise, generate), answer, isAppeal = false)
+        val attempt = attemptOf(answer, exercise, generate)
+        return gradeEarlier(exercise, attempt, answer, isAppeal = false, keepsWhatWasRight)
     }
 
     private fun exerciseOf(answer: Fact.Answer): Exercise? =
@@ -154,11 +155,15 @@ class Grader(
             },
     )
 
-    private fun gradeEarlier(exercise: Exercise, attempt: Attempt, answer: Fact.Answer, isAppeal: Boolean): Grading? {
+    private fun gradeEarlier(
+        exercise: Exercise, attempt: Attempt, answer: Fact.Answer, isAppeal: Boolean,
+        keepsWhatWasRight: Boolean = false,
+    ): Grading? {
         val isSameCourse = answer.version != null && answer.version == course.version
         val isSameVersion = course.version == answer.version
+        val parts = answer.parts.orEmpty()
         return try {
-            grade(exercise, attempt, Earlier(isSameCourse, isSameVersion, isAppeal, answer.parts.orEmpty()))
+            grade(exercise, attempt, Earlier(isSameCourse, isSameVersion, isAppeal, parts, keepsWhatWasRight))
         } catch (_: NotAResponse) {
             null
         }

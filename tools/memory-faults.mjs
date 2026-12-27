@@ -140,6 +140,12 @@ export const MEMORY_FAULTS = [
     'isStartedOver(entry) || answered[entry.event.time.toString()] != null',
     'answered[entry.event.time.toString()] != null',
   ],
+  ['an answer that was not going to count hides a prior one', 'Track', 'answer.counts && !answer.isRepeat',
+    '!answer.isRepeat'],
+  ['a repetition hides a prior answer', 'Track', 'answer.counts && !answer.isRepeat', 'answer.counts'],
+  ['an answer that was not asked for hides a prior one', 'Track', 'result != AnswerResult.NOT_ASKED', 'true'],
+  ['an amendment does not say whether an answer hides a prior one', 'Track',
+    'amendments[keyOf(entry.event)] ?: answer.result', 'answer.result'],
   // Other events
   ['something shown again starts from the beginning', 'Track',
     'if (track.isKnown) return Effect.ALREADY_KNOWN', 'Unit'],

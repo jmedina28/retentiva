@@ -35,6 +35,8 @@ internal class Earlier(
     val isAppeal: Boolean,
     /** What was stored of its parts. */
     val parts: Map<String, AnswerResult>,
+    /** Only what grades the history again. Whoever asks what the course says now does not want it. */
+    val keepsWhatWasRight: Boolean,
 ) {
     /** Whether something could be offered now that was not then. What the learner appeals is what was asked. */
     val isOtherCourse = !isSameCourse && !isAppeal
@@ -363,9 +365,10 @@ internal class TaskGrader(private val around: Surroundings, private val question
         }
         val parts = task.questions.associateByText({ it.id }) { question ->
             try {
-                TaskGrader(around, question.id).grade(
+                val now = TaskGrader(around, question.id).grade(
                     question.task, responses[question.id], supplied[question.id] ?: Supplied(), question.citations,
                 )
+                betterOfBoth(question.id, now)
             } catch (problem: NotAResponse) {
                 // What cannot be graded again is worth what it was.
                 val before = earlier?.parts?.get(question.id) ?: throw problem
@@ -373,6 +376,15 @@ internal class TaskGrader(private val around: Surroundings, private val question
             }
         }
         return whole(parts, JsonObject(parts.mapValues { it.value.solution })) { score(task, it) }
+    }
+
+    /**
+     * What is no longer accepted does not count for what was already answered, also if something else of the set is
+     * accepted now. Only for questions: the best of each step of an `order` could be an order that never was.
+     */
+    private fun betterOfBoth(question: String, now: Verdict): Verdict {
+        val before = earlier?.takeIf { it.keepsWhatWasRight }?.parts?.get(question) ?: return now
+        return if (isBetter(now.result, than = before)) now else Verdict(before, Reason.LEARNER, now.solution)
     }
 
     private fun inParts(parts: List<Verdict>): Verdict = whole(

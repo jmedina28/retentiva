@@ -432,6 +432,34 @@ export const GRADING_FAULTS = [
     'responses.keys.any { known[it] == null }',
   ],
   ['what cannot be graded again spoils its set', 'TaskGrader', 'earlier?.parts?.get(question.id)', 'null'],
+  [
+    'what was right in a set is lost when something else is accepted', 'TaskGrader',
+    'if (isBetter(now.result, than = before)) now else Verdict(before, Reason.LEARNER, now.solution)',
+    'now',
+  ],
+  [
+    'a question of a set is worth the worst of before and now', 'TaskGrader',
+    'isBetter(now.result, than = before)',
+    'isBetter(before, than = now.result)',
+  ],
+  [
+    'of two that are worth the same, what was stored is lost', 'TaskGrader',
+    'isBetter(now.result, than = before)',
+    '!isBetter(before, than = now.result)',
+  ],
+  [
+    'what was stored is also what the course says now', 'TaskGrader', 'it.keepsWhatWasRight', 'true',
+  ],
+  [
+    'a question with nothing stored counts as right, also the first time', 'TaskGrader',
+    'earlier?.takeIf { it.keepsWhatWasRight }?.parts?.get(question) ?: return now',
+    'earlier?.takeIf { it.keepsWhatWasRight }?.parts?.get(question) ?: AnswerResult.CORRECT',
+  ],
+  [
+    'the best of each step is kept, also in an order', 'TaskGrader',
+    '"${n + 1}" to part',
+    '"${n + 1}" to betterOfBoth("${n + 1}", part)',
+  ],
   ['the learner always knew it', 'TaskGrader', '!said.knewIt', 'false'],
   ['nothing was hard', 'TaskGrader', 'said.effort == Effort.HARD', 'false'],
   ['nothing was easy', 'TaskGrader', 'said.effort == Effort.NONE', 'false'],

@@ -351,9 +351,11 @@ class RegradingTest {
         )
         val device = Device("a", set(1, "mondey", """["voiture"]"""))
         device.answer(Attempt(json("""{ "q": ["mondey"], "w": "auto" }""")))
-        // Now it is only almost right.
+        // Now it is only almost right. It can be graded, although what was right in a set stays so.
         device.open(set(2, "monday", """["voiture", "auto"]"""))
-        assertEquals(listOf("partial course"), device.regrade().asText())
+        val answer = device.history.log("c").valid.single().fact as Fact.Answer
+        assertEquals(PARTIAL, device.grader.gradeAgain(answer, null)?.result)
+        assertEquals(listOf("correct course"), device.regrade().asText())
     }
 
     /** Nobody chooses a word with a typing error. */
@@ -702,6 +704,163 @@ class RegradingTest {
         device.open(set(2, """["voiture", "auto"]"""))
         assertEquals(listOf("correct course"), device.regrade().asText())
         assertEquals(listOf(CORRECT, INCORRECT), listOf(known, unknown).map(device::resultOf))
+    }
+
+    /** A set of short answers, each with its identifier and what it accepts. */
+    private fun answersOfASet(day: Int, vararg questions: Pair<String, String>, marks: String = """"passMark": 2""") =
+        setWith(day, questions.joinToString { (id, answers) ->
+            val accepted = answers.split(" ").joinToString { "\"$it\"" }
+            """{ "id": "$id", "type": "short-answer", "prompt": "?", "answers": [$accepted] }"""
+        }, marks)
+
+    private fun setWith(day: Int, questions: String, marks: String = """"passMark": 2""") = version(
+        day, """{ "type": "question-set", "reading": "r", $marks, "questions": [$questions] }""",
+        """, "readings": [{ "id": "r", "title": "R", "passages": [] }]""",
+    )
+
+    /** What is recorded on getting each version in turn, after answering with the first one. */
+    private fun recorded(response: String, vararg versions: Course, hints: Int = 0, isDoubtful: Boolean = false) =
+        Device("a", versions.first()).run {
+            answer(Attempt(json(response), hints = hints, isDoubtful = isDoubtful))
+            versions.drop(1).map { open(it); regrade().asText().also { assertEquals(emptyList(), regrade().asText()) } }
+        }
+
+    private val both = """{ "a": "one", "b": "two" }"""
+    private val correct = listOf("correct course")
+    private val partial = listOf("partial course")
+    private val nothing = emptyList<String>()
+
+    @Test
+    fun whatWasRightInASetStaysRight() {
+        val first = answersOfASet(1, "a" to "one", "b" to "other")
+        // The second question is accepted, and the first one no longer is.
+        val swapped = answersOfASet(2, "a" to "other", "b" to "two")
+        assertEquals(listOf(correct), recorded(both, first, swapped))
+        // The same in two steps, whichever of the two changes goes first.
+        val neither = answersOfASet(2, "a" to "other", "b" to "other")
+        val accepting = answersOfASet(2, "a" to "one", "b" to "two")
+        val last = answersOfASet(3, "a" to "other", "b" to "two")
+        assertEquals(listOf(nothing, correct), recorded(both, first, neither, last))
+        assertEquals(listOf(correct, nothing), recorded(both, first, accepting, last))
+        // A question that was never right is not kept.
+        assertEquals(listOf(nothing), recorded(both, answersOfASet(1, "a" to "other", "b" to "other"), swapped))
+    }
+
+    @Test
+    fun whatIsKeptInASetIsScoredAsAlways() {
+        val marks = """"passMark": 3, "nearPassMark": 2"""
+        fun course(day: Int, a: String, b: String, c: String) =
+            answersOfASet(day, "a" to a, "b" to b, "c" to c, marks = marks)
+        val first = course(1, "one", "x", "x")
+        val response = """{ "a": "one", "b": "two", "c": "three" }"""
+        assertEquals(listOf(partial), recorded(response, first, course(2, "x", "two", "x")))
+        assertEquals(listOf(correct), recorded(response, first, course(2, "x", "two", "three")))
+        // With the hints and the doubt that it had.
+        val all = course(2, "x", "two", "three")
+        assertEquals(listOf(partial), recorded(response, first, all, hints = 1))
+        assertEquals(listOf(partial), recorded(response, first, all, isDoubtful = true))
+        assertEquals(listOf(nothing), recorded(response, first, all, hints = 2))
+    }
+
+    /** A question that is taken out does not count, and one that is added was left blank. */
+    @Test
+    fun theQuestionsOfASetCanChange() {
+        val first = answersOfASet(1, "a" to "one", "b" to "x")
+        // One that was answered and is taken out leaves a set that cannot be graded again.
+        val device = Device("a", first)
+        device.answer(Attempt(json(both)))
+        device.open(answersOfASet(2, "b" to "two", "c" to "x"))
+        assertEquals(nothing to 1, device.regrade().let { it.asText() to it.notGraded })
+        // One that was not answered can be taken out.
+        val three = answersOfASet(1, "a" to "one", "b" to "x", "c" to "x")
+        assertEquals(listOf(correct), recorded(both, three, answersOfASet(2, "a" to "x", "b" to "two")))
+        val added = answersOfASet(2, "a" to "x", "b" to "two", "c" to "x")
+        assertEquals(listOf(correct), recorded(both, first, added))
+        // Nothing was stored of the one that is new, so it is worth what it is worth now.
+        val renamed = answersOfASet(2, "c" to "one", "b" to "two")
+        assertEquals(listOf(nothing), recorded(both, first, renamed))
+        assertEquals(listOf(nothing), recorded("""{ "b": "two" }""", first, renamed))
+    }
+
+    /** Of two that are worth the same, what was stored stays, as in an appeal. */
+    @Test
+    fun whatIsNeitherBetterNorWorseStaysAsItWas() {
+        fun course(day: Int, a: String, b: String) = setWith(day, """
+            { "id": "a", "type": "short-answer", "prompt": "?", $a },
+            { "id": "b", "type": "short-answer", "prompt": "?", "answers": ["$b"] }""")
+        val almost = """"answers": ["house"]"""
+        val notAsked = """"answers": ["x"], "validButNotAsked": ["huose"]"""
+        val response = """{ "a": "huose", "b": "two" }"""
+        assertEquals(listOf(partial), recorded(response, course(1, almost, "x"), course(2, notAsked, "two")))
+    }
+
+    @Test
+    fun anOrderOrAMatchInASetIsKeptOnlyAsAWhole() {
+        fun texts(all: String) = all.split(" ").map { "\"$it\"" }
+        fun order(steps: String) = """"type": "order", "steps": [${texts(steps).joinToString()}]"""
+        fun match(rights: String) = """"type": "match", "pairs": [${
+            rights.split(" ").withIndex().joinToString { (n, right) -> """{ "left": "l$n", "right": "$right" }""" }
+        }]"""
+        fun course(day: Int, first: String, other: String) = setWith(day, """
+            { "id": "a", "prompt": "?", $first },
+            { "id": "b", "type": "short-answer", "prompt": "?", "answers": ["$other"] }""")
+        val response = """{ "a": ["b", "a", "c", "d"], "b": "two" }"""
+        // It was right as a whole, and the order of now is another one.
+        val right = course(1, order("b a c d"), "x")
+        assertEquals(listOf(correct), recorded(response, right, course(2, order("a b c d"), "two")))
+        // Every step was right in one of the two, and the order never was.
+        val half = course(1, order("a b c d"), "x")
+        assertEquals(listOf(nothing), recorded(response, half, course(2, order("b a d c"), "two")))
+        // The version of a match is the same, because with another one it cannot be graded again.
+        val pairs = """{ "a": ["b", "a"], "b": "two" }"""
+        assertEquals(listOf(correct), recorded(pairs, course(1, match("b a"), "x"), course(1, match("a b"), "two")))
+    }
+
+    @Test
+    fun outsideASetThePartsAreNotKept() {
+        fun order(day: Int, steps: String) = version(day, """{ "type": "order", "steps": [$steps] }""")
+        fun match(one: String, other: String) = version(1, """{ "type": "match", "pairs": [
+            { "left": "l", "right": "$one" }, { "left": "m", "right": "$other" }] }""")
+        fun gaps(one: String, other: String) =
+            version(1, """{ "type": "gap-fill", "text": "[[1]] [[2]]", "gaps": [["$one"], ["$other"]] }""")
+        val (before, after) = order(1, """"a", "b", "c", "d"""") to order(2, """"b", "a", "d", "c"""")
+        assertEquals(listOf(nothing), recorded("""["b", "a", "c", "d"]""", before, after))
+        val words = """["cat", "dog"]"""
+        assertEquals(listOf(nothing), recorded("""["x", "x"]""", match("x", "y"), match("y", "x")))
+        assertEquals(listOf(nothing), recorded(words, gaps("cat", "x"), gaps("x", "dog")))
+    }
+
+    /** What the course says now is not what was right then. */
+    @Test
+    fun appealingASetAsksWhatTheCourseSaysNow() {
+        val device = Device("a", answersOfASet(1, "a" to "one", "b" to "x"))
+        val answer = device.answer(Attempt(json(both)))
+        device.open(answersOfASet(2, "a" to "x", "b" to "two"))
+        device.appeal(answer, setOf("b"))
+        assertEquals(CORRECT, device.resultOf(answer))
+        assertEquals(listOf(false), device.grader.appeals(device.history.log("c")).map { it.isAcceptedNow })
+    }
+
+    @Test
+    fun whatIsLeftAloneInASetStaysSo() {
+        val first = answersOfASet(1, "a" to "one", "b" to "x")
+        val swapped = answersOfASet(2, "a" to "x", "b" to "two")
+        fun answered(change: (Fact.Answer) -> Fact.Answer = { it }) = Device("a", first).let { device ->
+            device to device.answer(Attempt(json(both)), change = change)
+        }
+        fun Device.regraded() = run { open(swapped); regrade().let { it.asText() to it.notGraded } }
+        val left = nothing to 0
+        assertEquals(left, answered { it.copy(isBlank = true) }.first.regraded())
+        assertEquals(left, answered { it.copy(version = "2027-01-03") }.first.regraded())
+        val (corrected, answer) = answered()
+        val reference = AnswerReference(answer.time, answer.order, answer.device)
+        corrected.record(Fact.Amendment("x", reference, INCORRECT, "teacher"))
+        assertEquals(left, corrected.regraded())
+        val (undoing) = answered()
+        undoing.open(swapped)
+        val amendment = undoing.record(undoing.grader.regrade(undoing.calendar).amendments.single())
+        undoing.record(Fact.Void(VoidTarget.OneEvent(amendment.reference)))
+        assertEquals(left, undoing.regraded())
     }
 
     @Test

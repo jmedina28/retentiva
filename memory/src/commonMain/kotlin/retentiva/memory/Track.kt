@@ -262,12 +262,12 @@ internal class Replay(private val context: Context, private val item: String, pr
         val baselines = entries.filter { it.event.fact is Fact.Baseline && whyNot(it) == null }
         val baseline = baselineThatHolds(baselines)
         if (baseline != null) start(track, baseline)
-        addPriorAnswers(track, entries)
+        addPriorAnswers(track, entries, amendments)
         for (entry in entries) {
             val event = entry.event
             val fact = event.fact
             val before = track.fingerprint
-            val amended = if (fact is Fact.Answer) amendments[keyOf(event.time, event.order, event.device)] else null
+            val amended = if (fact is Fact.Answer) amendments[keyOf(event)] else null
             val effect = when (fact) {
                 is Fact.Baseline ->
                     whyNot(entry) ?: if (entry === baseline) Effect.CHANGED else Effect.ANOTHER_BASELINE
@@ -284,6 +284,8 @@ internal class Replay(private val context: Context, private val item: String, pr
     }
 
     private fun keyOf(time: Long, order: Long, device: String?) = "$time $order ${device ?: ""}"
+
+    private fun keyOf(answer: Event) = keyOf(answer.time, answer.order, answer.device)
 
     /** Why an event does not count, whatever is known about its item. */
     private fun whyNot(entry: Entry): Effect? {
@@ -553,12 +555,18 @@ internal class Replay(private val context: Context, private val item: String, pr
         return maxOf(1, steps.indexOfLast { it <= days } + 1)
     }
 
-    /** They only say how well the learner recalls, and are not counted again if the log has the answer itself. */
-    private fun addPriorAnswers(track: Track, entries: List<Entry>) {
+    /**
+     * They only say how well the learner recalls, and are not counted again if the log has the answer itself. One that
+     * does not count says nothing, so it cannot take the place of the prior one.
+     */
+    private fun addPriorAnswers(track: Track, entries: List<Entry>, amendments: TextMap<AnswerResult>) {
         if (entries.none { it.event.fact is Fact.PriorAnswer }) return
         val answered = textMap<Unit>()
         for (entry in entries) {
-            val counts = entry.event.fact is Fact.Answer && whyNot(entry) == null && !isInTheBaseline(track, entry)
+            val answer = entry.event.fact as? Fact.Answer ?: continue
+            val result = amendments[keyOf(entry.event)] ?: answer.result
+            val counts = answer.counts && !answer.isRepeat && result != AnswerResult.NOT_ASKED &&
+                whyNot(entry) == null && !isInTheBaseline(track, entry)
             if (counts) answered[entry.event.time.toString()] = Unit
         }
         for (entry in entries) {
