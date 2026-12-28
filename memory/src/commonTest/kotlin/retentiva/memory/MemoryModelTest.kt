@@ -101,6 +101,28 @@ class MemoryModelTest {
         assertEquals(1.0, personalFactor(emptyList()))
     }
 
+    /** What is known of the factor, although it does not apply yet, and how much it can be trusted. */
+    @Test
+    fun theFewerAnswersTheLessIsKnownOfTheFactor() {
+        val model = Fsrs6()
+        // Somebody whose memories last twice as long, asked when the model expects 85%.
+        val recalled = model.recallAfter(model.timesUntil(0.85) / 2)
+        fun estimate(answers: Int) =
+            estimateFactor(List(answers) { Sample(0.85, (it + 0.5) / answers < recalled) }, model)
+        val nothing = estimateFactor(listOf(Sample(0.9999, true)), model)
+        assertEquals(listOf(0.0, 0.0), listOf(nothing.logarithm, nothing.answers.toDouble()))
+        assertClose(0.7, nothing.deviation, "Without answers", 1e-9)
+        val (few, some, many) = listOf(estimate(30), estimate(200), estimate(20_000))
+        assertTrue(nothing.deviation > few.deviation && few.deviation > some.deviation, "${few.deviation}")
+        assertClose(ln(2.0), many.logarithm, "With many", 0.02)
+        assertTrue(some.logarithm in 0.4..0.7 && abs(some.logarithm - ln(2.0)) < some.deviation, "${some.logarithm}")
+        // Two hundred are as many as are ever looked at.
+        assertClose(some.usualDeviation, some.deviation, "The usual one", 0.02)
+        assertTrue(abs(few.usualDeviation - some.deviation) < 0.05, "Fewer already say how it will be")
+        assertTrue(some.deviation in 0.2..0.35, "${some.deviation}")
+        assertEquals(listOf(0.5, 3.0, 1.23), listOf(0.1, 9.0, 1.2345).map(FactorEstimate::within))
+    }
+
     @Test
     fun anIntervalHasLimits() {
         assertEquals(1, model.interval(0.001, 0.9, 100))

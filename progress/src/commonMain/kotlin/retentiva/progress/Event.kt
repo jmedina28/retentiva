@@ -4,8 +4,10 @@
 
 package retentiva.progress
 
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /*
  * What a history is made of. `docs/progress-format.md` explains each kind of event and each field, and
@@ -124,6 +126,8 @@ sealed interface Fact {
         val day: Int,
         val exercise: String? = null,
         val milliseconds: Long? = null,
+        /** The learner did not want to do it. It is not proposed again on that day, and is not done. */
+        val isSkipped: Boolean = false,
     ) : Fact
 
     /** The result of an earlier answer was corrected. */
@@ -175,9 +179,39 @@ sealed interface Fact {
         /** The value of [DAILY_MINUTES]: seven numbers, from Monday to Sunday. */
         val dailyMinutes: List<Int>? get() = value?.takeIf { name == DAILY_MINUTES }?.let(DailyMinutes::read)
 
+        /** The value of [EXAM_DATE]: a study day. */
+        val examDate: Int? get() = value?.takeIf { name == EXAM_DATE }?.let(SmallWhole.DAY::read)
+
+        /** The value of [STUDIED]: whether the course, or a section, is in the plan. */
+        val studied: Boolean? get() = value?.takeIf { name == STUDIED }?.let(Flag::read)
+
+        /** The value of [LEAST_PRIORITY]: from 1 to 3. */
+        val leastPriority: Int? get() = value?.takeIf { name == LEAST_PRIORITY }?.let(Priority::read)
+
+        /** The value of [SECTION_ORDER]: some sections, in the order in which they are learned. */
+        val sectionOrder: List<String>? get() = value?.takeIf { name == SECTION_ORDER }?.let(Identifiers::read)
+
+        /** The value of [PLAN_CHANGES]: what changes in each activity of the study plan, by its identifier. */
+        val planChanges: Map<String, ActivityChange>?
+            get() = value?.takeIf { name == PLAN_CHANGES }?.let(PlanChanges::read)
+
+        /** The value of [TARGET_AFTER_CATCHING_UP]: the target to go back to, once nothing is overdue. */
+        val targetAfterCatchingUp: EarlierTarget?
+            get() = value?.takeIf { name == TARGET_AFTER_CATCHING_UP }?.let(EarlierTargetValue::read)
+
+        /** The value of [LIMIT_NEW_MATERIAL]: whether less is learned when much is failed. */
+        val limitNewMaterial: Boolean? get() = value?.takeIf { name == LIMIT_NEW_MATERIAL }?.let(Flag::read)
+
         companion object {
             const val TARGET_RETENTION: String = "targetRetention"
             const val DAILY_MINUTES: String = "dailyMinutes"
+            const val EXAM_DATE: String = "examDate"
+            const val STUDIED: String = "studied"
+            const val LEAST_PRIORITY: String = "leastPriority"
+            const val SECTION_ORDER: String = "sectionOrder"
+            const val PLAN_CHANGES: String = "planChanges"
+            const val LIMIT_NEW_MATERIAL: String = "limitNewMaterial"
+            const val TARGET_AFTER_CATCHING_UP: String = "targetAfterCatchingUp"
 
             /** With `null`, the target goes back to what the course proposes. */
             fun targetRetention(value: Double?, section: String? = null): Setting =
@@ -185,6 +219,31 @@ sealed interface Fact {
 
             /** Seven numbers, from Monday to Sunday. With 0, that day is off. */
             fun dailyMinutes(minutes: List<Int>): Setting = Setting(DAILY_MINUTES, DailyMinutes.asJson(minutes))
+
+            /** With `null`, there is no exam. */
+            fun examDate(day: Int?): Setting = Setting(EXAM_DATE, day?.let(::JsonPrimitive))
+
+            /** With `false`, a course or a section can be read and practiced, and is not in the plan. */
+            fun studied(value: Boolean?, section: String? = null): Setting =
+                Setting(STUDIED, value?.let(::JsonPrimitive), section)
+
+            /** With `null`, every priority. */
+            fun leastPriority(value: Int?): Setting = Setting(LEAST_PRIORITY, value?.let(::JsonPrimitive))
+
+            /** Those that are missing go behind, in the order of the course. With `null`, that order. */
+            fun sectionOrder(sections: List<String>?): Setting =
+                Setting(SECTION_ORDER, sections?.let { JsonArray(it.map(::JsonPrimitive)) })
+
+            /** With `null`, what the course says. */
+            fun planChanges(changes: Map<String, ActivityChange>?): Setting =
+                Setting(PLAN_CHANGES, changes?.let(PlanChanges::asJson))
+
+            /** What the target was before it was lowered to catch up. With `null`, there is nothing to go back to. */
+            fun targetAfterCatchingUp(value: EarlierTarget?, section: String? = null): Setting =
+                Setting(TARGET_AFTER_CATCHING_UP, value?.let(EarlierTargetValue::asJson), section)
+
+            fun limitNewMaterial(value: Boolean?): Setting =
+                Setting(LIMIT_NEW_MATERIAL, value?.let(::JsonPrimitive))
         }
     }
 
@@ -270,6 +329,23 @@ sealed interface Fact {
         val fields: JsonObject,
     ) : Fact
 }
+
+/** The target retention that the learner had chosen before lowering it, or `null` if there was none. */
+data class EarlierTarget(val target: Double?)
+
+/**
+ * What a learner changes in an activity of the study plan of a course. What is `null` stays as the course says. Each
+ * field is that of the course format.
+ */
+data class ActivityChange(
+    /** `review`, `learn`, `practice` or `external`. */
+    val action: String? = null,
+    val from: List<String>? = null,
+    val count: Int? = null,
+    val minutes: Int? = null,
+    val perWeek: Int? = null,
+    val fixed: Boolean? = null,
+)
 
 /** The result of an answer. `docs/grading.md` says what each one means. */
 enum class AnswerResult(

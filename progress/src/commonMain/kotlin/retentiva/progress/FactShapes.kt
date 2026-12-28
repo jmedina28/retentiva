@@ -257,9 +257,10 @@ internal object ActivityShape : FactShape<Fact.Activity>("activity") {
     private val exercise = optional(EXERCISE, Identifier) { it.exercise }
     private val day = required(DAY, SmallWhole.DAY) { it.day }
     private val milliseconds = optional(MILLISECONDS, Whole.AMOUNT) { it.milliseconds }
+    private val isSkipped = flag("skipped") { it.isSkipped }
 
     override fun build(values: Values) =
-        Fact.Activity(values[activity], values[day], values[exercise], values[milliseconds])
+        Fact.Activity(values[activity], values[day], values[exercise], values[milliseconds], values[isSkipped])
 }
 
 internal object AmendmentShape : FactShape<Fact.Amendment>("amendment") {
@@ -335,16 +336,28 @@ internal object SettingShape : FactShape<Fact.Setting>("setting") {
     private val knownChange = optional("knownChange", Whole.ORDER) { it.knownChange }
 
     /** The settings that the engine reads, and what each one accepts. */
-    val known: Map<String, FieldType<*>> =
-        mapOf(Fact.Setting.TARGET_RETENTION to TargetRetention, Fact.Setting.DAILY_MINUTES to DailyMinutes)
+    val known: Map<String, FieldType<*>> = mapOf(
+        Fact.Setting.TARGET_RETENTION to TargetRetention,
+        Fact.Setting.DAILY_MINUTES to DailyMinutes,
+        Fact.Setting.LIMIT_NEW_MATERIAL to Flag,
+        Fact.Setting.EXAM_DATE to SmallWhole.DAY,
+        Fact.Setting.STUDIED to Flag,
+        Fact.Setting.LEAST_PRIORITY to Priority,
+        Fact.Setting.SECTION_ORDER to Identifiers,
+        Fact.Setting.PLAN_CHANGES to PlanChanges,
+        Fact.Setting.TARGET_AFTER_CATCHING_UP to EarlierTargetValue,
+    )
 
     override val subject get() = listOf(name, section)
 
     /** A name with a dot is that of an app. */
     override fun build(values: Values): Fact.Setting? {
         val name = values[name]
-        val isKnown = name in known || '.' in name
-        return if (isKnown) Fact.Setting(name, values[value], values[section], values[knownChange]) else null
+        val type = known[name]
+        val given = values[value]
+        if (type == null && '.' !in name) return null
+        if (type != null && given != null && type.read(given) == null && type.isFromNewer(given)) return null
+        return Fact.Setting(name, given, values[section], values[knownChange])
     }
 
     override fun problem(fact: Fact.Setting): String? {

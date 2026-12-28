@@ -15,6 +15,7 @@
 {"kind":"answer","time":1800000300001,"device":"d-41c8","deviceType":"phone","item":"verb","exercise":"verb-2","day":20833,"result":"partial","assessment":{"knewIt":true,"effort":"none"},"hints":1}
 {"kind":"reading","time":1800000360000,"device":"d-9b20","deviceType":"computer","reading":"a1.s2","day":20833,"version":"2027-01-15","milliseconds":94000,"knownReset":1799000000000}
 {"kind":"activity","time":1800000420000,"device":"d-9b20","deviceType":"computer","activity":"letter","exercise":"bakery-letter-1","day":20833,"milliseconds":1260000,"extra":{"words":180}}
+{"kind":"activity","time":1800000420001,"device":"d-9b20","deviceType":"computer","activity":"letter","exercise":"bakery-letter-2","day":20834,"skipped":true}
 {"kind":"amendment","time":1800000480000,"device":"d-41c8","deviceType":"phone","item":"le-pain","answer":{"time":1800000060000,"device":"d-41c8"},"result":"correct","by":"learner","parts":["1","3"],"version":"2027-01-15","engine":"0.3"}
 {"kind":"amendment","time":1800000480001,"device":"d-41c8","deviceType":"phone","item":"conjugation","answer":{"time":1800000180000,"order":1800000180417,"device":"d-9b20"},"result":"partial"}
 {"kind":"void","time":1800000540000,"device":"d-41c8","deviceType":"phone","event":{"kind":"answer","time":1800000180000,"order":1800000180417,"device":"d-9b20","item":"conjugation"}}
@@ -34,4 +35,4 @@
 {"kind":"baseline","time":1799999999000,"item":"le-croissant","day":20820,"version":"2027-01-01","through":1798886400000,"practiceThrough":1798972800000,"due":20842,"stability":21.504,"difficulty":5.31,"model":"fsrs-6","targetRetention":0.9,"personalFactor":1.12,"step":3,"mastered":true,"failing":true,"successes":6,"failures":1,"firstSeen":20760,"origin":["d-41c8-1"],"extra":{"box":5}}
 {"kind":"baseline","time":1799999999000,"item":"verb","day":-100000000,"through":0,"due":"never"}
 {"kind":"prior-answer","time":1798886400000,"item":"le-croissant","exercise":"le-croissant-1","day":20820,"result":"correct","milliseconds":2500,"predictedRecall":0.913}
-{"events":28,"checksum":"d47eaf73","part":2}
+{"events":29,"checksum":"51a905eb","part":2}

@@ -66,7 +66,8 @@ internal class LatestKnown {
         is Fact.Advance -> ofItem(fact.item)
         is Fact.Reset -> fact.items.flatMap { listOfNotNull(items[it], resets[it]) }.maxOrNull()
         is Fact.Reading -> readings[fact.reading]
-        is Fact.Setting -> settings[fact.name]
+        is Fact.Setting -> if (fact.name in OF_THE_TARGET) OF_THE_TARGET.mapNotNull { settings[it] }.maxOrNull()
+        else settings[fact.name]
         is Fact.Void -> when (val target = fact.target) {
             is VoidTarget.OneEvent -> target.event.order
             is VoidTarget.Range -> target.order.last
@@ -76,4 +77,9 @@ internal class LatestKnown {
     }
 
     private fun ofItem(item: String): Long? = items[item]
+
+    private companion object {
+        /** Which of the two came later decides whether there is a target to go back to. */
+        val OF_THE_TARGET = listOf(Fact.Setting.TARGET_RETENTION, Fact.Setting.TARGET_AFTER_CATCHING_UP)
+    }
 }

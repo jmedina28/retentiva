@@ -481,8 +481,8 @@ private class Validator(private val result: ReadResult, private val forPublicati
             else -> return
         }
         if (count > MOST_PARTS) {
-            val message = "There are $count, and an answer cannot be stored with more than $MOST_PARTS. Split the exercise"
-            wrong(field, message)
+            val rule = "an answer cannot be stored with more than $MOST_PARTS"
+            wrong(field, "There are $count, and $rule. Split the exercise")
         }
     }
 
@@ -772,14 +772,30 @@ private class Validator(private val result: ReadResult, private val forPublicati
         activities.reportRepeated()
         activities.all.forEachIndexed { n, activity ->
             mustAllExist(sections, activity.from, result.place("activities", n) + "from")
+            if (activity.action == Action.REVIEW) mustBeDone(activity.perWeek, result.place("activities", n))
         }
+        // Those that there are although the course does not say so.
+        val usualActivities = activitiesOf(course).drop(activities.all.size)
         course.studyPlan?.phases.orEmpty().forEachIndexed { n, phase ->
             for ((id, override) in phase.overrides) {
                 val own = result.place("phases", n) + listOf("overrides", id)
-                mustExist(activities, id, own)
+                val usual = usualActivities.firstOrNull { it.id == id }
+                if (usual == null) mustExist(activities, id, own)
                 mustAllExist(sections, override.from, own + "from")
+                // What was already wrong before the phase is reported only once.
+                val isChanged = override.action != null || override.perWeek != null
+                val action = override.action ?: (usual ?: activities[id])?.action
+                if (isChanged && action == Action.REVIEW) mustBeDone(override.perWeek ?: activities[id]?.perWeek, own)
             }
         }
+    }
+
+    /** What is due would never be reviewed, and nobody would notice. */
+    private fun mustBeDone(perWeek: Int?, place: Place) {
+        if (perWeek == 0) report(
+            ProblemKind.WRONG_VALUE, place + "perWeek",
+            "Reviews cannot be left out of the plan. To stop studying something, the learner says so for its section",
+        )
     }
 
     private companion object {

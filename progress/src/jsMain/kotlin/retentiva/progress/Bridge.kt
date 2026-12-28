@@ -86,7 +86,7 @@ class PlainHistoryChange internal constructor(@JsExport.Ignore val change: Histo
 }
 
 /** A log whose events have to be saved. */
-class LinesToSave internal constructor(
+class LinesToSave @JsExport.Ignore @EngineInternal constructor(
     /** `null` for the log of the whole study. */
     val course: String?,
     val lines: Array<String>,
@@ -170,7 +170,7 @@ class StudyHistory @JsExport.Ignore @EngineInternal constructor(@JsExport.Ignore
 
     /** A file with everything, for a backup or for another device. */
     fun write(device: String? = null, time: Double? = null): String =
-        writeProgress(history.logs(device, time?.toLong()))
+        writeProgress(history.logs(device, time?.let { checked(it).toLong() }))
 
     /**
      * The months of a log that have events, in UTC, such as `2027-01`. With `null`, those of the log of the whole
@@ -187,7 +187,8 @@ class StudyHistory @JsExport.Ignore @EngineInternal constructor(@JsExport.Ignore
         require(events.isNotEmpty()) {
             "There is nothing to write: no events in that log or month. A month is written such as 2027-01"
         }
-        return writeProgress(EventLog(LogHeader(history.study, course, device, time?.toLong()), events))
+        val header = LogHeader(history.study, course, device, time?.let { checked(it).toLong() })
+        return writeProgress(EventLog(header, events))
     }
 
     private fun eventsOf(course: String?): List<Event> {
@@ -201,14 +202,14 @@ class StudyHistory @JsExport.Ignore @EngineInternal constructor(@JsExport.Ignore
      * Whether what the clock says fits the history: `BEFORE_THE_LAST_EVENT`, `LONG_AFTER_THE_LAST_EVENT` or `null`.
      * Ask before recording anything.
      */
-    fun clockProblem(now: Double): String? = history.clockProblem(now.toLong())?.name
+    fun clockProblem(now: Double): String? = history.clockProblem(checked(now).toLong())?.name
 
     /**
      * Whether something that was recorded a week ago or more is in no backup. [lastBackup] is when the last good one
      * was written, or `null`.
      */
     fun isBackupOverdue(lastBackup: Double?, now: Double): Boolean =
-        history.isBackupOverdue(lastBackup?.toLong(), now.toLong())
+        history.isBackupOverdue(lastBackup?.let { checked(it).toLong() }, checked(now).toLong())
 
     companion object {
         /** An empty history of a study. */
@@ -247,6 +248,7 @@ fun readPlainSavedLines(text: String): PlainSavedLines {
  */
 @JsName("studyDay")
 fun localStudyDay(time: Double, endsAt: Int = 0): Int {
+    checked(time)
     val minutesFromUtc = -(js("new Date(time).getTimezoneOffset()") as Int)
     return studyDay(time.toLong(), minutesFromUtc, endsAt)
 }
@@ -277,7 +279,8 @@ external interface BackupOfAnApp {
 /** The names of the backups to keep: of the last seven days, the last four weeks and the last six months. */
 @JsName("backupsToKeep")
 fun namesOfBackupsToKeep(backups: Array<BackupOfAnApp>, today: Int): Array<String> =
-    backupsToKeep(backups.map { Backup(it.name, it.time.toLong(), it.day) }, today).map { it.name }.toTypedArray()
+    backupsToKeep(backups.map { Backup(it.name, checked(it.time).toLong(), it.day) }, today)
+        .map { it.name }.toTypedArray()
 
 /**
  * Whether an error only says that a snapshot is not enough. Then read everything that was saved, open it again without
@@ -301,12 +304,18 @@ internal fun eventFrom(line: String, what: String): Event {
     return requireNotNull(reading.event) { "$what is not an event. ${reading.problem}" }
 }
 
+/** JavaScript can pass anything, and what is not a number would be taken as another time without saying so. */
+private fun checked(time: Double): Double {
+    require(jsTypeOf(time) == "number" && time.isFinite()) { "The time must be a number" }
+    return time
+}
+
 private fun timeOf(moment: Moment): Long {
-    require(jsTypeOf(moment.time) == "number" && moment.time.isFinite()) { "The time must be a number" }
+    val time = checked(moment.time)
     // Without a device, it would be taken as something that was converted from another program.
     require(jsTypeOf(moment.device) == "string" && moment.device.isNotEmpty()) { "The moment must say its device" }
     // Some clocks give fractions.
-    return js("Math.round")(moment.time).unsafeCast<Double>().toLong()
+    return js("Math.round")(time).unsafeCast<Double>().toLong()
 }
 
 /**

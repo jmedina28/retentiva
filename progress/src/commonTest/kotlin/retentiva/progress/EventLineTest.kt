@@ -219,6 +219,62 @@ class EventLineTest {
         assertFailsWith<IllegalArgumentException> { Fact.Setting.dailyMinutes(listOf(30)) }
     }
 
+    @Test
+    fun theSettingsOfThePlanHaveTheirOwnTypes() {
+        fun saved(setting: Fact.Setting) = read(lineOf(setting)).fact as Fact.Setting
+        assertEquals(20_900, saved(Fact.Setting.examDate(20_900)).examDate)
+        assertEquals(false, saved(Fact.Setting.studied(false, section = "words")).studied)
+        assertEquals("words", saved(Fact.Setting.studied(false, section = "words")).section)
+        assertEquals(3, saved(Fact.Setting.leastPriority(3)).leastPriority)
+        assertEquals(listOf("b", "a"), saved(Fact.Setting.sectionOrder(listOf("b", "a"))).sectionOrder)
+        assertEquals(false, saved(Fact.Setting.limitNewMaterial(false)).limitNewMaterial)
+        val changes = mapOf(
+            "letter" to ActivityChange(perWeek = 2, fixed = false),
+            "words" to ActivityChange("learn", listOf("a", "b"), count = 5, minutes = 10, perWeek = 0),
+            "nothing" to ActivityChange(),
+        )
+        assertEquals(changes, saved(Fact.Setting.planChanges(changes)).planChanges)
+        for (before in listOf(EarlierTarget(0.9), EarlierTarget(null))) {
+            val setting = saved(Fact.Setting.targetAfterCatchingUp(before, "words"))
+            assertEquals(before, setting.targetAfterCatchingUp)
+            assertNull(setting.targetRetention)
+        }
+        val nothing = listOf(
+            Fact.Setting.targetAfterCatchingUp(null), Fact.Setting.examDate(null),
+            Fact.Setting.studied(null), Fact.Setting.leastPriority(null),
+            Fact.Setting.sectionOrder(null), Fact.Setting.planChanges(null),
+            Fact.Setting.limitNewMaterial(null),
+        )
+        for (setting in nothing) assertNull(saved(setting).value, setting.name)
+        // Each one only has the value of its own.
+        assertNull(Fact.Setting.examDate(3).leastPriority)
+        assertNull(Fact.Setting.studied(true).limitNewMaterial)
+    }
+
+    /** As in any other field, the line is then damaged, unless a newer version could have written it. */
+    @Test
+    fun aSettingHasNoValueOfAnotherKind() {
+        fun given(name: String, value: String) =
+            readEvent("""{"kind":"setting","time":1,"name":"$name","value":$value}""").event?.fact
+        val wrong = mapOf(
+            "examDate" to listOf("20900.5", "\"2027-06-01\"", "100000001"),
+            "leastPriority" to listOf("0", "4", "\"3\""),
+            "studied" to listOf("0", "\"true\""),
+            "limitNewMaterial" to listOf("null"),
+            "targetAfterCatchingUp" to listOf("0.4", "\"none\"", "90"),
+            "sectionOrder" to listOf("\"a\"", "[1]", "[\"\"]"),
+            "planChanges" to listOf(
+                "[]", """{"a":1}""", """{"a":{"action":1}}""", """{"a":{"count":0}}""", """{"a":{"minutes":"5"}}""",
+                """{"a":{"fixed":1}}""", """{"a":{"from":"b"}}""", """{"a":{"perWeek":8,"times":1,"count":-1}}""",
+            ),
+        )
+        for ((name, values) in wrong) for (value in values) assertNull(given(name, value), "$name $value")
+        val newer = listOf("""{"a":{"times":1}}""", """{"a":{"action":"read","count":2}}""")
+        for (value in newer) assertIs<Fact.Unknown>(given("planChanges", value), value)
+        assertFailsWith<IllegalArgumentException> { Fact.Setting.planChanges(mapOf("a" to ActivityChange(count = 0))) }
+        assertFailsWith<IllegalArgumentException> { lineOf(Fact.Setting("leastPriority", JsonPrimitive(4))) }
+    }
+
     /** A void names an event with its reference, so saving the event cannot change it. */
     @Test
     fun aReferenceTellsEachEventFromTheOthers() {

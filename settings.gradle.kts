@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "retentiva"
 
-include("textmap", "course", "progress", "memory", "grading", "validator")
+include("textmap", "course", "progress", "memory", "grading", "plan", "session", "forecast", "simulator", "library", "validator")

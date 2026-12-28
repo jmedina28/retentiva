@@ -5,6 +5,7 @@
 package retentiva.progress
 
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import retentiva.progress.AnswerResult.CORRECT
@@ -58,7 +59,7 @@ class HistoryTest {
     @Test
     fun aNameThatNoBackupCanHaveIsRefused() {
         val history = History("s")
-        for (name in listOf("", "\uD83E", "c\uDD50")) {
+        for (name in listOf("", HALF_A_CHARACTER, buildString { append("c").append(Char(0xDD50)) })) {
             assertFailsWith<IllegalArgumentException> { History(name) }
             assertFailsWith<IllegalArgumentException> { history.log(name) }
             assertFailsWith<IllegalArgumentException> { history.add(name, listOf(answer(1))) }
@@ -70,6 +71,31 @@ class HistoryTest {
         assertEquals(0, history.log(null).size)
         assertEquals(listOf(" "), history.courseNames)
         assertEquals(2, readProgress(writeProgress(history.logs())).logs.size)
+    }
+
+    /** In a section they would be saved without any effect, and the learner would believe that they have one. */
+    @Test
+    fun onlySomeSettingsAreOfASection() {
+        val history = History("s")
+        val day = JsonPrimitive(20_000)
+        val order = JsonArray(listOf(JsonPrimitive("a")))
+        fun record(name: String, value: JsonElement, section: String?) {
+            val log = if (name in listOf("dailyMinutes", "limitNewMaterial")) history.whole else history.log("c")
+            log.eventFor(Fact.Setting(name, value, section), 1000, "d")
+        }
+        val ofTheWhole = listOf(
+            "dailyMinutes" to JsonPrimitive(20), "limitNewMaterial" to JsonPrimitive(false), "examDate" to day,
+            "leastPriority" to JsonPrimitive(2), "sectionOrder" to order, "planChanges" to JsonObject(emptyMap()),
+        )
+        for ((name, value) in ofTheWhole) {
+            record(name, value, null)
+            assertFailsWith<IllegalArgumentException>(name) { record(name, value, "a") }
+        }
+        val ofAny = listOf(
+            "targetRetention" to JsonPrimitive(0.9), "targetAfterCatchingUp" to JsonPrimitive(0.9),
+            "studied" to JsonPrimitive(false),
+        )
+        for ((name, value) in ofAny) for (section in listOf(null, "a")) record(name, value, section)
     }
 
     /** The rules of the document written in the shortest way, however slow it is. */

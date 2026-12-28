@@ -2,8 +2,10 @@
 
 This document describes how Retentiva decides when each item comes back, what a learner studies today and how a session
 runs. This document specifies the engine's behavior. It does not state what is implemented; see the status note in the
-[README](../README.md). How an answer gets its result is described in [Grading](grading.md), the fields that set these
-rules in [Course format](course-format.md), and the storage and merging of histories in [Architecture](architecture.md).
+[README](../README.md). The plan of a day and the session are described rule by rule, with all their numbers, in [The
+plan and the session](plan-and-session.md). How an answer gets its result is described in [Grading](grading.md), the
+fields that set these rules in [Course format](course-format.md), and the storage and merging of histories in
+[Architecture](architecture.md).
 
 An **item** is the smallest thing that is learned and reviewed. The other parts of a course, such as sections and
 passages, are defined in [Course format](course-format.md#overview). The **host app** is the app that embeds the engine.
@@ -191,8 +193,9 @@ to know more. It ignores `maxIntervalDays` and the workload too.
 | `apply` | It is over 40 days, and occasionally earlier |
 
 A failure lowers the level by one. If the item has no exercise at its level, the engine uses the nearest. Among those
-that fit, it picks the one that has gone longest without being asked. Some `apply` exercises come early, because
-practicing only facts does not prepare learners for them.
+that fit, it picks the one that has gone longest without being asked, and it does not ask the same one twice in a row if
+there is another that fits almost as well. Some `apply` exercises come early, because practicing only facts does not
+prepare learners for them. [Which exercise](plan-and-session.md#which-exercise) has the exact rules.
 
 An item is **mastered** when its memory span reaches 16 days through a `correct` answer. An `easy` answer counts as
 `correct` here. A `partial` answer never grants mastery, and an item stays mastered until it is failed. In a section
@@ -202,7 +205,9 @@ to come back is mastered.
 ## Daily session budget
 
 The learner chooses how many minutes to study, and can set a different number for each day of the week. All active
-courses share those minutes, which the engine fills in a fixed order.
+courses share those minutes, which the engine fills in a fixed order. What was already studied today, on any device, is
+taken away from them. The plan depends only on the courses, the history and the day, so two devices with the same
+history make the same one. [How the day is filled](plan-and-session.md#how-the-day-is-filled) has every rule.
 
 ```mermaid
 flowchart TD
@@ -221,12 +226,14 @@ flowchart TD
 ```
 
 - **Fixed activities come first.** These are the activities that the [study plan](course-format.md#study-plan) marks as
-  `fixed`. Otherwise a backlog of reviews would push out an essay or a listening exercise indefinitely.
-- **Time estimates belong to the learner.** They start from assumed values and move toward measured ones, with successes
-  and failures measured separately, because a failure takes longer.
+  `fixed`. Otherwise a backlog of reviews would push out an essay or a listening exercise indefinitely. The other
+  activities go after the reviews, if none of these waits, and before new material.
+- **Time estimates belong to the learner.** They start from [assumed values](plan-and-session.md#how-long-things-take),
+  which are design choices, and move toward measured ones, with successes and failures measured separately, because a
+  failure takes longer. A few measures move them little, and a phone that was left on the table hardly does.
 - **Reviews go from best to worst remembered,** within each [priority](course-format.md#item), so that a sudden drop in
   available time costs the least recall. This is a design choice. The published evidence is indirect and points both
-  ways.
+  ways. The reviews of all the courses go in a single list.
 - **Leftover minutes go to what is remembered worst.** The learner can stop before that part, because everything due is
   already done.
 - **What does not fit is reported:** how much is left, why, and in how many days it will be cleared. That number comes
@@ -235,23 +242,42 @@ flowchart TD
 ## New material
 
 New items enter only when every review due today fits. If the learner is failing more than the target allows, only part
-of the new material that would fit is introduced. Each new item brings more reviews, so adding many while the learner is
-failing makes the queue grow. The learner can turn this limit off.
+of the new material that would fit is introduced: less and less as recall falls below the target, until only the first
+thing of the day is left when it is 20 points below. Each new item brings more reviews, so adding many while the learner
+is failing makes the queue grow. The learner can turn this limit off.
 
-When no review is pending, something new always enters. Without that guarantee, the limit could permanently block a
-learner who keeps failing.
+When no review is pending, something new always enters, even if it does not fit. Without that guarantee, the limit could
+permanently block a learner who keeps failing.
+
+A long reading may never fit next to the reviews. It waits three days, and then [room is
+made](plan-and-session.md#room-for-something-long) for it.
+
+With several courses, new material comes in turns: each time, from the course that has had the least in the last seven
+days.
 
 ## Returning after a break
 
 Overdue reviews are spread over the following days within the usual minutes, and nothing new enters until they are
-cleared. The engine also offers to lower the target retention until the learner catches up. Lowering it removes reviews
-at once, and restoring it moves no dates, so the backlog does not come back.
+cleared. The engine also offers to lower the target retention to 0.80 until the learner catches up, and says [what would
+change](plan-and-session.md#returning-after-a-break). Lowering it removes reviews at once. When nothing is overdue, it
+offers to go back to the target of before, on any device. That moves no dates, so the backlog does not come back.
 
 ## Items that keep failing
 
-The engine lists the items that fail more often than expected. A plain count of failures would mislead: at a target of
-0.85, an ordinary item reviewed twenty times has about one chance in three of four or more failures. The list therefore
-counts failures beyond the expected number. Such items often need something other than repetition: a better question, a
+The engine lists the items that resist: those that this learner fails more than the rest, by more than luck explains. A
+plain count of failures would mislead: at a target of 0.85, an ordinary item reviewed twenty times has about one chance
+in three of four or more failures. Comparing each item with what the engine expected is not enough either: if the engine
+is wrong with this learner in general, it points at items that have nothing special.
+
+The list is therefore made twice. The first time, with what the engine expected. Then the engine counts how many times
+more than expected the learner fails what is not in that list: its failures and 10 more, divided by the expected ones
+and 10 more, and 1 at least. All the items of that first list are left out, also those that would not be shown: what
+really resists would raise that number, and so hide itself and others. The second time, the probability of failing each
+answer is multiplied by it, 1 at most, and that is the list that is given.
+
+An item is listed if it was failed at least twice and failing it that often is unlikely, taking into account how many
+items are looked at (Benjamini–Hochberg at 0.05). Retired, set aside and mastered items are not listed. The 10, the two
+failures and the 0.05 are design choices. Such items often need something other than repetition: a better question, a
 split into smaller items or a memory aid.
 
 The optional `struggling` rule, off by default, does not use that list. It applies a simpler test: the item has at least
@@ -261,25 +287,37 @@ it returns within the number of days that the course sets, even after a correct 
 ## Session flow
 
 1. **Introduce.** The learner reads the new passage or, if there is no reading, sees the item's introduction, unless
-   `introduceFirst` is `false`. Learners can ask to try first. Those failures do not count, because there is nothing to
-   forget yet.
-2. **Ask.** Other questions come between showing an item and asking about it for the first time, unless the exercise
-   sets [`afterPassage`](course-format.md#exercise).
+   `introduceFirst` is `false`. Learners can ask to [try first](plan-and-session.md#trying-before-reading). Those
+   failures do not count, because there is nothing to forget yet. The same goes for failing in a practice or in an exam
+   something that was never shown.
+2. **Ask.** At least five other things come between showing an item and asking about it for the first time, unless the
+   exercise sets [`afterPassage`](course-format.md#exercise). Options, words and steps are shown in an order drawn by
+   chance, which changes from one time to the next, unless the exercise sets `keepOrder`.
 3. **Grade.** Feedback is immediate: the correct answer, the quotation that supports it if the exercise has one, and why
    the other options were wrong. After a failed written answer, the solution is hidden and the learner writes it from
    memory, because copying it teaches less than putting it into one's own words.
 4. **Repeat failures.** A failed item returns after about twenty other questions, in a different exercise if there is
-   one. If fewer questions remain, others are inserted. One correct answer is enough, because the item comes back on
-   another day. From the first failure, the learner can reread the passage.
+   one. If fewer questions remain, others are inserted, and if there is nothing to insert or no time for it, the item is
+   repeated anyway. One correct answer is enough, because the item comes back on another day. After three failures it is
+   left for the next day. From the first failure, the learner can reread the passage.
 
-Two items of the same `group` are not asked in a row, so that one does not give away the other. When the stored answers
-show that a learner confuses two items, the engine presents them together for comparison.
+Two items of the same `group`, or of the same reading if they have no group, are not asked in a row while that can be
+avoided, so that one does not give away the other. When the stored answers show that a learner [confuses two
+items](plan-and-session.md#items-that-are-confused), the engine presents them together for comparison.
+
+**Time decides when the session ends.** Only the time spent studying counts, and none while the app is closed. When it
+is over, the question on the screen is finished, no other one starts and the learner sees what is left. What was failed
+comes back the next day anyway. The learner can choose to go on.
+
+**It can be left at any moment.** The session is saved after each step and goes on at the same question. If what was
+saved is lost, the engine makes another plan, and no answer is lost with it. See [Stopping and going
+on](plan-and-session.md#stopping-and-going-on).
 
 | Session | Effect on memory |
 | --- | --- |
 | Daily session | Counts |
-| Mock exam | Counts like any other answer, and a blank is `incorrect`. Feedback comes at the end, unless the exam sets `feedback` to `immediate` |
-| Optional practice | Counts in full, successes and failures, or not at all if the learner says so before starting |
+| [Mock exam](plan-and-session.md#mock-exams) | Counts like any other answer, and a blank is `incorrect`. Feedback comes at the end, unless the exam sets `feedback` to `immediate` |
+| [Optional practice](plan-and-session.md#practice) | Counts in full, successes and failures, or not at all if the learner says so before starting |
 
 Counting only failures in optional practice would bring reviews forward for no good reason, so it is not the default.
 
@@ -287,9 +325,10 @@ Counting only failures in optional practice would bring reviews forward for no g
 
 The forecast rehearses the coming days with the same planner that runs each day and a simulated learner who forgets as
 the model predicts. Chance decides which items are forgotten, because treating all of them alike would make the
-estimates too optimistic. It answers three questions:
+estimates too optimistic. What is not known for sure, such as how long memories last for this learner, changes from one
+rehearsal to the next. It answers three questions:
 
-- When will the material be finished, with these minutes?
+- When will the material be finished, with these minutes? It is finished on the day on which nothing new is left.
 - How much will be remembered on the day of the exam?
 - What would change with more time, less time or another target?
 
@@ -301,6 +340,18 @@ example, "Of the items expected at 85%, you recalled 83%". It then compares its 
 the model without personalization, and the learner's own success rate so far. Losing clearly to either means that
 something is wrong. Losing narrowly does not: one person's answers can show that the engine predicts badly, but are too
 few to reveal small differences.
+
+Only usable answers are compared, as defined in [Personalization](#personalization): nothing of a fixed schedule, and
+nothing that a baseline of the history already reflects. A partial answer counts as recalled. All the courses are
+compared together, also by bands of predicted recall, with limits at 0.5, 0.6, 0.7, 0.8, 0.85, 0.9 and 0.95.
+
+The engine and each rival are compared by their logarithmic loss, with each probability held between 0.001 and 0.999.
+The model without personalization is compared only in the answers where it says something else. The learner's own rate
+is that of earlier days, with one success and one failure more, once there are 20 answers. A rival is clearly better
+when there are at least 200 answers and the engine loses by more than 0.005 per answer and by more than 4 standard
+errors. These numbers are design choices.
+
+Both this and the list of items that resist need the whole history: a snapshot is not enough.
 
 ## Rules and their support
 
@@ -327,11 +378,19 @@ no study settles the question.
 | Level follows the memory span | See the table above | Mixed. The thresholds are a design choice |
 | Time cost of successes and failures | Measured per learner | Moderate |
 | Order of reviews | Best remembered first | Design choice |
-| Limit on new material when failing | On | Weak. Design choice |
+| Limit on new material when failing (`limitNewMaterial`) | On. The rest of the numbers are in [The plan and the session](plan-and-session.md#numbers) | Weak. Design choice |
+| Room for a long reading | After 3 days without new material | Design choice |
+| Turns between courses | The one with least new material in 7 days | Design choice |
+| Items listed as resisting | Failed at least twice, and unlikely at 0.05 for this learner | Design choice |
+| Something simpler predicts clearly better than the engine | 200 answers, 0.005 per answer and 4 standard errors | Design choice |
 | Leftover minutes | Items remembered worst | Design choice |
 | Lower target after a break | Offered | Design choice |
-| Repeat failures in the session | About 20 questions later, until correct once | Moderate. The exact number is a design choice |
+| Repeat failures in the session | About 20 questions later, until correct once, and three times at most | Moderate. The exact numbers are a design choice |
+| Other things between showing an item and asking about it | At least 5 | Weak. The exact number is a design choice |
+| Failing what was never shown does not count | Always | Design choice |
 | Different exercises for one item | When available | Moderate |
+| Options in an order drawn by chance | Always, unless `keepOrder` | Design choice |
+| Confused items are shown together | After the second time in 90 days | Design choice |
 | Read before being asked | On, through the reading or the introduction (`introduceFirst`) | Mixed |
 | Show the correct answer | Immediately | Strong for showing it, unclear for when |
 | Explain why | Always | Moderate |

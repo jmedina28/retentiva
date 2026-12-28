@@ -12,10 +12,12 @@ package retentiva.grading
  * What a JavaScript program sees of grading. This library has everything: the course, the history, the memory and this.
  */
 
+import retentiva.course.Course
 import retentiva.course.CourseSource
 import retentiva.memory.StudyCalendar
 import retentiva.progress.StudyHistory
 import retentiva.progress.readEvent
+import retentiva.textmap.EngineInternal
 
 /** What the learner says after seeing the answer. [effort] is `none`, `normal`, which is the default, or `hard`. */
 external interface AssessmentOfAnApp {
@@ -85,7 +87,7 @@ class PlainVerdict internal constructor(private val verdict: Verdict) {
     }.toTypedArray()
 }
 
-class PlainGrading internal constructor(private val grading: Grading) {
+class PlainGrading @JsExport.Ignore @EngineInternal constructor(private val grading: Grading) {
     /** The result to record, with the hints and the rest of the conditions. */
     val result: String get() = grading.result.written
 
@@ -173,6 +175,15 @@ class PlainAppeal internal constructor(
  *     const line = calendar.eventFor({ ...graded.answer, day: today }, moment);
  */
 class CourseGrader private constructor(private val grader: Grader) {
+    /** For the session, which grades with it. */
+    @JsExport.Ignore
+    @EngineInternal
+    val knownGrader: Grader get() = grader
+
+    @JsExport.Ignore
+    @EngineInternal
+    val knownCourse: Course get() = grader.course
+
     /** The plug-ins that the course asks for and the app has not given. */
     val missingLanguages: Array<String> get() = grader.missingLanguages.toTypedArray()
 

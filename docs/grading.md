@@ -272,6 +272,11 @@ A gap-fill exercise with four gaps, or a matching exercise with five pairs, give
 part is right. If no part is wrong but at least one is `partial`, the result is `partial`. The engine also stores which
 parts were right.
 
+What a learner chooses from is shown in an [order drawn by chance](plan-and-session.md#shuffling): the options of a
+`choice`, the words of a gap, the right sides or the entries of a `match` and the steps of an `order`. Only `keepOrder`
+leaves the options as they are in the course. The result does not depend on the order in which they were shown, because
+the response is [what the learner saw and not its position](progress-format.md#responses).
+
 Two parts that nobody can tell apart can change places. In a `match`, two pairs with the same text on the left accept
 what goes with either of them. In an `order`, two steps with the same text are the same step.
 
@@ -397,9 +402,9 @@ graded again, with the hints and the doubt that it had:
   and both have to be undone.
 - **What does not count is left alone:** exercises that were withdrawn, earlier versions of a revised text, items that
   were started over and repetitions within a session.
-- **Doing it again gives nothing new,** also on another device. An answer that was graded or amended with a newer version
-  of the course, or of the engine, is left for a device that has it. The best result that was already recorded holds
-  all the same.
+- **Doing it again gives nothing new,** also on another device. An answer that was graded or amended with a newer
+  version of the course, or of the engine, is left for a device that has it. The best result that was already recorded
+  holds all the same.
 
 Some answers cannot be graded again, and stay as they were. In doubt, nothing is changed: a mistake that stays brings a
 review too soon, and a wrong correction stores for good that the learner knew it.

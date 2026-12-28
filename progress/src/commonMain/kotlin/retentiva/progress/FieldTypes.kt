@@ -192,6 +192,22 @@ fun rounded(value: Double): Double = decimalText(value).let { Difficulty.read(Js
 
 /** A probability of recall that a learner can ask for: 0.85, not 85. */
 internal val TargetRetention = Decimal(500_000, 999_999, "at least 0.5 and below 1")
+
+/** The value of the setting `targetAfterCatchingUp`: a target, or that there was none before. */
+internal object EarlierTargetValue :
+    FieldType<EarlierTarget>("a target, as in \"targetRetention\", or \"default\" if there was none") {
+    private const val DEFAULT = "default"
+
+    override fun read(value: JsonElement): EarlierTarget? =
+        if (value.asText == DEFAULT) EarlierTarget(null) else TargetRetention.read(value)?.let(::EarlierTarget)
+
+    override fun accepts(value: EarlierTarget) = value.target == null || TargetRetention.accepts(value.target)
+    override fun write(value: EarlierTarget, to: StringBuilder) =
+        if (value.target == null) to.appendQuoted(DEFAULT) else TargetRetention.write(value.target, to)
+
+    fun asJson(value: EarlierTarget): JsonElement =
+        if (value.target == null) JsonPrimitive(DEFAULT) else TargetRetention.asJson(value.target)
+}
 internal val Probability = Decimal(0, 1_000_000, "from 0 to 1")
 internal val Factor = Decimal(1, 1_000_000_000, "above 0 and at most 1000")
 internal val Stability = Decimal(1, 1_000_000_000_000, "above 0 and at most 1000000")
@@ -277,6 +293,71 @@ internal class Interval(private val type: FieldType<Long>) :
         to.append(',')
         type.write(value.last, to)
         to.append(']')
+    }
+}
+
+/** Of an item: 1 for a detail, 2 for what is usual and 3 for what is essential. */
+internal val Priority = SmallWhole(1, 3)
+
+/** The value of the setting `planChanges`: for each activity, the fields that change. */
+internal object PlanChanges : FieldType<Map<String, ActivityChange>>(
+    "an object with the activities that change, and in each one only its \"action\", \"from\", \"count\", " +
+        "\"minutes\", \"perWeek\" and \"fixed\", as in the course",
+) {
+    private val action = OneOf(listOf("review", "learn", "practice", "external")) { it }
+    private val names = listOf("action", "from", "count", "minutes", "perWeek", "fixed")
+    private val byName = ByName(AnyJson)
+
+    override fun read(value: JsonElement): Map<String, ActivityChange>? {
+        val all = byName.read(value) ?: return null
+        return NamedValues.of(all.keys.toList(), all.values.map { readChange(it) ?: return null })
+    }
+
+    /** `null` if any of its fields is not one of these, or does not have a value of its kind. */
+    private fun readChange(value: JsonElement): ActivityChange? {
+        if (value !is JsonObject || value.keys.any { it !in names }) return null
+        fun <T : Any> isWrong(name: String, type: FieldType<T>) = value[name]?.let { type.read(it) == null } ?: false
+        val isAnyWrong = isWrong("action", action) || isWrong("from", Identifiers) || isWrong("fixed", Flag) ||
+            isWrong("count", SmallWhole.POSITION) || isWrong("minutes", SmallWhole.POSITION) ||
+            isWrong("perWeek", SmallWhole.COUNT)
+        if (isAnyWrong) return null
+        return ActivityChange(
+            value["action"]?.let(action::read), value["from"]?.let(Identifiers::read),
+            value["count"]?.let(SmallWhole.POSITION::read), value["minutes"]?.let(SmallWhole.POSITION::read),
+            value["perWeek"]?.let(SmallWhole.COUNT::read), value["fixed"]?.let(Flag::read),
+        )
+    }
+
+    /** A course can have more kinds of activity some day, and more fields in them. */
+    override fun isFromNewer(value: JsonElement): Boolean = value is JsonObject && value.size <= MOST_FIELDS &&
+        value.values.all { change ->
+            if (change !is JsonObject) return@all false
+            val own = change.filterKeys { it in names }
+            val known = JsonObject(if (own["action"]?.asText == null) own else own - "action")
+            readChange(known) != null
+        }
+
+    override fun accepts(value: Map<String, ActivityChange>) = read(jsonOf(value)) != null
+    override fun write(value: Map<String, ActivityChange>, to: StringBuilder) = to.appendJson(jsonOf(value))
+
+    private fun jsonOf(value: Map<String, ActivityChange>) = JsonObject(
+        value.mapValues { (_, change) ->
+            JsonObject(
+                buildMap {
+                    change.action?.let { put("action", JsonPrimitive(it)) }
+                    change.from?.let { from -> put("from", JsonArray(from.map(::JsonPrimitive))) }
+                    change.count?.let { put("count", JsonPrimitive(it)) }
+                    change.minutes?.let { put("minutes", JsonPrimitive(it)) }
+                    change.perWeek?.let { put("perWeek", JsonPrimitive(it)) }
+                    change.fixed?.let { put("fixed", JsonPrimitive(it)) }
+                },
+            )
+        },
+    )
+
+    fun asJson(value: Map<String, ActivityChange>): JsonElement {
+        require(accepts(value)) { "It must be $expected" }
+        return jsonOf(value)
     }
 }
 

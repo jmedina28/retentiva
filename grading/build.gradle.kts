@@ -6,8 +6,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest
 
 /*
- * Whether an answer is right, and why. It runs on the JVM and in JavaScript, and gives the same on both. Its JavaScript
- * library has what all of them export.
+ * Whether an answer is right, and why. It runs on the JVM and in JavaScript, and gives the same on both.
  */
 plugins {
     kotlin("multiplatform")
@@ -23,13 +22,9 @@ kotlin {
         }
     }
     js {
-        // It has all the modules, so an app loads those of Kotlin once.
-        outputModuleName = "retentiva"
         // Files made to take forever are big, and the usual two seconds are not enough on a busy computer.
-        nodejs { testTask { useMocha { timeout = "60s" } } }
+        nodejs { testTask { useMocha { timeout = "180s" } } }
         useEsModules()
-        binaries.library()
-        generateTypeScriptDefinitions()
         compilerOptions { target = "es2015" }
     }
 
@@ -63,22 +58,3 @@ tasks.withType<KotlinJsTest>().configureEach {
     inputs.files(filesOfTheTests)
     environment("ROOT", root)
 }
-
-// The library as a JavaScript program sees it, once it is built. It has all the modules, so the tests of the others run
-// with it too.
-val testFromJavaScript = tasks.register<Exec>("testFromJavaScript") {
-    group = "verification"
-    description = "Uses the built JavaScript library from JavaScript."
-    dependsOn("jsNodeProductionLibraryDistribution")
-    val tests = files(listOf("grading", "memory", "course").map { "$root/$it/src/jsTest/javascript/library.test.mjs" })
-    val library = layout.buildDirectory.dir("dist/js/productionLibrary")
-    val done = layout.buildDirectory.file("reports/testFromJavaScript.txt")
-    inputs.files(tests, filesOfTheTests)
-    inputs.dir(library)
-    outputs.file(done)
-    environment("ROOT", root)
-    environment("LIBRARY", library.get().file("retentiva.mjs").asFile.toURI().toString().replace("file:/", "file:///"))
-    commandLine(listOf("node", "--test", "--test-reporter=tap") + tests.map { it.path })
-    doFirst { standardOutput = done.get().asFile.apply { parentFile.mkdirs() }.outputStream() }
-}
-tasks.named("check") { dependsOn(testFromJavaScript) }

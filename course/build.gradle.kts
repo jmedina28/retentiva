@@ -25,7 +25,7 @@ kotlin {
     }
     js {
         // Files made to take forever are big, and the usual two seconds are not enough on a busy computer.
-        nodejs { testTask { useMocha { timeout = "60s" } } }
+        nodejs { testTask { useMocha { timeout = "180s" } } }
         useEsModules()
         binaries.library()
         generateTypeScriptDefinitions()

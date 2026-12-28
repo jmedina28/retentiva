@@ -389,8 +389,14 @@ another. In a related case, the gap between the first attempts, coming back on s
 difference. The engine asks on the same day because that guarantees that the first question arrives, not because it is
 known to be best.
 
+**Within the day,** leaving something in between helps. With words and their definitions, putting five other questions
+before the first one, instead of asking at once, raised recall two days later from 44 to 52%. It was measured in a
+laboratory, with words and once. The engine leaves at least five other things in between, and that number is a design
+choice.
+
 *Sources.* [Latimier et al., 2019](https://doi.org/10.1038/s41539-019-0053-1) ·
 [Cadaret and Yates, 2018](https://doi.org/10.1152/advan.00104.2017) ·
+[Karpicke and Roediger, 2007](https://doi.org/10.1037/0278-7393.33.4.704) ·
 [Karpicke and Roediger, 2010](https://doi.org/10.3758/MC.38.1.116) ·
 [Rawson et al., 2018](https://doi.org/10.1037/xap0000146)
 

@@ -16,6 +16,7 @@ import retentiva.progress.Fact
 import retentiva.progress.NEVER
 import retentiva.progress.SessionKind
 import retentiva.progress.decimalText
+import retentiva.textmap.EngineInternal
 import retentiva.textmap.TextMap
 import retentiva.textmap.textMap
 import kotlin.math.abs
@@ -46,6 +47,20 @@ class ItemEvent internal constructor(
     val effect: Effect,
     /** What was known about the item just before it. */
     val fingerprint: String,
+)
+
+/** What was expected of an answer before it was given, and what came of it. */
+@EngineInternal
+class Prediction(
+    val item: String,
+    val day: Int,
+    /** Where it goes in the logical order. */
+    val place: Double,
+    /** What the engine gave for that day before the answer, as `recallOn` does: with the factor of its last date. */
+    val expected: Double,
+    /** The same without the personal factor. */
+    val withoutFactor: Double,
+    val isRecalled: Boolean,
 )
 
 /** The answers of an item that serve to compare what was expected with what was recalled, in the logical order. */
@@ -138,8 +153,11 @@ internal data class Decision(
         val recall = model.recall(lasts, best)
         fun isAlmostTheSame(days: Int) = abs(model.recall(lasts, days) - recall) <= ALMOST_THE_SAME
         // The same reason, with a target so high that nearly any day would do.
-        val first = maxOf(farthest(best, 1, ::isAlmostTheSame), (best + 1) / 2)
-        return first..farthest(best, rules.maxIntervalDays, ::isAlmostTheSame)
+        val most = rules.maxIntervalDays
+        val sooner = (lasts * model.timesUntil(minOf(1.0, recall + ALMOST_THE_SAME))).toInt() + 1
+        val later = (lasts * model.timesUntil(recall - ALMOST_THE_SAME)).toInt()
+        val first = maxOf(farthest(best, 1, near = sooner, ::isAlmostTheSame), (best + 1) / 2)
+        return first..farthest(best, most, near = later, ::isAlmostTheSame)
     }
 }
 
@@ -149,12 +167,20 @@ private const val ALMOST_THE_SAME = 0.015
 /** What the model does not decide can move by one of these parts. */
 private const val PARTS_OF_A_STEP = 10
 
-/** The farthest number between two for which something holds. It does for the first, and up to some point. */
-private fun farthest(from: Int, to: Int, holds: (Int) -> Boolean): Int {
+/**
+ * The farthest number between two for which something holds. It does for the first, and up to some point, which should
+ * be [near] or next to it.
+ */
+private fun farthest(from: Int, to: Int, near: Int, holds: (Int) -> Boolean): Int {
     if (holds(to)) return to
-    // By halves, because there can be thousands of days between them.
     var inside = from
     var outside = to
+    val step = if (to > from) 1 else -1
+    for (guess in listOf(near, near + step)) if (guess in minOf(from, to)..maxOf(from, to)) {
+        if (holds(guess)) inside = guess else outside = guess
+        if (outside == guess) break
+    }
+    // By halves, because there can be thousands of days between them.
     while (abs(outside - inside) > 1) {
         val middle = inside + (outside - inside) / 2
         if (holds(middle)) inside = middle else outside = middle
@@ -163,10 +189,14 @@ private fun farthest(from: Int, to: Int, holds: (Int) -> Boolean): Int {
 }
 
 /** Without going beyond the last day that can be written. */
-internal fun later(day: Int, days: Int): Int = minOf(day.toLong() + days, LAST_DAY.toLong()).toInt()
+internal fun later(day: Int, days: Int): Int =
+    // The sum of two numbers so far apart might not fit in 32 bits, and with 64 JavaScript takes much longer.
+    if (day > 0 && days > LAST_DAY - day) LAST_DAY else if (days > LAST_DAY) sumWithinDays(day, days) else day + days
+
+private fun sumWithinDays(day: Int, days: Int): Int = minOf(day.toLong() + days, LAST_DAY.toLong()).toInt()
 
 /** What is known of an item once its events have been gone through. */
-internal class Track(val item: String) {
+internal class Track(val item: String) : KnownItem {
     var memory: MemoryState? = null
 
     /** In a fixed schedule, the step on which it is, from 1 on. */
@@ -174,24 +204,28 @@ internal class Track(val item: String) {
 
     /** Whether it comes back the next day because of its result, and not because of its step. */
     var isBackForItsResult = false
-    var isAnswered = false
-    var lastDay = 0
+    override var isAnswered = false
+    override var lastDay = 0
 
     /** The highest day that was reached, if the clock has gone back since then. */
     var highestDay = 0
 
     /**
-     * The days that have gone by on a day. With a clock that was behind, the last day goes back. Once it is right again,
-     * they are counted from the last real one, and not from that one.
+     * The days that have gone by on a day. With a clock that was behind, the last day goes back. Once it is right
+     * again, they are counted from the last real one, and not from that one.
      */
-    fun daysSince(day: Int): Int =
+    override fun daysSince(day: Int): Int =
         maxOf(0L, day.toLong() - (if (day >= highestDay) highestDay else lastDay)).toInt()
-    var firstSeen = 0
-    var successes = 0
+    override var firstSeen = 0
+    override var successes = 0
     var failures = 0
-    var isMastered = false
-    var isFailing = false
-    var isExcluded = false
+    override var isMastered = false
+    override var isFailing = false
+    override var isExcluded = false
+
+    /** With the rules that its section has now. It is set with the date. */
+    override var lasts = 0.0
+    override val factor: Double get() = decision?.factor ?: 1.0
     var fingerprint = Checksum.START
     var decision: Decision? = null
 
@@ -204,10 +238,10 @@ internal class Track(val item: String) {
     var practiceThrough = Double.NEGATIVE_INFINITY
 
     /** When it comes back. It is computed again if a target changes. */
-    var due = NEVER
+    override var due = NEVER
 
     /** Whether something is known about it. */
-    val isKnown: Boolean get() = decision != null
+    override val isKnown: Boolean get() = decision != null
 
     fun copy() = Track(item).also {
         it.memory = memory
@@ -229,6 +263,7 @@ internal class Track(val item: String) {
         it.through = through
         it.practiceThrough = practiceThrough
         it.due = due
+        it.lasts = lasts
     }
 
     fun addLine(line: String) {
@@ -246,7 +281,13 @@ internal class Context(
 )
 
 /** Goes through the events of an item. The same steps serve to compute it from the beginning and to add one more. */
-internal class Replay(private val context: Context, private val item: String, private val place: SyllabusItem) {
+internal class Replay(
+    private val context: Context,
+    private val item: String,
+    private val place: SyllabusItem,
+    /** Where what was expected of each usable answer is added, if anyone asks. */
+    private val predictions: MutableList<Prediction>? = null,
+) {
     private val rules = context.syllabus.rulesOf(place.section)
     private val reset = context.resets.latestOf(item)
 
@@ -296,6 +337,8 @@ internal class Replay(private val context: Context, private val item: String, pr
         return if (isStartedOver(entry)) Effect.STARTED_OVER else null
     }
 
+    fun isPast(entry: Entry): Boolean = whyNot(entry) != null
+
     private fun isRevised(fact: Fact): Boolean {
         val since = place.validSince ?: return false
         val version = when (fact) {
@@ -315,6 +358,7 @@ internal class Replay(private val context: Context, private val item: String, pr
             is Fact.Introduction -> fact.knownReset
             is Fact.Advance -> fact.knownReset
             is Fact.Exclusion -> fact.knownReset
+            is Fact.Reading -> fact.knownReset
             else -> null
         }
         return context.resets.knownUpTo(known) < reset.order
@@ -363,62 +407,102 @@ internal class Replay(private val context: Context, private val item: String, pr
         if (!track.isKnown) track.firstSeen = day
     }
 
+    /** What matters of an answer, recorded or rehearsed. */
+    private class Given(
+        val day: Int,
+        val result: AnswerResult,
+        val rating: Rating,
+        val isPractice: Boolean = false,
+        val isHelped: Boolean = false,
+        val place: Double,
+        val factor: Double,
+        val target: Double?,
+        /** The changes of the target that its device knew. */
+        val known: Double? = null,
+        /** The date that was stored with it, if it still holds. */
+        val date: Int? = null,
+        /** `null` in a rehearsal, where nothing is stored. */
+        val order: Long? = null,
+    )
+
+    /** What would be known of an item after an answer that nobody has given yet, as [step] would say it. */
+    fun rehearse(track: Track, day: Int, result: AnswerResult, factor: Double, target: Double): Effect =
+        take(track, Given(day, result, ratingOf(result)!!, place = Double.MAX_VALUE, factor = factor, target = target))
+
+    private fun ratingOf(result: AnswerResult): Rating? = when (result) {
+        AnswerResult.INCORRECT -> Rating.AGAIN
+        AnswerResult.PARTIAL -> Rating.HARD
+        AnswerResult.CORRECT -> Rating.GOOD
+        AnswerResult.EASY -> Rating.EASY
+        AnswerResult.NOT_ASKED -> null
+    }
+
     private fun answer(track: Track, entry: Entry, fact: Fact.Answer, result: AnswerResult): Effect {
         if (!fact.counts) return Effect.NOT_COUNTED
         if (fact.isRepeat) {
-            takePlace(track, entry)
+            track.samples.add(entry.place, null, true)
             return Effect.NOT_COUNTED
         }
-        val rating = when (result) {
-            AnswerResult.INCORRECT -> Rating.AGAIN
-            AnswerResult.PARTIAL -> Rating.HARD
-            AnswerResult.CORRECT -> Rating.GOOD
-            AnswerResult.EASY -> Rating.EASY
-            AnswerResult.NOT_ASKED -> return Effect.NOT_COUNTED
-        }
-        val isPractice = fact.session == SessionKind.OPTIONAL_PRACTICE
+        val rating = ratingOf(result) ?: return Effect.NOT_COUNTED
+        val isUpToDate = fact.fingerprint == null || fact.fingerprint == Checksum(track.fingerprint).toString()
+        return take(
+            track,
+            Given(
+                fact.day, result, rating,
+                isPractice = fact.session == SessionKind.OPTIONAL_PRACTICE,
+                isHelped = fact.hints > 0 || fact.lookedAtText,
+                place = entry.place,
+                factor = fact.personalFactor ?: 1.0,
+                target = fact.targetRetention,
+                known = fact.knownTargetChange?.toDouble(),
+                date = fact.due.takeIf { result == fact.result && isUpToDate },
+                order = entry.event.order,
+            ),
+        )
+    }
+
+    private fun take(track: Track, given: Given): Effect {
+        val rating = given.rating
         val onlyFailures = rules.optionalPractice == OptionalPractice.FAILURES_ONLY
-        val fingerprint = Checksum(track.fingerprint).toString()
-        if (isPractice && onlyFailures && track.isKnown && rating != Rating.AGAIN) {
-            count(track, entry, rating, result)
-            takePlace(track, entry)
+        if (given.isPractice && onlyFailures && track.isKnown && rating != Rating.AGAIN) {
+            count(track, given)
+            takePlace(track, given)
             return Effect.CHANGED
         }
-        if (track.isAnswered && track.lastDay == fact.day && rules.sameDayRepeat != SameDayRepeat.COUNT) {
+        if (track.isAnswered && track.lastDay == given.day && rules.sameDayRepeat != SameDayRepeat.COUNT) {
             if (rules.sameDayRepeat == SameDayRepeat.IGNORE || rating != Rating.AGAIN) return Effect.SAME_DAY
             // It comes back tomorrow, and its memory stays as it was.
-            count(track, entry, rating, result)
-            track.broughtTo = minOf(track.broughtTo, later(fact.day, 1))
+            count(track, given)
+            track.broughtTo = minOf(track.broughtTo, later(given.day, 1))
             track.step = 1
             track.isBackForItsResult = true
             fail(track)
             return Effect.CHANGED
         }
         val hadSomething = track.isKnown
-        see(track, fact.day)
-        val days = if (hadSomething) track.daysSince(fact.day) else 0
-        val highestDay = if (hadSomething) track.highestDay else fact.day
-        track.lastDay = fact.day
-        track.highestDay = maxOf(highestDay, fact.day)
-        count(track, entry, rating, result)
+        see(track, given.day)
+        val days = if (hadSomething) track.daysSince(given.day) else 0
+        val highestDay = if (hadSomething) track.highestDay else given.day
+        track.lastDay = given.day
+        track.highestDay = maxOf(highestDay, given.day)
+        count(track, given)
         val isFinished = if (rules.steps == null) {
-            remember(track, entry, fact, rating, days, isFair = hadSomething && !isPractice)
+            remember(track, given, days, isFair = hadSomething && !given.isPractice)
             false
-        } else moveStep(track, entry, rating, rules.steps)
+        } else moveStep(track, given, rules.steps)
         track.isAnswered = true
-        val holds = result == fact.result && (fact.fingerprint == null || fact.fingerprint == fingerprint)
         track.decision = Decision(
-            day = fact.day,
+            day = given.day,
             isTomorrow = comesBackTomorrow(rating),
             isFinished = isFinished,
             stability = track.memory?.stability ?: 1.0,
-            factor = fact.personalFactor ?: 1.0,
+            factor = given.factor,
             step = track.step,
-            place = entry.place,
-            known = fact.knownTargetChange?.toDouble(),
-            target = fact.targetRetention,
-            date = fact.due.takeIf { holds },
-            limit = limitOf(track, fact.day),
+            place = given.place,
+            known = given.known,
+            target = given.target,
+            date = given.date,
+            limit = limitOf(track, given.day),
         )
         track.broughtTo = NEVER
         return Effect.CHANGED
@@ -428,11 +512,13 @@ internal class Replay(private val context: Context, private val item: String, pr
         rating == Rating.AGAIN || rating == Rating.HARD && rules.retryPartialNextDay
 
     /** It is one of the last answers of its section, but says nothing about how well the learner recalls. */
-    private fun takePlace(track: Track, entry: Entry) = track.samples.add(entry.place, null, true)
+    private fun takePlace(track: Track, given: Given) {
+        if (given.order != null) track.samples.add(given.place, null, true)
+    }
 
-    private fun count(track: Track, entry: Entry, rating: Rating, result: AnswerResult) {
-        if (rating >= Rating.GOOD) track.successes++ else if (rating == Rating.AGAIN) track.failures++
-        track.addLine("answer ${entry.event.order} ${result.written}")
+    private fun count(track: Track, given: Given) {
+        if (given.rating >= Rating.GOOD) track.successes++ else if (given.rating == Rating.AGAIN) track.failures++
+        if (given.order != null) track.addLine("answer ${given.order} ${given.result.written}")
     }
 
     private fun fail(track: Track) {
@@ -455,30 +541,39 @@ internal class Replay(private val context: Context, private val item: String, pr
         return step >= steps.size && rules.afterLastStep == AfterLastStep.STOP && !struggles(track)
     }
 
-    private fun remember(track: Track, entry: Entry, fact: Fact.Answer, rating: Rating, days: Int, isFair: Boolean) {
+    private fun remember(track: Track, given: Given, days: Int, isFair: Boolean) {
         val model = context.model
+        val rating = given.rating
         // What has just been shown starts from having been seen without being recalled.
         val before = track.memory ?: if (place.isShownFirst) model.first(Rating.AGAIN) else null
         val memory = if (before == null) model.first(rating) else model.next(before, days, rating)
         // With help, or if the learner chose the item, it does not say what would have been recalled when it was due.
-        val isUsable = isFair && before != null && days > 0 && fact.hints == 0 && !fact.lookedAtText
-        val recall = if (isUsable) model.recall(before.stability, days) else null
-        track.samples.add(entry.place, recall, rating != Rating.AGAIN)
+        if (given.order != null) {
+            val isUsable = isFair && before != null && days > 0 && !given.isHelped
+            val recall = if (isUsable) model.recall(before.stability, days) else null
+            track.samples.add(given.place, recall, rating != Rating.AGAIN)
+            if (isUsable) predictions?.let { all ->
+                // The decision is still that of the last date.
+                val expected = model.recall(before.stability * track.decision!!.factor, days)
+                all.add(Prediction(item, given.day, given.place, expected, recall!!, rating > Rating.AGAIN))
+            }
+        }
         track.memory = memory
         when (rating) {
             Rating.AGAIN -> fail(track)
             Rating.HARD -> Unit
             else -> {
                 track.isFailing = false
-                val span = spanOf(memory.stability, fact.personalFactor ?: 1.0, model)
+                val span = spanOf(memory.stability, given.factor, model)
                 track.isMastered = track.isMastered || span >= MASTERED_DAYS
             }
         }
     }
 
     /** Gives whether it does not have to come back. */
-    private fun moveStep(track: Track, entry: Entry, rating: Rating, steps: List<Int>): Boolean {
-        takePlace(track, entry)
+    private fun moveStep(track: Track, given: Given, steps: List<Int>): Boolean {
+        val rating = given.rating
+        takePlace(track, given)
         val before = track.step
         // What came back because of its result has not waited for this step yet.
         val ends = !track.isBackForItsResult && endsAt(before, track)

@@ -160,7 +160,7 @@ class DocumentationTest {
             }
         }
         assertEquals(emptyList(), broken)
-        assertEquals(10, seen.size, "$seen")
+        assertEquals(11, seen.size, "$seen")
     }
 
     private fun resolve(folder: String, path: String): String {

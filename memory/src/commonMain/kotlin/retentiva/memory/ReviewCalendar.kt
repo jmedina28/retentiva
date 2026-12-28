@@ -26,7 +26,7 @@ import retentiva.textmap.textMap
 /** The version of the engine. It is stored with each date and each correction, to know which rules they came from. */
 const val ENGINE_VERSION: String = "0.3"
 
-/** How busy a day already is, to choose among those that are almost equally good. Infinite if it is a day off. */
+/** How busy a day already is, from 0 on, to choose among those that are almost as good. Infinite if it is a day off. */
 fun interface Workload {
     fun on(day: Int): Double
 }
@@ -45,7 +45,7 @@ class ReviewCalendar internal constructor(
     @property:EngineInternal val history: History,
     val course: String,
     internal val syllabus: Syllabus,
-    internal val model: MemoryModel,
+    @property:EngineInternal val model: MemoryModel,
     saved: SavedCalendar?,
 ) {
     /** From the whole history. To open a course sooner, see [openSnapshot]. */
@@ -130,19 +130,53 @@ class ReviewCalendar internal constructor(
     }
 
     /** Decides again when an item comes back, with what is stored of its last answer. */
-    private fun settle(track: Track, place: SyllabusItem) {
+    private fun settle(track: Track, place: SyllabusItem, targets: Targets = context.targets) {
         val rules = syllabus.rulesOf(place.section)
-        val due = track.decision?.due(rules, context.targets, context.targets.of(place.section), model) ?: NEVER
+        val due = track.decision?.due(rules, targets, targets.of(place.section), model) ?: NEVER
         val closer = minOf(due, track.broughtTo)
         // Nothing comes back on the day on which it was answered, whatever brought it closer. What was only shown does.
         track.due = if (track.isAnswered) maxOf(closer, later(track.lastDay, 1)) else closer
+        track.lasts = lastsOf(track, rules)
+    }
+
+    /**
+     * To try what would come of studying some of these [items], by their place in the list. With [targetOf], as if the
+     * learner chose now those targets for each section.
+     */
+    @EngineInternal
+    fun rehearsal(items: List<String>, targetOf: ((section: String?) -> Double)? = null): Rehearsal =
+        Rehearsal(this, context, items, targetOf)
+
+    @EngineInternal
+    fun rulesOf(section: String?): ScheduleRules = syllabus.rulesOf(section)
+
+    /** What is known of an item, or `null` if the course does not have it or there is nothing about it. */
+    @EngineInternal
+    fun known(item: String): KnownItem? = tracks[item]
+
+    /**
+     * Whether something recorded about an item says nothing about what is known now: the exercise was faulty, the text
+     * was revised later or the item was started over.
+     */
+    @EngineInternal
+    fun isPast(entry: Entry, item: String): Boolean {
+        val place = syllabus.find(item) ?: return true
+        return Replay(context, item, place).isPast(entry)
     }
 
     /**
      * Takes in what has changed in the history. Every calendar has to be told about every change, because one course
      * can change with what arrives for the whole study. Gives how many dates are now another one.
      */
-    fun update(change: HistoryChange): Int = update(change.of(course))
+    fun update(change: HistoryChange): Int {
+        changes++
+        return update(change.of(course))
+    }
+
+    /** How many times it has been told that something changed. With the same number, it knows the same. */
+    @EngineInternal
+    var changes: Int = 0
+        private set
 
     private fun update(change: LogChange): Int {
         if (change.added.isEmpty() && change.started.isEmpty() && change.stopped.isEmpty()) return 0
@@ -261,6 +295,11 @@ class ReviewCalendar internal constructor(
         return recent.factorOf(section ?: "", model) { tracksOf(section) }
     }
 
+    /** What the answers of a section say of the factor, and how much it can be trusted. */
+    @EngineInternal
+    fun factorEstimateOf(section: String?): FactorEstimate =
+        recent.estimateOf(section ?: "", model) { tracksOf(section) }
+
     /** The target retention that is in force in a section. */
     fun targetRetentionOf(section: String?): Double = context.targets.of(section).now
 
@@ -347,19 +386,42 @@ class ReviewCalendar internal constructor(
         return buildList { Replay(context, item, place).all(own, trace = this) }
     }
 
+    /** What was expected of the answers that say how well something is recalled, in the logical order. */
+    @EngineInternal
+    fun predictions(): List<Prediction> {
+        // From a snapshot nobody knows the events, and it would look as if there were no answers.
+        val whole = entries.also { requireWhole() }
+        val all = mutableListOf<Prediction>()
+        whole.forEach { item, own ->
+            val place = syllabus.find(item) ?: return@forEach
+            Replay(context, item, place, predictions = all).all(own)
+        }
+        // So that every device adds them up in the same order, also those that have the same place.
+        return all.sortedWith(compareBy<Prediction>({ it.place }, { it.item }, { it.isRecalled }))
+    }
+
     /** How many reviews there are on each day, without those of the items that are no longer asked. */
-    private fun reviews(without: String): HashMap<Int, Int> {
-        val count = HashMap<Int, Int>()
+    private fun reviews(without: String): HashMap<Int, Int> = HashMap<Int, Int>().also { countReviews(it, without) }
+
+    private fun countReviews(count: HashMap<Int, Int>, without: String?) {
         tracks.forEach { item, track ->
             val isAsked = item != without && track.isKnown && !track.isExcluded && !syllabus.find(item)!!.isRetired
             if (isAsked) count[track.due] = (count[track.due] ?: 0) + 1
         }
-        return count
     }
 
+    /** The reviews of each day in this course and in [others], without those of one item of this one. */
+    @EngineInternal
+    fun workloadWith(others: List<ReviewCalendar>, without: String): Workload {
+        val count = reviews(without)
+        for (one in others) one.countReviews(count, null)
+        return workloadOf(count)
+    }
+
+    private fun workload(without: String): Workload = workloadOf(reviews(without))
+
     /** The reviews of each day, for the minutes that the learner has: a day with half of them counts double. */
-    private fun workload(without: String): Workload {
-        val reviews = reviews(without)
+    private fun workloadOf(reviews: HashMap<Int, Int>): Workload {
         val minutes = lastDailyMinutes()
         val average = minutes?.average()?.takeIf { it > 0 }
         return Workload { day ->
@@ -411,26 +473,64 @@ class ReviewCalendar internal constructor(
             personalFactor = null, fingerprint = null,
         )
         val event = log.eventFor(plain, time, device, deviceType)
+        val target = targetRetentionOf(syllabus.find(fact.item)!!.section)
+        return decided(event, tracks[fact.item] ?: Track(fact.item), target, context.targets, workload)
+    }
+
+    /**
+     * The event of an answer that nobody has recorded yet, once it is graded in another way. It stays in its place, and
+     * is decided with what the device knew then and with what goes before it: what came later says nothing about it.
+     * From a snapshot, the log has to [accept][LogHistory.accepts] the event: if not, nobody knows what goes before.
+     */
+    @EngineInternal
+    fun gradedAgain(event: Event, fact: Fact.Answer, workload: Workload? = null): Event {
+        val given = event.fact as Fact.Answer
+        val changes = context.targets.changes
+        // If it did not count, it does not say what was known, and it is taken to be all that goes before it.
+        val lastChange = given.knownTargetChange
+            ?: changes.map { it.order }.filter { it <= event.order }.maxOrNull()?.toLong() ?: 0
+        // The course may have revised its text since then, so the version is that of the question.
+        val plain = fact.copy(
+            version = given.version, personalFactor = given.personalFactor.takeIf { fact.counts },
+            knownTargetChange = lastChange.takeIf { fact.counts }, knownReset = given.knownReset,
+        )
+        val answer = event.copy(fact = plain)
+        val own = entries[fact.item]
+        val place = syllabus.find(fact.item)!!
+        val track = if (own == null) tracks[fact.item] ?: Track(fact.item) else {
+            val entry = log.entryOf(answer)
+            // An amendment is of an answer, and holds for it from the beginning.
+            val before = own.filter { ByPlace.compare(it, entry) < 0 || it.event.fact is Fact.Amendment }
+            Replay(context, fact.item, place).all(before)
+        }
+        // A change of target that came later is not in its date: who reads it already takes that into account.
+        val known = context.targets.knownUpTo(lastChange.toDouble())
+        val targets = Targets(changes.filter { it.order <= known }, syllabus)
+        return decided(answer, track, given.targetRetention ?: targets.of(place.section).now, targets, workload)
+    }
+
+    /** With when the item comes back, and everything that has decided it. [track] is what is known before it. */
+    private fun decided(event: Event, track: Track, target: Double?, targets: Targets, workload: Workload?): Event {
+        val fact = event.fact as Fact.Answer
         if (!fact.counts || fact.isRepeat) return event
         val place = syllabus.find(fact.item)!!
         val rules = syllabus.rulesOf(place.section)
-        val track = tracks[fact.item] ?: Track(fact.item)
-        val informed = (event.fact as Fact.Answer).copy(
+        val informed = fact.copy(
             engine = ENGINE_VERSION,
             model = model.name.takeIf { rules.steps == null },
-            targetRetention = targetRetentionOf(place.section),
-            personalFactor = personalFactorOf(place.section),
+            targetRetention = target,
+            personalFactor = fact.personalFactor ?: personalFactorOf(place.section),
             fingerprint = Checksum(track.fingerprint).toString(),
         )
         val after = track.copy()
         val effect = Replay(context, fact.item, place).step(after, log.entryOf(event.copy(fact = informed)))
-        settle(after, place)
+        settle(after, place, targets)
         if (effect != Effect.CHANGED || informed.result == AnswerResult.NOT_ASKED) return event.with(informed)
         val isDecided = after.decision !== track.decision
         if (!isDecided && after.broughtTo == track.broughtTo) return event.with(informed)
         val canChoose = isDecided && rules.balanceWorkload && after.due != NEVER
         if (!canChoose) return event.with(informed.copy(due = after.due))
-        val chosen = balanced(after, rules, context.targets.of(place.section).now, workload ?: workload(fact.item))
+        val chosen = balanced(after, rules, targets.of(place.section).now, workload ?: workload(fact.item))
         return event.with(informed.copy(due = chosen, unbalancedDue = after.due.takeIf { it != chosen }))
     }
 
@@ -473,26 +573,35 @@ class ReviewCalendar internal constructor(
     /** As it will be read back. */
     private fun Event.with(fact: Fact): Event = readEvent(writeEvent(copy(fact = fact))).event!!
 
-    /** Among the days that serve almost as well as the best one, the least busy. */
-    private fun balanced(track: Track, rules: ScheduleRules, target: Double, workload: Workload): Int {
+    /**
+     * Among the days that serve almost as well as the best one, the least busy. Of those that are as good, the nearest
+     * to the best one, and the first of two. If all of them are days off, the best one.
+     */
+    internal fun balanced(track: Track, rules: ScheduleRules, target: Double, workload: Workload): Int {
         val decision = track.decision!!
         val ideal = decision.daysWith(rules, target, model)
+        val alike = decision.daysLike(ideal, rules, target, model)
         var chosen = ideal
         var least = Double.POSITIVE_INFINITY
-        var isChosenOff = true
-        for (days in decision.daysLike(ideal, rules, target, model)) {
+        fun look(days: Int, distance: Double) {
+            if (days !in alike) return
             // Of the day on which it would really fall: what keeps failing does not go beyond its limit.
             val busy = workload.on(minOf(decision.limit, later(decision.day, days)))
-            require(!busy.isNaN()) { "The workload of a day must be a number" }
-            val isOff = busy == Double.POSITIVE_INFINITY
-            val distance = (if (days < ideal) ideal - days else days - ideal) / DISTANCE_WEIGHT
-            val cost = (if (isOff) 0.0 else busy) + distance
-            // A day off is used only if there is no other.
-            if (isChosenOff && !isOff || isChosenOff == isOff && cost < least) {
+            require(busy >= 0) { "The workload of a day must be a number, from 0 on" }
+            if (busy == Double.POSITIVE_INFINITY) return
+            val cost = busy + distance
+            if (cost < least || cost == least && days < chosen) {
                 chosen = days
                 least = cost
-                isChosenOff = isOff
             }
+        }
+        // From the best one outward. Beyond some distance, no day can be better however empty it is.
+        val farthest = maxOf(ideal - alike.first, alike.last - ideal)
+        var away = 0
+        while (away <= farthest && away / DISTANCE_WEIGHT <= least) {
+            look(ideal - away, away / DISTANCE_WEIGHT)
+            if (away > 0) look(ideal + away, away / DISTANCE_WEIGHT)
+            away++
         }
         return minOf(decision.limit, later(decision.day, chosen))
     }

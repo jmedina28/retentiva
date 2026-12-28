@@ -1,21 +1,22 @@
 # Retentiva
 
-Retentiva is a study engine. Give it a course and a learner's history, and it grades each answer and schedules when
-every item comes back. When it is finished, it will also decide what to study today.
+Retentiva is a study engine. Give it a course and a learner's history, and it decides what to study today, runs the
+session, grades each answer and schedules when every item comes back.
 
 It is a library, not an app. The same engine is designed to run inside an Android app, a Windows program or a web page,
 without a server, an account or a network connection.
 
-> **Status:** early development. Four parts work, on the JVM and in JavaScript. The course format: courses can be read,
+> **Status:** early development. Six parts work, on the JVM and in JavaScript. The course format: courses can be read,
 > validated and written, and spreadsheets can be imported. The learner's history: it can be read, written, merged and
-> undone. The calendar: what is known of each item and when it comes back. And grading: whether an answer is right, and
-> why. The daily plan and study sessions are specified but not written yet, and there is no language plug-in. The code
-> is compiled for Java 11 and avoids what Android 8 lacks. There is no release, and interfaces may change without
-> notice.
+> undone. The calendar: what is known of each item and when it comes back. Grading: whether an answer is right, and why.
+> The plan of each day with its session, question by question. And the forecast of the days to come, with whether the
+> predictions were right and which items resist. There is no language plug-in. The code is compiled for Java 11 and
+> avoids what Android 8 lacks. There is no release, and interfaces may change without notice.
 
-The specification has seven documents: [Architecture](docs/architecture.md), [Learning model](docs/learning-model.md),
-[Grading](docs/grading.md), [Course format](docs/course-format.md), [Progress format](docs/progress-format.md),
-[Spreadsheet import](docs/spreadsheet-import.md) and the [evidence behind the rules](docs/evidence.md). [Using the
+The specification has eight documents: [Architecture](docs/architecture.md), [Learning model](docs/learning-model.md),
+[The plan and the session](docs/plan-and-session.md), [Grading](docs/grading.md), [Course
+format](docs/course-format.md), [Progress format](docs/progress-format.md), [Spreadsheet
+import](docs/spreadsheet-import.md) and the [evidence behind the rules](docs/evidence.md). [Using the
 library](docs/using-the-library.md) shows how an app calls the engine.
 
 ## What it does
@@ -30,11 +31,10 @@ library](docs/using-the-library.md) shows how an app calls the engine.
   different things, and are treated differently. If a new version of the course accepts more answers, those of before
   count too.
 - **Several devices, no server.** Histories merge by adding what is missing, in any order and as many times as needed.
-
-Specified, and not written yet:
-
 - **A daily session that fits.** The learner sets the minutes. Reviews come before new material, and less new material
-  comes in when the learner fails more than expected.
+  comes in when the learner fails more than expected. The session can be left at any question.
+- **A forecast.** When the material will be finished with these minutes, how much will be remembered on the day of the
+  exam, and what would change with more time, less time or another target.
 
 ## Checking a course
 
@@ -58,10 +58,9 @@ The guides explain how to write a course [in JSON](docs/course-format.md) and ho
 
 ## Using the library
 
-There is no release yet. For now, a Kotlin project can include `grading` as a module, which brings `course`, `progress`,
-`memory` and `textmap` with it, and the JavaScript library is
-[built from the source](CONTRIBUTING.md#working-on-the-code). This
-reads a course, checks it and writes it again:
+There is no release yet. For now, a Kotlin project can include `session` as a module, which brings `plan`, `grading`,
+`memory`, `progress`, `course` and `textmap` with it, and the JavaScript library is [built from the
+source](CONTRIBUTING.md#working-on-the-code). This reads a course, checks it and writes it again:
 
 ```kotlin
 import retentiva.course.findWarnings
@@ -151,8 +150,8 @@ const { due } = calendar.state(answer.item);
 console.log(due === null ? 'It does not have to come back' : `It comes back in ${due - today()} days`);
 ```
 
-[Using the library](docs/using-the-library.md) goes on from here: what grading says, undoing, several devices, backups
-and opening a long history sooner.
+[Using the library](docs/using-the-library.md) goes on from here: the plan of a day and its session, what grading says,
+undoing, several devices, backups and opening a long history sooner.
 
 - **The library opens no files.** The app passes the texts and, if the course is spread over a folder, their names from
   that folder, such as `items/unit-1.json`. The functions are `readCourseFolder` in Kotlin and `CourseSource.fromFolder`
@@ -166,8 +165,8 @@ and opening a long history sooner.
 
 1. Facts are stored and conclusions are derived.
 2. The course is data and never contains code.
-3. The engine takes the date, the random seed and the storage from the app that hosts it, so every session can be
-   reproduced.
+3. The engine takes the date, the time and the storage from the app that hosts it. What is drawn by chance comes from
+   the time at which a session begins, so every session can be reproduced.
 4. Each rule states what supports it: published research or a design choice.
 5. Learners are not tracked.
 

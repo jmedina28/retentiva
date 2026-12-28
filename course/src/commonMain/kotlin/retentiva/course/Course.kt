@@ -283,9 +283,25 @@ data class Activity(
     val from: List<String>? = null,
     @Between(1) val count: Whole? = null,
     @Between(1) val minutes: Whole? = null,
-    @Between(1) val perWeek: Whole? = null,
+    /** With 0, it is not done. */
+    @Between(0) val perWeek: Whole? = null,
     val fixed: Boolean? = null,
 )
+
+/**
+ * What there is to do in a course: its activities and, if none of them reviews or none of them learns, one that does it
+ * every day in the whole course, called `review` or `learn`. If the course uses that name for something else, there is
+ * none.
+ */
+@CourseInternal
+fun activitiesOf(course: Course): List<Activity> {
+    val own = course.studyPlan?.activities.orEmpty()
+    val usual = usualActions.map { (id, action) -> Activity(id, action) }
+    return own + usual.filter { one -> own.none { it.action == one.action || it.id == one.id } }
+}
+
+/** What there is although the course does not say so, by its name. */
+internal val usualActions = linkedMapOf("review" to Action.REVIEW, "learn" to Action.LEARN)
 
 @Serializable
 enum class Action {
@@ -309,6 +325,6 @@ data class ActivityOverride(
     val from: List<String>? = null,
     @Between(1) val count: Whole? = null,
     @Between(1) val minutes: Whole? = null,
-    @Between(1) val perWeek: Whole? = null,
+    @Between(0) val perWeek: Whole? = null,
     val fixed: Boolean? = null,
 )

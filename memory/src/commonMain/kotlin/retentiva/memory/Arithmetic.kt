@@ -4,6 +4,7 @@
 
 package retentiva.memory
 
+import retentiva.textmap.EngineInternal
 import kotlin.math.floor
 
 /*
@@ -47,7 +48,8 @@ private fun timesPowerOf2(value: Double, power: Int): Double {
 }
 
 /** The natural logarithm of a number greater than zero. */
-internal fun ln(value: Double): Double {
+@EngineInternal
+fun ln(value: Double): Double {
     require(value > 0 && value < Double.POSITIVE_INFINITY) { "There is no logarithm of $value" }
     // First, a number from 0.707 to 1.414 and how many times it was multiplied by 2.
     var power = 0
@@ -70,7 +72,8 @@ internal fun ln(value: Double): Double {
 }
 
 /** The number e raised to another. */
-internal fun exp(value: Double): Double {
+@EngineInternal
+fun exp(value: Double): Double {
     if (value > LARGEST_EXPONENT) return Double.POSITIVE_INFINITY
     if (value < SMALLEST_EXPONENT) return 0.0
     val power = floor(value / LN2 + 0.5).toInt()
@@ -82,4 +85,5 @@ internal fun exp(value: Double): Double {
 }
 
 /** A number greater than zero raised to another. */
-internal fun pow(base: Double, exponent: Double): Double = exp(exponent * ln(base))
+@EngineInternal
+fun pow(base: Double, exponent: Double): Double = exp(exponent * ln(base))

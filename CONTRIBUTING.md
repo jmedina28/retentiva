@@ -29,7 +29,12 @@ instead of `./gradlew`.
 | `course/` | The course format: reading, writing and validating courses, and importing spreadsheets. It runs on the JVM and in JavaScript, and opens no files |
 | `progress/` | A learner's history: its events, how they are read and written, how histories are merged and how something is undone. It runs on the JVM and in JavaScript, and opens no files. Only on the JVM, it has a function that writes one safely |
 | `memory/` | What is known of each item and when it comes back, computed from the history. It runs on the JVM and in JavaScript, and gives the same numbers on both |
-| `grading/` | Whether an answer is right, and why. What was appealed, and grading the history again when the course changes. It runs on the JVM and in JavaScript. Its JavaScript library has what the other modules export |
+| `grading/` | Whether an answer is right, and why. What was appealed, and grading the history again when the course changes. It runs on the JVM and in JavaScript |
+| `plan/` | What to do on a day: how long things take a learner, what is due, what is new and what does not fit. It runs on the JVM and in JavaScript, and gives the same plan on both |
+| `session/` | The session of a day, question by question, practices and mock exams. It runs on the JVM and in JavaScript, and opens no files |
+| `forecast/` | The days to come, rehearsed with the planner of every day. Whether the predictions were right, and which items resist. It runs on the JVM and in JavaScript, and opens no files |
+| `simulator/` | Invented learners who study for months, to compare two ways of studying. What it assumes about their memory is made up, and is not data. It runs on the JVM and in JavaScript, and its program only on the JVM |
+| `library/` | The JavaScript library, with what all the modules export. It has no code of its own |
 | `validator/` | The `validate` program |
 | `examples/` | A course in one file, a course in a folder and a spreadsheet |
 | `tools/` | Programs that check the code itself |
@@ -38,15 +43,17 @@ instead of `./gradlew`.
 | --- | --- |
 | Run every test, on the JVM and in JavaScript | `./gradlew check` |
 | Build the validator | `./gradlew installDist`. It is left in `validator/build/install/validate/bin` |
-| Build the JavaScript library | `./gradlew :grading:jsNodeProductionLibraryDistribution`. It is left in `grading/build/dist/js/productionLibrary`, as `retentiva.mjs`. Only to check courses, that of `course` is smaller |
-| See whether the tests notice a fault | `node tools/mutate.mjs`, after `./gradlew check`, because it works offline. It breaks the course in more than 400 ways, the history in more than 200, the calendar in more than 160 and grading in more than 200, one at a time. With the name of a module, only that one. It does not cover the `validate` program or what is exported to JavaScript |
+| Compare two ways of studying with invented learners | `./gradlew :simulator:simulate --args="first=engine second=targetRetention:0.9"`. `Program.kt` says what can be asked |
+| Build the JavaScript library | `./gradlew :library:jsNodeProductionLibraryDistribution`. It is left in `library/build/dist/js/productionLibrary`, as `retentiva.mjs`. Only to check courses, that of `course` is smaller |
+| See whether the tests notice a fault | `node tools/mutate.mjs`, after `./gradlew check`, because it works offline. It breaks the course in more than 400 ways, the history in more than 200, the calendar in more than 160, grading in more than 200, the plan in more than 150 and the session in more than 60, one at a time. With the name of a module, only that one. It does not cover the `validate` program or what is exported to JavaScript |
 | Write the table of accents again | `node tools/accents.mjs`. The identifiers of published sheets depend on it, so what a letter becomes never changes |
 
 - **Test cases are data,** in `src/commonTest/cases` of each module, so that the same ones run on every platform. Add
   new ones there.
 - **A new check needs a case and a fault.** Add to `tools/mutate.mjs`, `tools/text-faults.mjs`,
-  `tools/progress-faults.mjs`, `tools/memory-faults.mjs` or `tools/grading-faults.mjs` the fault that removes the check,
-  and see that a test fails with it. The code that a fault replaces has to be a whole expression.
+  `tools/progress-faults.mjs`, `tools/memory-faults.mjs`, `tools/grading-faults.mjs`, `tools/plan-faults.mjs` or
+  `tools/session-faults.mjs` the fault that removes the check, and see that a test fails with it. The code that a
+  fault replaces has to be a whole expression.
 - **No language is known by the engine.** Not a word, an ending or a rule that is only so in one of them. The examples
   of the tests can be in any language.
 - **Texts are compared with `WrittenText`** and the tables of `Accents.kt` and `Characters.kt`, and never with what each
@@ -60,8 +67,8 @@ instead of `./gradlew`.
 - **The modules of the library must work on Java 11 and on Android 8.** That is every folder of the table above but
   those of the validator, the examples and the tools. They are compiled for Java 11, so anything newer is an error. What
   Java 11 has and Android 8 lacks, such as `String.isBlank` of Java or `List.of`, is not detected: do not use it.
-- **A table whose keys come from a file is one of `textmap/`,** and not one of Kotlin. In JavaScript, the names of a file
-  can be chosen so that each search in a table of Kotlin goes through all of them.
+- **A table whose keys come from a file is one of `textmap/`,** and not one of Kotlin. In JavaScript, the names of a
+  file can be chosen so that each search in a table of Kotlin goes through all of them.
 - **Every platform has to compute the same, to the last digit.** Two devices compare what they compute. Use the `exp`,
   `ln` and `pow` of `Arithmetic.kt` and not those of the platform, and compare or store only whole numbers and texts. A
   test has the digest of thousands of random studies.

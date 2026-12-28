@@ -1,0 +1,19 @@
+[
+  { "name": "person 0, item 0, time 0, RESULT", "person": 0, "item": 0, "times": 0, "draw": "RESULT",
+    "expected": 0.8955594627186656 },
+  { "name": "person 0, item 0, time 0, DISTANCE", "person": 0, "item": 0, "times": 0, "draw": "DISTANCE",
+    "expected": 0.08156753820367157 },
+  { "name": "person 0, item 0, time 1, RESULT", "person": 0, "item": 0, "times": 1, "draw": "RESULT",
+    "expected": 0.11374533176422119 },
+  { "name": "person 0, item 1, time 0, RESULT", "person": 0, "item": 1, "times": 0, "draw": "RESULT",
+    "expected": 0.2559071695432067 },
+  {"name":"person 3, item 7, time 2, HARD","person":3,"item":7,"times":2,"draw":"HARD","expected":0.4170943300705403},
+  { "name": "person 19, item 2451, time 11, MISTAKE", "person": 19, "item": 2451, "times": 11, "draw": "MISTAKE",
+    "expected": 0.4382395436987281 },
+  { "name": "person 5, item -1, time 42, RESULT", "person": 5, "item": -1, "times": 42, "draw": "RESULT",
+    "expected": 0.8025275559630245 },
+  { "name": "person 0, item -1, time 0, DIRECTION", "person": 0, "item": -1, "times": 0, "draw": "DIRECTION",
+    "expected": 0.7950074460823089 },
+  { "name": "person 1000000, item 3, time 1, RESULT", "person": 1000000, "item": 3, "times": 1, "draw": "RESULT",
+    "expected": 0.03560065571218729 }
+]

@@ -24,7 +24,9 @@ import retentiva.progress.NEVER
 import retentiva.progress.SessionKind
 import retentiva.progress.VoidTarget
 import retentiva.progress.WholeHistoryNeededException
+import retentiva.progress.readEvent
 import retentiva.progress.reference
+import retentiva.progress.writeEvent
 import kotlin.math.abs
 import kotlin.random.Random
 import kotlin.test.Test
@@ -104,6 +106,105 @@ class ReviewCalendarTest {
         assertEquals(listOf(null, "fsrs-6", 0.85, "00000000", 0L, null), saved.run {
             listOf(unbalancedDue, model, targetRetention, fingerprint, knownTargetChange, knownReset)
         })
+    }
+
+    /** What has yet to be recorded is as if it had been worth that when it was given, whatever came in between. */
+    @Test
+    fun whatIsGradedAgainIsDecidedInItsPlace() {
+        for (seed in 1..400) {
+            val random = Random(seed)
+            fun result() = listOf(CORRECT, PARTIAL, INCORRECT, EASY).random(random)
+            val app = App(courseWith(ScheduleRules(balanceWorkload = seed % 4 == 0)))
+            var day = today
+            var time = 0L
+            fun pass(days: Int) {
+                day += days
+                time = maxOf(time + 1000, day * DAY)
+            }
+            fun something() {
+                pass(random.nextInt(4))
+                app.record(
+                    when (random.nextInt(8)) {
+                        0 -> Fact.Introduction("p0", day)
+                        1 -> Fact.Setting.targetRetention(listOf(0.8, 0.85, 0.9).random(random))
+                        else -> answer("p${random.nextInt(2)}", day, result())
+                    },
+                    time,
+                )
+            }
+            repeat(random.nextInt(6)) { something() }
+            pass(1)
+            fun given(result: AnswerResult) = app.calendar.eventFor(answer("p0", day, result), time, "a")
+            val event = given(result())
+            val now = result()
+            val expected = given(now)
+            val fact = answer("p0", day, now)
+            repeat(random.nextInt(6)) { something() }
+            val again = app.calendar.gradedAgain(event, fact)
+            // The day that is chosen depends on what else there is, and that is known now.
+            fun plain(one: Event) = (one.fact as Fact.Answer)
+                .let { it.copy(due = it.unbalancedDue ?: it.due, unbalancedDue = null) }
+            assertEquals(plain(expected), plain(again), "$seed")
+            assertEquals(event.time to event.order, again.time to again.order)
+            assertEquals(again, readEvent(writeEvent(again)).event)
+        }
+    }
+
+    @Test
+    fun whatIsGradedAgainDoesNotKnowWhatWasStartedOverLater() {
+        val app = App(courseWith(exact))
+        app.answer("p1", today)
+        val event = app.calendar.eventFor(answer("p1", today + 3, INCORRECT), (today + 3) * DAY, "a")
+        app.record(Fact.Reset(listOf("p1")), (today + 4) * DAY)
+        val again = app.calendar.gradedAgain(event, answer("p1", today + 3))
+        assertNull((again.fact as Fact.Answer).knownReset)
+        app.take(listOf(again))
+        assertNull(app.calendar.state("p1"))
+    }
+
+    /** What did not count has nothing stored of how it would have been decided. */
+    @Test
+    fun whatStartsToCountIsDecidedInItsPlace() {
+        for (before in listOf(null, 0.9)) {
+            val app = App(courseWith(exact))
+            if (before != null) app.record(Fact.Setting.targetRetention(before), (today - 1) * DAY)
+            fun given(fact: Fact) = app.calendar.eventFor(fact, today * DAY, "a")
+            val wrong = given(answer("p1", today, INCORRECT).copy(counts = false))
+            val right = given(answer("p1", today))
+            app.record(Fact.Setting.targetRetention(0.7), (today + 1) * DAY)
+            app.answer("p1", today + 2, INCORRECT)
+            assertEquals(right.fact, app.calendar.gradedAgain(wrong, answer("p1", today)).fact)
+            // And the other way round, it says nothing of how it was decided.
+            val notCounted = answer("p1", today, INCORRECT).copy(counts = false)
+            assertEquals(wrong.fact, app.calendar.gradedAgain(right, notCounted).fact)
+        }
+    }
+
+    /** It was asked with the text of before, so if that is revised, it no longer counts. */
+    @Test
+    fun whatIsGradedAgainSaysWithWhichVersionItWasAsked() {
+        fun course(name: String, since: String? = null) = object : Syllabus by courseWith(
+            exact, place = SyllabusItem(validSince = since),
+        ) { override val version = name }
+        val event = App(course("2026-01-01")).calendar.eventFor(answer("p1", today, INCORRECT), today * DAY, "a")
+        for ((since, due) in listOf(null to today + 4, "2027-01-01" to null)) {
+            val app = App(course("2027-01-01", since))
+            val again = app.calendar.gradedAgain(event, answer("p1", today)).fact as Fact.Answer
+            assertEquals("2026-01-01" to due, again.version to again.due)
+        }
+    }
+
+    /** An amendment holds from the beginning, although it is made later. */
+    @Test
+    fun whatIsGradedAgainKnowsWhatWasAmended() {
+        val app = App(courseWith(exact))
+        val first = app.record(answer("p1", today, INCORRECT), today * DAY)
+        val event = app.calendar.eventFor(answer("p1", today + 1, INCORRECT), (today + 1) * DAY, "a")
+        val reference = AnswerReference(first.time, first.order, first.device)
+        app.record(Fact.Amendment("p1", reference, CORRECT), (today + 2) * DAY)
+        val again = app.calendar.gradedAgain(event, answer("p1", today + 1)).fact as Fact.Answer
+        app.take(listOf(event.copy(fact = again)))
+        assertEquals(again.due, app.due("p1"))
     }
 
     /** What does not decide any date does not say how it was decided. */
@@ -310,7 +411,7 @@ class ReviewCalendarTest {
             val event = calendar.eventFor(answer, today * DAY, "a", workload = { better(it) })
             return (event.fact as Fact.Answer).due!! - today
         }
-        return chosen { it.toDouble() }..chosen { -it.toDouble() }
+        return chosen { it.toDouble() }..chosen { 1e9 - it }
     }
 
     private fun marginWith(stability: Double, rules: ScheduleRules, result: AnswerResult = CORRECT) =
@@ -359,17 +460,23 @@ class ReviewCalendarTest {
     /** An interval can be of thousands of days, and the model is not asked about each one. */
     @Test
     fun theMarginOfALongIntervalIsFoundInAFewSteps() {
-        var asked = 0
-        val model = object : MemoryModel by Lasting(300_000.0) {
-            override fun recall(stability: Double, days: Int): Double {
-                asked++
-                return Fsrs6().recall(stability, days)
-            }
-        }
         val course = courseWith(ScheduleRules(maxIntervalDays = Int.MAX_VALUE, personalize = false))
-        val margin = App(course, model = model).margin()
-        assertTrue(margin.first < 500_000 && margin.last > 650_000, "$margin")
-        assertTrue(asked < 200, "It was asked $asked times")
+        val exactly = App(course, model = Lasting(300_000.0)).margin()
+        assertTrue(exactly.first < 500_000 && exactly.last > 650_000, "$exactly")
+        // It is not where it should be, sooner or later, and then it is looked for by halves.
+        for (times in listOf(1.0, 3.0)) {
+            var asked = 0
+            val model = object : MemoryModel by Lasting(300_000.0) {
+                override fun recall(stability: Double, days: Int): Double {
+                    asked++
+                    return Fsrs6().recall(stability, days)
+                }
+
+                override fun timesUntil(recall: Double) = times
+            }
+            assertEquals(exactly, App(course, model = model).margin())
+            assertTrue(asked < 200, "It was asked $asked times")
+        }
     }
 
     @Test
@@ -385,6 +492,8 @@ class ReviewCalendarTest {
         assertEquals(9, chosen { if (it == today + 9) 1000.0 else off })
         assertEquals(8, chosen { off })
         assertEquals(7, chosen { if (it == today + 8) off else 0.0 })
+        // No day can be less busy than an empty one.
+        assertFailsWith<IllegalArgumentException> { chosen { -1.0 } }
     }
 
     /** What keeps failing does not come back after its limit, so a later day has the load of that of the limit. */
@@ -842,6 +951,32 @@ class ReviewCalendarTest {
         assertEquals(last, saved.due)
         app.record(answer("p2", last, INCORRECT), last * DAY)
         assertEquals(last, app.due("p2"))
+        // From the first days, with a step that no date can have.
+        val fixed = App(courseWith(exact.copy(steps = listOf(2_000_000_000))))
+        assertEquals(last, fixed.answer("p1", 0).due)
+    }
+
+    /** What `recallOn` said the day before, with the factor that the last date had, and not that of the answer. */
+    @Test
+    fun whatWasExpectedIsWhatTheEngineSaidBefore() {
+        val course = courseWith(exact)
+        val app = App(course)
+        val day = today + 9
+        fun give(day: Int, factor: Double) =
+            app.take(listOf(Event(day * DAY, answer("p1", day).copy(personalFactor = factor), device = "b")))
+        give(today, 2.0)
+        val said = app.calendar.recallOn(day, "p1")
+        give(day, 0.5)
+        val one = app.calendar.predictions().single()
+        val stability = Fsrs6().first(Rating.GOOD).stability
+        assertEquals(said, one.expected)
+        assertEquals(Fsrs6().recall(stability * 2, 9), one.expected)
+        assertEquals(Fsrs6().recall(stability, 9), one.withoutFactor)
+        assertEquals((day * DAY).toDouble(), one.place)
+        // Without the history, it would seem that there are no answers.
+        val text = writeSnapshot(listOf(app.calendar), "m")
+        val saved = assertNotNull(openSnapshot(text, "s", mapOf("c" to course)))
+        assertFailsWith<WholeHistoryNeededException> { saved.calendars.getValue("c").predictions() }
     }
 
     // What merging must satisfy, one by one.

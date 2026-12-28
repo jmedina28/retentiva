@@ -8,8 +8,8 @@
  *
  *   node tools/mutate.mjs [the name of a module, or a text that the name of the fault has to include]
  *
- * It covers the course, the history, the calendar and grading. The `validate` program and what is exported to
- * JavaScript have their own tests, and no faults here.
+ * It covers the course, the history, the calendar, grading, the plan, the session and the forecast. The `validate`
+ * program and what is exported to JavaScript have their own tests, and no faults here.
  *
  * Compiling one copy per fault would take half an hour. Instead, a single copy is compiled with every fault inside,
  * each one switched off, and the tests run once per fault with that one switched on. Several processes share the
@@ -20,9 +20,13 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { FORECAST_FAULTS } from './forecast-faults.mjs';
 import { GRADING_FAULTS } from './grading-faults.mjs';
 import { MEMORY_FAULTS } from './memory-faults.mjs';
+import { PLAN_FAULTS } from './plan-faults.mjs';
 import { PROGRESS_FAULTS } from './progress-faults.mjs';
+import { SESSION_FAULTS } from './session-faults.mjs';
+import { SIMULATOR_FAULTS } from './simulator-faults.mjs';
 import { TEXT_FAULTS } from './text-faults.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -605,6 +609,21 @@ const COURSE_FAULTS = [
     'mustAllExist(sections, override.from, own + "from")',
     'Unit',
   ],
+  ['the reviews can be left out of the plan', 'Validator', 'activity.action == Action.REVIEW', 'false'],
+  ['the reviews can be left out in a phase', 'Validator', 'isChanged && action == Action.REVIEW', 'false'],
+  ['a phase repeats what was already wrong', 'Validator', 'isChanged && action == Action.REVIEW',
+    'action == Action.REVIEW'],
+  ['a phase cannot change what there is anyway', 'Validator', 'if (usual == null) mustExist(activities, id, own)',
+    'mustExist(activities, id, own)'],
+  ['a phase can leave out the reviews that there are anyway', 'Validator', '(usual ?: activities[id])?.action',
+    'activities[id]?.action'],
+  ['there is always something called learn', 'Course', 'it.action == one.action || it.id == one.id', 'it.id == one.id'],
+  ['the name of the usual activities cannot be used', 'Course', 'it.action == one.action || it.id == one.id',
+    'it.action == one.action'],
+  ['a phase does not know what the activity was', 'Validator', 'override.action ?: (usual ?: activities[id])?.action',
+    'override.action'],
+  ['a phase does not know how many times there were', 'Validator', 'override.perWeek ?: activities[id]?.perWeek',
+    'override.perWeek'],
   // Compared with what was published
   ['something that is not known to be a course is compared', 'PublishedComparison', '!result.isIdentified', 'false'],
   ['another course is compared', 'PublishedComparison', 'now.id != before.id', 'false'],
@@ -872,6 +891,16 @@ const COURSE_FAULTS = [
     'false',
   ],
   ['a mistake that adds marks is not mentioned', 'Warnings', '(exam.marks?.wrong ?: 0.0) > 0', 'false'],
+  ['an item without the section of its reading is not mentioned', 'Warnings', 'it.value.section == null', 'false'],
+  ['a retired item has to have the section of its reading', 'Warnings',
+    'item.retired != true && item.reading?.let { it in inSections } == true',
+    'item.reading?.let { it in inSections } == true'],
+  ['every item has to have a section', 'Warnings',
+    'item.retired != true && item.reading?.let { it in inSections } == true', 'item.retired != true'],
+  ['an activity called as another one is not mentioned', 'Warnings',
+    'usualActions[id]?.let { it != action } == true', 'false'],
+  ['a phase that changes what an activity does is not looked at', 'Warnings',
+    'change.action?.let { Triple(id, it, result.place("phases", n) + listOf("overrides", id)) }', 'null'],
   [
     'something external has no limit in a mock exam', 'Validator',
     '1L',
@@ -1191,13 +1220,15 @@ const COURSE_FAULTS = [
   ['a single Cyrillic letter is Roman', 'Characters', 'word.length < 2', 'false'],
   ['a mass number stays raised', 'PieceReader', '!isJoined', 'false'],
   ['every raised number is a mass number', 'PieceReader', '!isJoined', 'true'],
-  ['a mass number after ^ stays raised', 'PieceReader', 'original.getOrNull(n + 1).isDigit && isMassNumber(n + 1, end, n - 1)', 'false'],
+  ['a mass number after ^ stays raised', 'PieceReader',
+    'original.getOrNull(n + 1).isDigit && isMassNumber(n + 1, end, n - 1)', 'false'],
   [
     'a negative base does not need its brackets', 'PieceReader',
     'last == start + 1 && isExponent(characters.getOrNull(n + 1))', 'false',
   ],
   ['the charge of a long ion is a dash', 'PieceReader', 'isAfterCapital(n)', 'false'],
-  ['what is taught writes its numbers as the explanations', 'WrittenNumber', 'usualDecimalSign(taught) == sign', 'true'],
+  ['what is taught writes its numbers as the explanations', 'WrittenNumber', 'usualDecimalSign(taught) == sign',
+    'true'],
 ];
 
 /** The modules, with their faults and the classes that test them. */
@@ -1218,12 +1249,38 @@ const EVERY_MODULE = [
   {
     name: 'memory',
     faults: MEMORY_FAULTS,
-    tests: ['CalendarCasesTest', 'SyllabusTest', 'MemoryModelTest', 'ReviewCalendarTest', 'RandomStudiesTest'],
+    tests: [
+      'CalendarCasesTest', 'SyllabusTest', 'MemoryModelTest', 'ReviewCalendarTest', 'RehearsalTest',
+      'RandomStudiesTest',
+    ],
   },
   {
     name: 'grading',
     faults: GRADING_FAULTS,
     tests: ['GradingCasesTest', 'LanguageTest', 'AppealTest', 'RegradingTest', 'CourseWordsTest', 'RandomAnswersTest'],
+  },
+  {
+    name: 'plan',
+    faults: PLAN_FAULTS,
+    tests: ['PaceCasesTest', 'RandomPaceTest', 'PlanCasesTest', 'PlannerTest', 'TargetOfferTest', 'RehearsalTest'],
+  },
+  {
+    name: 'session',
+    faults: SESSION_FAULTS,
+    tests: [
+      'DailySessionTest', 'ReopenTest', 'ExamTest', 'ExamDaysTest', 'ShufflingTest', 'RandomDevicesTest',
+      'RandomSessionsTest',
+    ],
+  },
+  {
+    name: 'forecast',
+    faults: FORECAST_FAULTS,
+    tests: ['CalibrationTest', 'KeepsFailingTest', 'RandomHistoriesTest', 'ForecastTest'],
+  },
+  {
+    name: 'simulator',
+    faults: SIMULATOR_FAULTS,
+    tests: ['LuckTest', 'TrueMemoryTest', 'ComparisonTest', 'EnginePlanTest', 'StudyTest', 'ProgramTest'],
   },
 ];
 const isModule = EVERY_MODULE.some(({ name }) => name === ONLY);
@@ -1321,7 +1378,9 @@ function prepare(folder) {
     'docs', 'README.md', 'validator/build.gradle.kts', 'textmap/build.gradle.kts', 'textmap/src',
     'course/build.gradle.kts', 'course/src',
     'progress/build.gradle.kts', 'progress/src', 'memory/build.gradle.kts', 'memory/src', 'grading/build.gradle.kts',
-    'grading/src',
+    'grading/src', 'plan/build.gradle.kts', 'plan/src', 'session/build.gradle.kts', 'session/src',
+    'forecast/build.gradle.kts', 'forecast/src', 'simulator/build.gradle.kts', 'simulator/src',
+    'library/build.gradle.kts',
   ];
   for (const one of needed) {
     cpSync(join(ROOT, one), join(folder, one), { recursive: true });

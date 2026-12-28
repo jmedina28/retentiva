@@ -94,7 +94,7 @@ class LogHistory internal constructor(
     internal val undoneHere: UndoneImports get() = validity.undoneHere
 
     /** Whether these events can be added. From a snapshot, only what goes at the end can. */
-    internal fun accepts(events: Collection<Event>): Boolean {
+    fun accepts(events: Collection<Event>): Boolean {
         if (earlier == null) return true
         // Those of one item are compared with the others that come with them when they are added.
         return different(events).filter { !isKnown(it) }.all { earlier.isNext(it.event, latest()) }
@@ -291,6 +291,9 @@ class LogHistory internal constructor(
             if (course == null) "$name goes in the log of a course, and this is that of the whole study"
             else "$name goes in the log of the whole study, and this is that of a course"
         }
+        require(fact !is Fact.Setting || fact.section == null || fact.name !in OF_NO_SECTION) {
+            "The setting ${(fact as Fact.Setting).name} is not of a section. Leave out its section"
+        }
         if (isWhole) requireKnown(fact)
         return eventAfter(latest().before(fact), fact, time, device, deviceType)
     }
@@ -330,8 +333,8 @@ class LogHistory internal constructor(
     /** Some kinds only have an effect in the log of a course, and others only in that of the whole study. */
     private fun isItsPlace(fact: Fact) = when (fact) {
         is Fact.Setting -> when (fact.name) {
-            Fact.Setting.TARGET_RETENTION -> course != null
-            Fact.Setting.DAILY_MINUTES -> course == null
+            Fact.Setting.DAILY_MINUTES, Fact.Setting.LIMIT_NEW_MATERIAL -> course == null
+            in SettingShape.known -> course != null
             else -> true
         }
         is Fact.Import -> course == null
@@ -450,6 +453,10 @@ class LogHistory internal constructor(
         const val FEW = 16
 
         const val IMPORT = "import"
+
+        /** With a section, they would be kept without any effect. */
+        val OF_NO_SECTION = SettingShape.known.keys -
+            listOf(Fact.Setting.TARGET_RETENTION, Fact.Setting.TARGET_AFTER_CATCHING_UP, Fact.Setting.STUDIED)
 
         /** In days of UTC. A study day can end at any hour, and anywhere in the world. */
         const val FARTHEST_DAY = 2

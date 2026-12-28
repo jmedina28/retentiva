@@ -114,6 +114,8 @@ internal fun assertProblems(
 
 /** With where it happens, unless it is almost everywhere. */
 internal fun Warning.inOneLine(): String {
-    val where = if (isWidespread) emptyList() else locations.map { it.id ?: "row ${it.line}" }
+    // What is inside the study plan is of the course, and only its field says where.
+    fun nameOf(one: Location) = one.id ?: if (one.part.isEmpty()) one.field else "row ${one.line}"
+    val where = if (isWidespread) emptyList() else locations.map(::nameOf)
     return (listOf(kind.name, "$count/$outOf") + where).joinToString(" ")
 }

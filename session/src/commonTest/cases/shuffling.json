@@ -1,0 +1,167 @@
+{
+  "numbers": {
+    "": 2872998923,
+    "a": 2448022055,
+    "ab": 4121897818,
+    "la mer": 182616205,
+    "é": 2705881783,
+    "日本": 3490853225,
+    "1800000000000\nitems\nle-pain": 1256937223
+  },
+  "exercises": [
+    {
+      "exercise": {
+        "type": "choice",
+        "options": [
+          "Congress",
+          "The President",
+          "The Supreme Court",
+          "The States"
+        ],
+        "correct": 0
+      },
+      "shown": [
+        "The Supreme Court",
+        "The States",
+        "The President",
+        "Congress"
+      ]
+    },
+    {
+      "exercise": {
+        "type": "gap-fill",
+        "text": "[[1]] [[2]]",
+        "gaps": [
+          [
+            "un"
+          ],
+          [
+            "deux"
+          ]
+        ],
+        "distractors": [
+          "trois",
+          "quatre"
+        ]
+      },
+      "shown": [
+        "un",
+        "deux",
+        "trois",
+        "quatre"
+      ]
+    },
+    {
+      "exercise": {
+        "type": "gap-fill",
+        "text": "[[1]] [[2]]",
+        "gaps": [
+          [
+            "un"
+          ],
+          [
+            "deux"
+          ]
+        ],
+        "gapOptions": [
+          [
+            "un",
+            "une",
+            "des"
+          ],
+          [
+            "deux",
+            "dix",
+            "douze"
+          ]
+        ]
+      },
+      "shown": [
+        "des",
+        "une",
+        "un",
+        "douze",
+        "deux",
+        "dix"
+      ]
+    },
+    {
+      "exercise": {
+        "type": "match",
+        "pairs": [
+          {
+            "left": "a",
+            "right": "1"
+          },
+          {
+            "left": "b",
+            "right": "2"
+          },
+          {
+            "left": "c",
+            "right": "3"
+          },
+          {
+            "left": "d",
+            "right": "2"
+          }
+        ]
+      },
+      "shown": [
+        "3",
+        "1",
+        "2"
+      ]
+    },
+    {
+      "exercise": {
+        "type": "match",
+        "categories": [
+          "m",
+          "f"
+        ],
+        "entries": [
+          {
+            "text": "pain",
+            "category": 0
+          },
+          {
+            "text": "farine",
+            "category": 1
+          },
+          {
+            "text": "pain",
+            "category": 0
+          },
+          {
+            "text": "sel",
+            "category": 0
+          }
+        ]
+      },
+      "shown": [
+        "sel",
+        "pain",
+        "farine",
+        "pain"
+      ]
+    },
+    {
+      "exercise": {
+        "type": "order",
+        "steps": [
+          "one",
+          "two",
+          "three",
+          "four"
+        ]
+      },
+      "shown": [
+        "four",
+        "one",
+        "two",
+        "three"
+      ]
+    }
+  ]
+}

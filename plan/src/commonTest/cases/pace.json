@@ -1,0 +1,636 @@
+{
+  "courses": {
+    "c": {
+      "format": 1, "id": "c", "name": "C",
+      "readings": [
+        { "id": "long", "title": "Ninety words", "passages": [
+          { "id": "1", "text": "one two three four five six seven eight nine ten one two three four five six seven eight nine ten one two three four five six seven eight nine ten" },
+          { "id": "2", "text": "one two three four five six seven eight nine ten one two three four five six seven eight nine ten one two three four five six seven eight nine ten" },
+          { "id": "3", "text": "one two three four five six seven eight nine ten one two three four five six seven eight nine ten one two three four five six seven eight nine ten" }
+        ] },
+        { "id": "short", "title": "Six words", "passages": [{ "id": "1", "text": "one two three four five six" }] },
+        { "id": "japanese", "title": "Sixty characters", "passages": [
+          { "id": "1", "text": "これは本です。これは本です。これは本です。これは本です。これは本です。" },
+          { "id": "2", "text": "これは本です。これは本です。これは本です。これは本です。これは本です。" }
+        ] },
+        { "id": "marks", "title": "Thirty words among signs", "passages": [
+          { "id": "1", "text": "one — two ! three … four → five 😀 « six » - seven + eight = nine ☺ ten ." },
+          { "id": "2", "text": "one — two ! three … four → five 😀 « six » - seven + eight = nine ☺ ten ." },
+          { "id": "3", "text": "one — two ! three … four → five 😀 « six » - seven + eight = nine ☺ ten ." }
+        ] },
+        { "id": "scripts", "title": "Nineteen words and a half", "passages": [
+          { "id": "1", "text": "나는 책을 읽는다" },
+          { "id": "2", "text": "ภาษา 私はNHKを見た 𠀋𠀋" },
+          { "id": "3", "text": "3 42 3,5 l'eau e.g.\nΩ\tß é straße año" }
+        ] }
+      ],
+      "items": [
+        { "id": "tf" }, { "id": "choice" }, { "id": "several" }, { "id": "short" }, { "id": "sentence" },
+        { "id": "dictation" }, { "id": "spot" }, { "id": "self" }, { "id": "gaps" }, { "id": "match" },
+        { "id": "entries" }, { "id": "order" }, { "id": "set" }, { "id": "generated" }, { "id": "external" },
+        { "id": "plain" },
+        { "id": "intro", "introduction": { "text": "one two three four five six seven eight nine ten one two three four five six seven eight nine ten one two three four five six seven eight nine ten one two three four five six seven eight nine ten one two three four five six seven eight nine ten one two three four five six seven eight nine ten" } },
+        { "id": "brief", "introduction": { "text": "two words" } }
+      ],
+      "exercises": [
+        { "id": "tf", "item": "tf", "level": "recall", "prompt": "?", "type": "true-false", "statement": "s", "isTrue": true },
+        { "id": "choice", "item": "choice", "level": "recall", "prompt": "?", "type": "choice", "options": ["a", "b", "c"], "correct": 0 },
+        { "id": "several", "item": "several", "level": "recall", "prompt": "?", "type": "choice", "options": ["a", "b", "c"], "correctOptions": [0, 1] },
+        { "id": "short", "item": "short", "level": "recall", "prompt": "?", "type": "short-answer", "answers": ["a"] },
+        { "id": "sentence", "item": "sentence", "level": "recall", "prompt": "?", "type": "short-answer", "answerKind": "sentence", "answers": ["a"] },
+        { "id": "dictation", "item": "dictation", "level": "recall", "prompt": "?", "type": "short-answer", "answerKind": "dictation", "answers": ["a"] },
+        { "id": "spot", "item": "spot", "level": "recall", "prompt": "?", "type": "spot-error", "text": "a b", "wrongWord": "b", "correctWord": "c" },
+        { "id": "self", "item": "self", "level": "recall", "prompt": "?", "type": "self-assessed", "answer": "a" },
+        { "id": "gaps", "item": "gaps", "level": "recall", "prompt": "?", "type": "gap-fill", "text": "[[1]] [[2]]", "gaps": [["a"], ["b"]] },
+        { "id": "match", "item": "match", "level": "recall", "prompt": "?", "type": "match", "pairs": [{ "left": "a", "right": "b" }, { "left": "c", "right": "d" }, { "left": "e", "right": "f" }] },
+        { "id": "entries", "item": "entries", "level": "recall", "prompt": "?", "type": "match", "categories": ["x", "y"], "entries": [{ "text": "a", "category": 0 }, { "text": "b", "category": 1 }] },
+        { "id": "order", "item": "order", "level": "recall", "prompt": "?", "type": "order", "steps": ["a", "b", "c", "d"] },
+        { "id": "set", "item": "set", "level": "recall", "prompt": "?", "type": "question-set", "reading": "short", "passMark": 2, "questions": [
+          { "id": "1", "prompt": "?", "type": "true-false", "statement": "s", "isTrue": true },
+          { "id": "2", "prompt": "?", "type": "short-answer", "answers": ["a"] },
+          { "id": "3", "prompt": "?", "type": "choice", "options": ["a", "b"], "correct": 0 }
+        ] },
+        { "id": "generated", "item": "generated", "level": "recall", "prompt": "?", "type": "generated", "generator": "g", "parameters": {} },
+        { "id": "external", "item": "external", "level": "recall", "prompt": "?", "type": "external", "kind": "essay" },
+        { "id": "one", "item": "plain", "level": "recall", "prompt": "?", "type": "choice", "options": ["a", "b"], "correctOptions": [0] }
+      ]
+    },
+    "d": {
+      "format": 1, "id": "d", "name": "D",
+      "readings": [
+        { "id": "short", "title": "Sixty words with the same identifier", "passages": [
+          { "id": "1", "text": "one two three four five six seven eight nine ten one two three four five six seven eight nine ten one two three four five six seven eight nine ten one two three four five six seven eight nine ten one two three four five six seven eight nine ten one two three four five six seven eight nine ten" }
+        ] }
+      ],
+      "items": [{ "id": "tf" }, { "id": "choice" }],
+      "exercises": [
+        { "id": "tf", "item": "tf", "level": "recall", "prompt": "?", "type": "true-false", "statement": "s", "isTrue": true },
+        { "id": "choice", "item": "choice", "level": "recall", "prompt": "?", "type": "true-false", "statement": "s", "isTrue": true }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "with no history it is exactly what is assumed",
+      "exactly": true,
+      "events": [],
+      "expect": {
+        "ask tf": [11, 30], "ask choice": [15, 35], "ask several": [21, 42.5], "ask short": [18, 38.75],
+        "ask sentence": [43, 70], "ask dictation": [43, 70], "ask spot": [18, 38.75], "ask self": [13, 32.5],
+        "ask gaps": [25, 47.5], "ask match": [26, 48.75], "ask entries": [20, 41.25], "ask order": [32, 56.25],
+        "ask set": [38, 63.75], "ask generated": [23, 45], "ask external": [0, 0], "ask one": [15, 35],
+        "review external 0.5": 0, "review tf 1": 11,
+        "read long": 30, "read short": 5, "read japanese": 10, "read marks": 10, "read scripts": 6.5,
+        "introduce plain": 5, "introduce intro": 25, "introduce brief": 10,
+        "again": 1.3
+      }
+    },
+    {
+      "name": "a review is what each outcome takes, weighted by how likely it is",
+      "events": [],
+      "expect": { "review tf 0.9": 14.33, "review tf 0": 44.3 }
+    },
+    {
+      "name": "one answer moves it little",
+      "events": [{ "exercise": "tf", "milliseconds": 16000 }],
+      "expect": {
+        "ask tf": [11.7437641723356, 30.476190476190474],
+        "ask choice": [15.571428571428571, 35.714285714285715],
+        "read short": 5, "introduce plain": 5
+      }
+    },
+    {
+      "name": "two hundred answers move it nearly all the way",
+      "events": [{ "exercise": "tf", "milliseconds": 16000, "times": 200 }],
+      "expect": { "ask tf": [18.933884297520663, 39.09090909090909] }
+    },
+    {
+      "name": "only the last two hundred count",
+      "events": [
+        { "exercise": "tf", "milliseconds": 24000, "times": 50 },
+        { "exercise": "tf", "milliseconds": 8000, "times": 200 }
+      ],
+      "expect": { "ask tf": [11, 30], "ask choice": [15, 35] }
+    },
+    {
+      "name": "half an hour counts as three times the median",
+      "events": [{ "exercise": "tf", "milliseconds": 1800000 }],
+      "expect": { "ask tf": [12.596371882086167, 30.952380952380953] }
+    },
+    {
+      "name": "half an hour moves it no more than a slow answer",
+      "events": [{ "exercise": "tf", "milliseconds": 40000 }],
+      "expect": { "ask tf": [12.596371882086167, 30.952380952380953] }
+    },
+    {
+      "name": "what is under the limit counts whole",
+      "events": [{ "exercise": "tf", "milliseconds": 20000 }],
+      "expect": { "ask tf": [12.115646258503402, 30.714285714285715] }
+    },
+    {
+      "name": "failing takes longer when only recalling has been measured",
+      "events": [{ "exercise": "tf", "milliseconds": 16000, "times": 200 }],
+      "expect": { "ask choice": [25.90909090909091, 48.63636363636364] }
+    },
+    {
+      "name": "failing takes longer when only failing has been measured",
+      "events": [{ "exercise": "tf", "result": "incorrect", "milliseconds": 20000 }],
+      "expect": { "ask tf": [11.380952380952381, 30.929705215419503] }
+    },
+    {
+      "name": "what was recalled and what was failed are measured apart",
+      "events": [
+        { "exercise": "tf", "milliseconds": 16000, "times": 100 },
+        { "exercise": "tf", "result": "incorrect", "milliseconds": 10000, "times": 100 }
+      ],
+      "expect": { "ask tf": [18.272727272727273, 30.757575757575758] }
+    },
+    {
+      "name": "a slow learner is slow in a type never seen",
+      "events": [{ "exercise": "tf", "milliseconds": 16000, "times": 200 }],
+      "expect": {
+        "ask order": [58.36363636363637, 89.20454545454545],
+        "review choice 0.5": 54.11363636363637,
+        "read short": 5, "introduce plain": 5
+      }
+    },
+    {
+      "name": "with many answers of a type, only that type counts",
+      "events": [
+        { "exercise": "tf", "milliseconds": 16000, "times": 200 },
+        { "exercise": "choice", "milliseconds": 12000, "times": 200 }
+      ],
+      "expect": { "ask tf": [18.272727272727273, 30], "ask choice": [15, 35] }
+    },
+    {
+      "name": "partial and easy are recalled, also with hints, and a blank is failed",
+      "events": [
+        { "exercise": "tf", "result": "partial", "hints": 2, "milliseconds": 16000 },
+        { "exercise": "tf", "result": "easy", "milliseconds": 16000 },
+        { "exercise": "tf", "result": "correct", "hints": 1, "milliseconds": 16000 },
+        { "exercise": "tf", "result": "incorrect", "blank": true, "milliseconds": 20000 }
+      ],
+      "expect": { "ask tf": [13.202898550724637, 32.06349206349206] }
+    },
+    {
+      "name": "an answer that was not what was asked for says nothing",
+      "exactly": true,
+      "events": [{ "exercise": "tf", "result": "not-asked", "milliseconds": 100000 }],
+      "expect": { "ask tf": [11, 30] }
+    },
+    {
+      "name": "the time was spent although the answer no longer counts",
+      "events": [
+        { "exercise": "tf", "milliseconds": 16000, "version": "2020-01-01" },
+        { "exercise": "tf", "milliseconds": 16000, "repeat": true },
+        { "exercise": "tf", "milliseconds": 16000, "counts": false },
+        { "exercise": "tf", "milliseconds": 16000, "session": "optional-practice" },
+        { "kind": "reset", "items": ["tf"] },
+        { "exercise": "tf", "milliseconds": 16000 },
+        { "kind": "withdrawal", "exercise": "tf" }
+      ],
+      "expect": { "ask tf": [13.88, 32] }
+    },
+    {
+      "name": "what was undone does not count",
+      "exactly": true,
+      "events": [
+        { "at": 0, "exercise": "tf", "milliseconds": 16000 },
+        { "kind": "void", "event": { "kind": "answer", "time": 1799971200000, "device": "a", "item": "tf" } }
+      ],
+      "expect": { "ask tf": [11, 30] }
+    },
+    {
+      "name": "undoing one answer leaves the others",
+      "events": [
+        { "at": 0, "exercise": "tf", "milliseconds": 16000 },
+        { "exercise": "tf", "milliseconds": 16000 },
+        { "kind": "void", "event": { "kind": "answer", "time": 1799971200000, "device": "a", "item": "tf" } }
+      ],
+      "expect": { "ask tf": [11.7437641723356, 30.476190476190474] }
+    },
+    {
+      "name": "an amended answer is measured with what was on the screen",
+      "events": [
+        { "at": 0, "exercise": "tf", "result": "incorrect", "milliseconds": 20000 },
+        { "kind": "amendment", "item": "tf", "answer": { "time": 1799971200000, "device": "a" }, "result": "correct", "by": "learner" }
+      ],
+      "expect": { "ask tf": [11.380952380952381, 30.929705215419503] }
+    },
+    {
+      "name": "without a time, with none, or with an exercise that the course no longer has, nothing is measured",
+      "exactly": true,
+      "events": [
+        { "exercise": "tf" },
+        { "exercise": "tf", "milliseconds": 0 },
+        { "exercise": "gone", "milliseconds": 100000 }
+      ],
+      "expect": { "ask tf": [11, 30] }
+    },
+    {
+      "name": "each answer is compared with what was assumed for that very exercise",
+      "events": [
+        { "exercise": "tf", "milliseconds": 16000 },
+        { "exercise": "choice", "milliseconds": 24000 },
+        { "exercise": "several", "milliseconds": 36000 },
+        { "exercise": "short", "milliseconds": 30000 },
+        { "exercise": "sentence", "milliseconds": 80000 },
+        { "exercise": "dictation", "milliseconds": 80000 },
+        { "exercise": "spot", "milliseconds": 30000 },
+        { "exercise": "self", "milliseconds": 20000 },
+        { "exercise": "gaps", "milliseconds": 44000 },
+        { "exercise": "match", "milliseconds": 46000 },
+        { "exercise": "entries", "milliseconds": 34000 },
+        { "exercise": "order", "milliseconds": 58000 },
+        { "exercise": "set", "milliseconds": 70000 },
+        { "exercise": "generated", "milliseconds": 40000 }
+      ],
+      "expect": {
+        "ask tf": [14.518207282913165, 34.11764705882353],
+        "ask choice": [20.58288770053476, 41.17647058823529],
+        "ask short": [25.327365728900254, 46.470588235294116],
+        "ask match": [36.700534759358284, 60.588235294117645]
+      }
+    },
+    {
+      "name": "what the engine does not ask is not measured either",
+      "exactly": true,
+      "events": [{ "exercise": "external", "milliseconds": 100000 }],
+      "expect": { "ask tf": [11, 30], "ask external": [0, 0] }
+    },
+    {
+      "name": "reading the correction goes from an answer to the start of the next one",
+      "events": [
+        { "exercise": "tf", "milliseconds": 8000, "sessionStart": 1 },
+        { "after": 14000, "exercise": "tf", "milliseconds": 8000, "sessionStart": 1 }
+      ],
+      "expect": { "ask tf": [11.142857142857142, 30] }
+    },
+    {
+      "name": "reading the correction of a failure is measured apart",
+      "events": [
+        { "exercise": "tf", "result": "incorrect", "milliseconds": 10000, "sessionStart": 1 },
+        { "after": 48000, "exercise": "tf", "milliseconds": 8000, "sessionStart": 1 }
+      ],
+      "expect": { "ask tf": [11, 30.952380952380953] }
+    },
+    {
+      "name": "something else that took time in between, and it is not measured",
+      "exactly": true,
+      "events": [
+        { "exercise": "tf", "milliseconds": 8000, "sessionStart": 1 },
+        { "kind": "introduction", "item": "plain", "milliseconds": 5000 },
+        { "exercise": "tf", "milliseconds": 8000, "sessionStart": 1 },
+        { "kind": "reading", "reading": "short", "milliseconds": 5000 },
+        { "exercise": "tf", "milliseconds": 8000, "sessionStart": 1 },
+        { "kind": "activity", "activity": "essay", "milliseconds": 5000 },
+        { "exercise": "tf", "milliseconds": 8000, "sessionStart": 1 },
+        { "kind": "introduction", "item": "plain" },
+        { "exercise": "tf", "milliseconds": 8000, "sessionStart": 1 }
+      ],
+      "expect": { "ask tf": [11, 30] }
+    },
+    {
+      "name": "what takes no time is not in between",
+      "events": [
+        { "exercise": "tf", "milliseconds": 8000, "sessionStart": 1 },
+        { "after": 1000, "kind": "exclusion", "item": "choice", "excluded": true },
+        { "after": 0, "kind": "activity", "activity": "practice" },
+        { "after": 13000, "exercise": "tf", "milliseconds": 8000, "sessionStart": 1 }
+      ],
+      "expect": { "ask tf": [11.142857142857142, 30] }
+    },
+    {
+      "name": "another device in between changes nothing",
+      "events": [
+        { "exercise": "tf", "milliseconds": 8000, "sessionStart": 1 },
+        { "after": 1000, "device": "b", "exercise": "tf", "milliseconds": 8000, "sessionStart": 2 },
+        { "after": 13000, "exercise": "tf", "milliseconds": 8000, "sessionStart": 1 }
+      ],
+      "expect": { "ask tf": [11.142857142857142, 30] }
+    },
+    {
+      "name": "between two sessions there is no correction to measure",
+      "exactly": true,
+      "events": [
+        { "exercise": "tf", "milliseconds": 8000, "sessionStart": 1 },
+        { "after": 14000, "exercise": "tf", "milliseconds": 8000, "sessionStart": 2 },
+        { "after": 14000, "exercise": "tf", "milliseconds": 8000, "sessionStart": 2, "session": "optional-practice" },
+        { "after": 14000, "exercise": "tf", "milliseconds": 8000 },
+        { "after": 14000, "exercise": "tf", "milliseconds": 8000 }
+      ],
+      "expect": { "ask tf": [11, 30] }
+    },
+    {
+      "name": "in a mock exam the corrections come at the end",
+      "exactly": true,
+      "events": [
+        { "exercise": "tf", "milliseconds": 8000, "sessionStart": 1, "session": "mock-exam" },
+        { "after": 14000, "exercise": "tf", "milliseconds": 8000, "sessionStart": 1, "session": "mock-exam" }
+      ],
+      "expect": { "ask tf": [11, 30] }
+    },
+    {
+      "name": "what was left blank in one says nothing, because nobody knows whether it was tried",
+      "exactly": true,
+      "events": [
+        { "exercise": "tf", "result": "incorrect", "blank": true, "milliseconds": 40000, "session": "mock-exam" }
+      ],
+      "expect": { "ask tf": [11, 30] }
+    },
+    {
+      "name": "but what was failed in one does",
+      "events": [{ "exercise": "tf", "result": "incorrect", "milliseconds": 20000, "session": "mock-exam" }],
+      "expect": { "ask tf": [11.380952380952381, 30.929705215419503] }
+    },
+    {
+      "name": "with a clock that goes back the correction is not measured",
+      "exactly": true,
+      "events": [
+        { "exercise": "tf", "milliseconds": 8000, "sessionStart": 1 },
+        { "after": -100000, "exercise": "tf", "milliseconds": 8000, "sessionStart": 1 }
+      ],
+      "expect": { "ask tf": [11, 30] }
+    },
+    {
+      "name": "a correction that was not read at all is measured",
+      "events": [
+        { "exercise": "tf", "milliseconds": 8000, "sessionStart": 1 },
+        { "after": 8000, "exercise": "tf", "milliseconds": 8000, "sessionStart": 1 }
+      ],
+      "expect": { "ask tf": [10.857142857142858, 30] }
+    },
+    {
+      "name": "a minute over a correction counts as three times the median",
+      "events": [
+        { "exercise": "tf", "milliseconds": 8000, "sessionStart": 1 },
+        { "after": 68000, "exercise": "tf", "milliseconds": 8000, "sessionStart": 1 }
+      ],
+      "expect": { "ask tf": [11.285714285714285, 30] }
+    },
+    {
+      "name": "after more than that, it was not only a correction, and it is not measured",
+      "exactly": true,
+      "events": [
+        { "exercise": "tf", "milliseconds": 8000, "sessionStart": 1 },
+        { "after": 68001, "exercise": "tf", "milliseconds": 8000, "sessionStart": 1 }
+      ],
+      "expect": { "ask tf": [11, 30] }
+    },
+    {
+      "name": "one correction more moves it no more than one can: twenty that were not read",
+      "events": [{ "after": 8000, "exercise": "tf", "milliseconds": 8000, "sessionStart": 1, "times": 21 }],
+      "expect": { "ask tf": [9.5, 30] }
+    },
+    {
+      "name": "one correction more moves it no more than one can: twenty-one that were not read",
+      "events": [{ "after": 8000, "exercise": "tf", "milliseconds": 8000, "sessionStart": 1, "times": 22 }],
+      "expect": { "ask tf": [9.463414634146341, 30] }
+    },
+    {
+      "name": "with most corrections not read, it is still the average of what was measured",
+      "events": [
+        { "after": 8000, "exercise": "tf", "milliseconds": 8000, "sessionStart": 1, "times": 111 },
+        { "after": 14000, "exercise": "tf", "milliseconds": 8000, "sessionStart": 1, "times": 90 }
+      ],
+      "expect": { "ask tf": [10.727272727272727, 30] }
+    },
+    {
+      "name": "half an hour of a quick learner counts as three times what is usual",
+      "events": [
+        { "exercise": "tf", "milliseconds": 1600, "times": 99 },
+        { "exercise": "tf", "milliseconds": 1800000 }
+      ],
+      "expect": { "ask tf": [4.866888888888889, 23.566666666666666] }
+    },
+    {
+      "name": "with a slow learner, whose median is over what is usual, the median goes on deciding",
+      "events": [
+        { "kind": "reading", "reading": "long", "milliseconds": 120000, "times": 100 },
+        { "kind": "reading", "reading": "long", "milliseconds": 1800000 }
+      ],
+      "expect": { "read long": 107.10743801652893 }
+    },
+    {
+      "name": "each reading and introduction is compared with its own text, also one of another course",
+      "courses": ["c", "d"],
+      "events": [
+        { "kind": "reading", "reading": "long", "milliseconds": 60000 },
+        { "kind": "reading", "reading": "short", "milliseconds": 5000 },
+        { "course": "d", "kind": "reading", "reading": "short", "milliseconds": 40000 },
+        { "kind": "reading", "reading": "long", "milliseconds": 60000 },
+        { "kind": "introduction", "item": "intro", "milliseconds": 50000 },
+        { "kind": "introduction", "item": "plain", "milliseconds": 5000 },
+        { "kind": "introduction", "item": "intro", "milliseconds": 50000 }
+      ],
+      "expect": { "read long": 33.75, "read short": 5.625, "introduce plain": 5.434782608695652 }
+    },
+    {
+      "name": "no correction is measured after what was not asked for, nor up to an answer without a time",
+      "exactly": true,
+      "events": [
+        { "exercise": "tf", "result": "not-asked", "milliseconds": 8000, "sessionStart": 1 },
+        { "after": 14000, "exercise": "tf", "milliseconds": 8000, "sessionStart": 1 },
+        { "after": 14000, "exercise": "tf", "sessionStart": 1 }
+      ],
+      "expect": { "ask tf": [11, 30] }
+    },
+    {
+      "name": "the correction of an exercise that is gone was read all the same",
+      "events": [
+        { "exercise": "gone", "milliseconds": 8000, "sessionStart": 1 },
+        { "after": 14000, "exercise": "tf", "milliseconds": 8000, "sessionStart": 1 }
+      ],
+      "expect": { "ask tf": [11.142857142857142, 30] }
+    },
+    {
+      "name": "reading texts is measured on its own",
+      "events": [{ "kind": "reading", "reading": "long", "milliseconds": 60000 }],
+      "expect": {
+        "read long": 31.428571428571427, "read short": 5.238095238095238, "introduce plain": 5, "ask tf": [11, 30]
+      }
+    },
+    {
+      "name": "half an hour over a text counts as three times the median",
+      "events": [{ "kind": "reading", "reading": "long", "milliseconds": 1800000 }],
+      "expect": { "read long": 32.857142857142854 }
+    },
+    {
+      "name": "being introduced to items is measured on its own",
+      "events": [{ "kind": "introduction", "item": "plain", "milliseconds": 10000 }],
+      "expect": {
+        "introduce plain": 5.238095238095238, "introduce intro": 26.19047619047619, "read short": 5, "ask tf": [11, 30]
+      }
+    },
+    {
+      "name": "an introduction is compared with its text too",
+      "events": [{ "kind": "introduction", "item": "intro", "milliseconds": 50000 }],
+      "expect": { "introduce plain": 5.238095238095238 }
+    },
+    {
+      "name": "a reading or an item without a time, or that is gone, says nothing",
+      "exactly": true,
+      "events": [
+        { "kind": "reading", "reading": "long" },
+        { "kind": "reading", "reading": "long", "milliseconds": 0 },
+        { "kind": "reading", "reading": "gone", "milliseconds": 100000 },
+        { "kind": "introduction", "item": "plain" },
+        { "kind": "introduction", "item": "plain", "milliseconds": 0 },
+        { "kind": "introduction", "item": "gone", "milliseconds": 100000 }
+      ],
+      "expect": { "read long": 30, "introduce plain": 5 }
+    },
+    {
+      "name": "after a failure an item comes out more times that day",
+      "events": [
+        { "exercise": "tf", "result": "incorrect" },
+        { "exercise": "tf", "repeat": true, "result": "incorrect" },
+        { "exercise": "tf", "repeat": true }
+      ],
+      "expect": { "again": 1.3333333333333335, "review tf 0.5": 27.833333333333336 }
+    },
+    {
+      "name": "it comes out again only if it is repeated, on any device and with any exercise",
+      "events": [
+        { "exercise": "tf", "result": "incorrect" },
+        { "exercise": "gone", "item": "tf", "repeat": true, "result": "incorrect", "device": "b" },
+        { "exercise": "tf", "repeat": true, "result": "not-asked" },
+        { "exercise": "tf", "repeat": true, "result": "incorrect" },
+        { "exercise": "tf" },
+        { "exercise": "tf", "session": "optional-practice", "repeat": true },
+        { "exercise": "tf", "repeat": true }
+      ],
+      "expect": { "again": 1.380952380952381 }
+    },
+    {
+      "name": "what was failed and did not come out again counts too",
+      "events": [{ "exercise": "tf", "result": "incorrect" }],
+      "expect": { "again": 1.2380952380952381 }
+    },
+    {
+      "name": "only the daily session repeats what is failed",
+      "exactly": true,
+      "events": [
+        { "exercise": "tf", "result": "incorrect", "session": "optional-practice" },
+        { "exercise": "tf", "result": "incorrect", "session": "mock-exam" },
+        { "exercise": "tf", "result": "not-asked" },
+        { "exercise": "choice", "result": "incorrect", "repeat": true }
+      ],
+      "expect": { "again": 1.3 }
+    },
+    {
+      "name": "what was practiced before does not begin the day",
+      "events": [
+        { "exercise": "tf", "session": "optional-practice" },
+        { "exercise": "tf", "result": "not-asked" },
+        { "exercise": "tf", "result": "incorrect" }
+      ],
+      "expect": { "again": 1.2380952380952381 }
+    },
+    {
+      "name": "a day that began well says nothing of failures",
+      "exactly": true,
+      "events": [
+        { "exercise": "tf" },
+        { "exercise": "tf", "result": "incorrect" },
+        { "exercise": "tf", "repeat": true }
+      ],
+      "expect": { "again": 1.3 }
+    },
+    {
+      "name": "neither another item nor another day adds to a failure",
+      "events": [
+        { "exercise": "tf", "result": "incorrect" },
+        { "exercise": "choice", "repeat": true },
+        { "after": 86400000, "exercise": "tf", "repeat": true }
+      ],
+      "expect": { "again": 1.2380952380952381 }
+    },
+    {
+      "name": "the same identifier in two courses is two items",
+      "courses": ["c", "d"],
+      "events": [
+        { "exercise": "tf", "result": "incorrect" },
+        { "course": "d", "exercise": "tf", "repeat": true }
+      ],
+      "expect": { "again": 1.2380952380952381 }
+    },
+    {
+      "name": "only the last two hundred failures count",
+      "events": [
+        { "exercise": "tf", "result": "incorrect" },
+        { "exercise": "tf", "repeat": true, "times": 3 },
+        { "after": 86400000, "exercise": "tf", "result": "incorrect", "times": 200 }
+      ],
+      "expect": { "again": 0.11818181818181818 }
+    },
+    {
+      "name": "how many times more is a count, and has no limit",
+      "events": [
+        { "exercise": "tf", "result": "incorrect" },
+        { "exercise": "tf", "result": "incorrect", "repeat": true, "times": 30 }
+      ],
+      "expect": { "again": 2.666666666666667 }
+    },
+    {
+      "name": "the answers of all the courses are measured together",
+      "courses": ["c", "d"],
+      "events": [
+        { "exercise": "tf", "milliseconds": 16000 },
+        { "course": "d", "exercise": "tf", "milliseconds": 16000 }
+      ],
+      "expect": { "ask tf": [12.388429752066115, 30.909090909090907] }
+    },
+    {
+      "name": "two courses with events at the same moment are put in one order",
+      "courses": ["c", "d"],
+      "events": [
+        { "at": 0, "exercise": "tf", "milliseconds": 8000 },
+        { "course": "d", "at": 0, "exercise": "tf", "milliseconds": 24000 },
+        { "exercise": "tf", "milliseconds": 8000, "times": 199 }
+      ],
+      "expect": { "ask tf": [11, 30] }
+    },
+    {
+      "name": "at the same moment, the events of one device go before those of the next",
+      "events": [
+        { "at": 0, "device": "b", "exercise": "tf", "milliseconds": 24000 },
+        { "at": 0, "device": "a", "exercise": "tf", "milliseconds": 8000 },
+        { "exercise": "tf", "milliseconds": 8000, "times": 199 }
+      ],
+      "expect": {
+        "ask tf": [11.079338842975206, 30.090909090909093]
+      }
+    },
+    {
+      "name": "the median is the lower one of the two in the middle",
+      "events": [{ "exercise": "tf", "milliseconds": 80000, "times": 20 }],
+      "expect": { "ask tf": [35, 40] }
+    },
+    {
+      "name": "in the logical order, the order goes before the time",
+      "events": [
+        { "at": 0, "order": 1799971205000, "device": "b", "exercise": "tf", "milliseconds": 24000 },
+        { "at": 1000, "order": 1799971205000, "device": "a", "exercise": "tf", "milliseconds": 8000 },
+        { "exercise": "tf", "milliseconds": 8000, "times": 199 }
+      ],
+      "expect": { "ask tf": [11, 30] }
+    },
+    {
+      "name": "which imports brought a copy does not place it, and between equal events the course does",
+      "courses": ["c", "d"],
+      "events": [
+        { "at": 0, "exercise": "choice", "milliseconds": 24000 },
+        { "course": "d", "at": 0, "exercise": "choice", "milliseconds": 24000, "origin": ["z"] },
+        { "exercise": "tf", "milliseconds": 8000, "times": 199 }
+      ],
+      "expect": { "ask tf": [11.079338842975206, 30.09090909090909] }
+    },
+    {
+      "name": "from a snapshot, without the events, there is no number to give",
+      "snapshot": true,
+      "events": [{ "exercise": "tf", "milliseconds": 16000 }],
+      "expect": {}
+    }
+  ]
+}

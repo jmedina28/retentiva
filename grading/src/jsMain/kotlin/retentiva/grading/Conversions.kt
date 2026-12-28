@@ -8,6 +8,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import retentiva.progress.AnswerResult
 import retentiva.progress.Fact
+import retentiva.textmap.EngineInternal
 
 /* From what an app gives in JavaScript to what the engine uses, and back. */
 
@@ -59,6 +60,10 @@ private fun hintsOf(value: Any?): Int {
 
 /** What Kotlin takes for a missing argument becomes `null`. */
 private fun <T : Any> T?.orNull(): T? = if (this == undefined) null else this
+
+/** For the session, which receives the same. */
+@EngineInternal
+fun givenAttempt(own: AttemptOfAnApp): Attempt = attemptOf(own)
 
 internal fun attemptOf(own: AttemptOfAnApp): Attempt {
     checkFields(

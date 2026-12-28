@@ -162,6 +162,23 @@ enum class WarningKind(
         "",
         isAccident = true,
     ),
+    NAME_FOR_ANOTHER_ACTION(
+        "activities called \"review\" or \"learn\" that do something else",
+        "Every course reviews and learns, and those are the names of what does it when the course does not say so. " +
+            "Whoever reads the history of the learner would take one for the other. Give the activity another name.",
+        "A design choice",
+        "",
+        isAccident = true,
+    ),
+    SECTION_ONLY_OF_ITS_READING(
+        "items without a section whose reading has one",
+        "An item is not in the section of its reading unless it says so. Without it, the rules and the target of " +
+            "that section do not apply to it, a mock exam or an activity of that section does not ask it, and it " +
+            "goes on being reviewed when the learner stops studying the section. Write \"section\" in the item too.",
+        "A design choice",
+        "",
+        isAccident = true,
+    ),
     LOST_TEXT(
         "cells that have only question marks, or an error of the spreadsheet program",
         "The letters were lost when the file was saved, or a formula did not work, and learners would be asked for " +
@@ -252,8 +269,8 @@ private class WarningFinder(private val result: ReadResult) {
 
     fun all(): List<Warning> = listOfNotNull(
         singleExercise(), differentAnswers(), visibleElsewhere(), tellingLength(), longestIsCorrect(), manyGaps(),
-        neverAsked(), neverFirst(), notOnlyANumber(), sameOption(), penaltyAdds(), twoInOne(), sameQuestion(),
-        ambiguousNumber(),
+        sectionOnlyOfItsReading(), neverAsked(), neverFirst(), notOnlyANumber(), sameOption(), penaltyAdds(),
+        nameForAnotherAction(), twoInOne(), sameQuestion(), ambiguousNumber(),
     )
 
     private fun warning(kind: WarningKind, places: List<Place>, outOf: Int): Warning? {
@@ -456,10 +473,35 @@ private class WarningFinder(private val result: ReadResult) {
         return before.isDigit && after?.isLetter() == true || before.isLetter() && after.isDigit
     }
 
+    private fun sectionOnlyOfItsReading(): Warning? {
+        val inSections = TextSet(course.readings.orEmpty().filter { it.section != null }.map { it.id })
+        val considered = course.items.withIndex().filter { (_, item) ->
+            item.retired != true && item.reading?.let { it in inSections } == true
+        }
+        val without = considered.filter { it.value.section == null }
+        return warning(
+            WarningKind.SECTION_ONLY_OF_ITS_READING, without.map { result.place("items", it.index) }, considered.size,
+        )
+    }
+
     private fun penaltyAdds(): Warning? {
         val exams = course.mockExams.orEmpty()
         val adding = exams.withIndex().filter { (_, exam) -> (exam.marks?.wrong ?: 0.0) > 0 }
         return warning(WarningKind.PENALTY_ADDS, adding.map { result.place("mockExams", it.index) }, exams.size)
+    }
+
+    /** Also if it is a phase that changes what it does. */
+    private fun nameForAnotherAction(): Warning? {
+        val plan = course.studyPlan ?: return null
+        val named = plan.activities.orEmpty().withIndex()
+            .map { (n, one) -> Triple(one.id, one.action, result.place("activities", n)) } +
+            plan.phases.orEmpty().withIndex().flatMap { (n, phase) ->
+                phase.overrides.mapNotNull { (id, change) ->
+                    change.action?.let { Triple(id, it, result.place("phases", n) + listOf("overrides", id)) }
+                }
+            }
+        val other = named.filter { (id, action) -> usualActions[id]?.let { it != action } == true }
+        return warning(WarningKind.NAME_FOR_ANOTHER_ACTION, other.map { it.third }, named.size)
     }
 
     private fun twoInOne(): Warning? {

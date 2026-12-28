@@ -57,6 +57,19 @@ class CalendarCasesTest {
         )
     }
 
+    /** What is sampled is what the model was tried on, and nothing that the replay leaves out. */
+    @Test
+    fun theAnswersThatSayHowWellItWasExpectedAreThoseOfTheCases() = runCases("predictions.json") { case ->
+        val syllabus = courseOf(case).syllabus()
+        val events = eventsOf(case["events"])
+        for (inOrder in listOf(events, events.reversed())) {
+            val history = History("s").apply { add("c", inOrder) }
+            val actual = ReviewCalendar(history, "c", syllabus).predictions()
+                .map { "${it.item} ${it.day} ${if (it.isRecalled) "recalled" else "failed"}" }
+            assertEquals(case.getValue("predictions").asList.map { it.asText }, actual)
+        }
+    }
+
     /** Each case says when its items come back, and why. The days were computed apart, with the published formulas. */
     @Test
     fun theItemsComeBackWhenTheCasesSay() = runCases("calendar.json") { case ->

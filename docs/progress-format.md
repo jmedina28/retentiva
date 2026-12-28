@@ -337,7 +337,7 @@ What is not recorded here cannot be recovered, so an answer stores what happened
 | `doubtful` | boolean | No | The learner marked it as doubtful. The default is `false` |
 | `hints` | number | No | How many hints were given, asked for or not. The default is 0 |
 | `lookedAtText` | boolean | No | The learner looked at the text before answering. The default is `false` |
-| `counts` | boolean | No | `false` if it was agreed beforehand that it would not count, as in practice without consequences. The default is `true`. An answer whose result is `not-asked` never counts |
+| `counts` | boolean | No | `false` in two cases: it was agreed beforehand that it would not count, as in practice without consequences, or the learner failed something that [had not been shown yet](plan-and-session.md#kinds-of-session). The default is `true`. An answer whose result is `not-asked` never counts |
 
 **The decision**
 
@@ -472,6 +472,7 @@ that reads the file does not check it.
 | `exercise` | identifier | No | The `external` exercise, if it was one |
 | `day` | day | Yes | The study day |
 | `milliseconds` | milliseconds | No | Time spent |
+| `skipped` | boolean | No | The learner did not want to do it. It is not proposed again on that day, and it is not done: it does not count for the times a week. If it was also done on that day, it is done. The default is `false` |
 
 ```json
 { "kind": "activity", "time": 1800003600000, "device": "d-9b20", "activity": "letter", "exercise": "bakery-letter-1", "day": 20833, "milliseconds": 1260000, "extra": { "words": 180 } }
@@ -618,12 +619,20 @@ back what was reset.
 Of the changes with the same name and the same section, the last one in the logical order holds. A setting of a section
 prevails over one of the section that contains it, and over that of the course. A change sorts after the latest known
 change of the same setting in *any* section of the log, so that `knownTargetChange` can say with one number which ones
-the device knew.
+the device knew. A change of `targetRetention` or of `targetAfterCatchingUp` sorts after the latest known one of both,
+because which came later decides whether there is a target to go back to.
 
 | Setting | Where | Value |
 | --- | --- | --- |
 | `targetRetention` | The log of a course | A decimal, at least 0.5 and below 1. The host app offers from 0.80 to 0.95 |
 | `dailyMinutes` | The log of the whole study, without a `section` | A number of minutes from 0 to 1,440, or an array of seven, from Monday to Sunday. With 0, that day is off |
+| `limitNewMaterial` | The log of the whole study, without a `section` | `true` or `false`: whether [less new material](learning-model.md#new-material) comes in when much is failed. Without it, `true` |
+| `examDate` | The log of a course, without a `section` | A day: that of the exam. Without it, there is none |
+| `studied` | The log of a course | `true` or `false`. With `false`, the course or the section can be read and practiced, and is not in the [plan](plan-and-session.md#what-can-be-asked). Without it, `true` |
+| `leastPriority` | The log of a course, without a `section` | A number from 1 to 3: the lowest [priority](course-format.md#item) that is studied. Without it, 1 |
+| `sectionOrder` | The log of a course, without a `section` | An array of identifiers of sections, in the [order](plan-and-session.md#new-material) in which they are learned. The others go behind, in the order of the course |
+| `planChanges` | The log of a course, without a `section` | An object like the `overrides` of a [phase](course-format.md#study-plan): for each activity that changes, its identifier and the fields that take a new value. A course that has nothing that reviews or nothing to learn has [`review` and `learn`](course-format.md#study-plan) anyway. With `perWeek` set to 0 the activity is not done, except in a `review`, where that 0 has no effect. Without it, the plan is that of the course |
+| `targetAfterCatchingUp` | The log of a course | A decimal like that of `targetRetention`, or `"default"` if it had no value: the target that this section had before it was [lowered to catch up](plan-and-session.md#returning-after-a-break). It moves no date. It stops holding once a change of `targetRetention` of the same section sorts after it. Without it, there is nothing to go back to |
 
 In any other place, a setting is kept and has no effect.
 
@@ -803,7 +812,7 @@ loses or alters them:
 | --- | --- |
 | A field that it does not know, in an event that it knows | It keeps the field, returns it with the event and uses the rest |
 | A kind of event that it does not know | It keeps the event and returns it as it was. It warns that it needs an update, because its dates may differ from those of the other device. With `"skippable": true`, it does not warn |
-| A value that it does not know where the format has a closed list, a setting that it does not know, or a field that it does not know inside the `answer` of an amendment, the `assessment` of an answer or the `range` of a void | The same as with a kind that it does not know. The event is not understood, and its fields are kept as they came |
+| A value that it does not know where the format has a closed list, a setting that it does not know, or a field that it does not know inside the `answer` of an amendment, the `assessment` of an answer, the `range` of a void or an activity of `planChanges` | The same as with a kind that it does not know. The event is not understood, and its fields are kept as they came |
 | An answer or a baseline with a `model` that it does not know | It uses the event and computes with its own model. It warns too |
 | A header with a higher `format` | It does not open the file and does not modify it. The app needs an update |
 

@@ -349,7 +349,7 @@ number of exercises.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `id` | string | Yes | Identifier. The learner's progress is tied to it |
-| `section` | string | No | Section to which it belongs. It sets the rules of the item |
+| `section` | string | No | Section to which it belongs. It sets the rules of the item. That of its `reading` is not taken instead: without this field, the item is in no section |
 | `alsoIn` | array of strings | No | Other sections in which it appears. A word listed under "Home" and "City" is still learned once |
 | `reading` | string | No | Reading from which it comes |
 | `passages` | array of strings | No | Passages of that reading. A [revision](#changes) of any of them affects the item. Without it, or with an empty list, the item comes from the whole reading |
@@ -885,7 +885,8 @@ The defaults suit most courses. Change these rules only to control the scheduler
 }
 ```
 
-Answers in a mock exam count toward memory like any other. See [Session flow](learning-model.md#session-flow).
+Answers in a mock exam count toward memory like any other. How the questions are chosen and how the mark is computed is
+in [Mock exams](plan-and-session.md#mock-exams) of *The plan and the session*.
 
 ## Study plan
 
@@ -903,7 +904,7 @@ A course can suggest what else to do besides reviewing, and how that changes as 
 | `from` | array of strings | No | Sections to which it is limited, with the sections inside them |
 | `count` | number | No | How many exercises |
 | `minutes` | number | No | How long it takes |
-| `perWeek` | number | No | How many times a week |
+| `perWeek` | number | No | How many times a week. Without it, every day. With `0` it is not done, for example until a phase starts it. A `review` cannot have `0` |
 | `fixed` | boolean | No | Its time is reserved even when reviews are overdue |
 
 | Field of a phase | Type | Required | Meaning |
@@ -928,11 +929,21 @@ A course can suggest what else to do besides reviewing, and how that changes as 
 
 - **The course suggests and the learner decides.** Minutes per day, the exam date, days off and any change to the plan
   are settings of the learner. This is why phases count back from the exam and contain no dates.
-- **Fixed activities keep their place,** even with a backlog of reviews. See
-  [Daily session budget](learning-model.md#daily-session-budget).
+- **Fixed activities keep their place,** even with a backlog of reviews. See [Daily session
+  budget](learning-model.md#daily-session-budget).
+- **A plan is not needed.** Without one, everything that is due is reviewed and new material comes from the whole
+  course. With a `learn` activity, it only comes from the sections that the plan names.
+- **There is always something that reviews and something to learn.** A course in which no activity has the action
+  `review` behaves as if it had `{ "id": "review", "action": "review" }`, and one in which none has `learn`, as if it
+  had `{ "id": "learn", "action": "learn" }`. A phase and the learner can change them by that name. If `perWeek` is 0 in
+  `learn`, nothing new comes in, and no `practice` asks anything new either. If the course uses that identifier for
+  something else, its own activity is the one that changes.
+- **When each activity is done, and what each field means for each action,** is in [The activities of the study
+  plan](plan-and-session.md#the-activities-of-the-study-plan). Only one phase holds at a time, the last that has
+  started, and what it changes is what `activities` says.
 - **A description has limits.** "Start with whatever is weakest" depends on the learner's state and cannot be written as
-  data. For such cases the host app can supply a function that receives the day and returns activities. See
-  [Extension points](architecture.md#extension-points).
+  data. For such cases the host app can supply a function that receives the day and returns activities. See [Extension
+  points](architecture.md#extension-points).
 
 ## Evolving a published course
 
@@ -1072,8 +1083,8 @@ opened.
 - A value has the wrong type or is not in its closed list.
 - An identifier, the name of the course, a `prompt`, the `statement` of a `true-false` or the text of an option is empty
   or blank.
-- A number is out of range: `priority` goes from 1 to 3 in an item and from 0 to 3 in a reading, `indent` and
-  `weeksBefore` start at 0, and every other count, number of minutes or number of days starts at 1.
+- A number is out of range: `priority` goes from 1 to 3 in an item and from 0 to 3 in a reading, `indent`,
+  `weeksBefore` and `perWeek` start at 0, and every other count, number of minutes or number of days starts at 1.
 - A version is not a [date](#conventions), or that day does not exist.
 - The exercise type is unknown, or it is not accepted inside a question set.
 - `targetRetention` is below 0.5, or is 1 or more, once it is rounded to six decimals.
@@ -1091,6 +1102,7 @@ opened.
   the same reading, or two questions of the same set. What refers to a repeated identifier is not checked, because it is
   not clear which of them it means.
 - A section, reading, item or activity that is mentioned does not exist.
+- An activity that reviews has `perWeek` set to `0`, on its own or in a phase: what is due would never be reviewed.
 - A section is contained in itself, directly or through other sections, because `parent` forms a cycle.
 - An item points to a passage that is not in its reading, or names a passage and no reading. Retired items are exempt,
   because their text may be gone.
@@ -1177,6 +1189,8 @@ a slip, so some of their places are always listed.
 | A number says something else | An answer of the kind `number` has digits and also a word or the sign of a unit, other than its `unit` | Design choice |
 | Two options differ in a space | A space between a digit and a letter, as in `500 mg` and `500mg` | Design choice |
 | A mistake adds marks | `marks.wrong` of a mock exam is above 0 | Design choice |
+| An item without a section has a reading that has one | The section of the reading is not that of the item. Its rules and its target do not apply to it, a mock exam or an activity of that section does not ask it, and it goes on being reviewed when the learner stops studying the section. Usually a slip, so some places are always listed | Design choice |
+| An activity called `review` or `learn` does something else | Its `action`, or the one that a [phase](#study-plan) gives it, is another one. Those are the names of what the engine adds when the course has nothing that reviews or learns, and whoever reads the history would take one for the other | Design choice |
 | A written answer looks like two | A `short-answer` of the kind `word` or `exact` has an answer such as `walk / stroll`, with a letter on each side | Design choice |
 | The same question has different answers | `short-answer` and `self-assessed` of different items have the same prompt, no `context`, `media` or `speech`, and no answer in common. Those of a `question-set` are not checked | Design choice |
 | A number can be read in two ways | An accepted answer of a `short-answer` of the kind `word` or `number`, or of a gap that is typed and not chosen, has a number such as `1.000`, and [nothing says](grading.md#numbers) which of the two it is. Or only the texts say it, and they read it with decimals that end in zero, as thousands do: `1.000` in `es` with `12.5 %` in a text. Or the `language` reads it as a number with decimals, and the numbers of the texts that cannot be anything else say the opposite. Not where a `grader` rule applies, nor if another accepted answer writes it in a way that is only one of the two. Usually a slip, so some places are always listed | Design choice |

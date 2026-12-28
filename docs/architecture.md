@@ -3,9 +3,9 @@
 This document describes the components of Retentiva, the event log that holds a learner's history, how state is derived
 from it, how data survives failures and moves between devices, and what the host app, the app that embeds the engine,
 provides. This document specifies the engine's behavior. It does not state what is implemented; see the status note in
-the [README](../README.md). Scheduling is covered in [Learning model](learning-model.md), grading in
-[Grading](grading.md), course files in [Course format](course-format.md) and the files that hold a history in [Progress
-format](progress-format.md).
+the [README](../README.md). Scheduling is covered in [Learning model](learning-model.md), what is done on each day in
+[The plan and the session](plan-and-session.md), grading in [Grading](grading.md), course files in [Course
+format](course-format.md) and the files that hold a history in [Progress format](progress-format.md).
 
 Four terms recur. An **item** is the smallest thing that is learned and reviewed. An **event** is a record of something
 that happened, and it never changes. A **study** is one learner's history, over one or more courses. A **study day** is
@@ -19,7 +19,7 @@ readings and passages, are defined in [Course format](course-format.md#overview)
 | Store events, not conclusions | What a learner knows is computed from what happened, so a new rule can be applied to old history |
 | Everything can be undone | Undoing is another event. It erases nothing |
 | The course is separate from the program | Course identifiers are permanent, because progress is attached to them |
-| No hidden inputs | The engine receives the time, a seed and a place to store data. The same inputs give the same session, so a failure can be replayed |
+| No hidden inputs | The engine receives the time and a place to store data, and what is drawn by chance comes from the time at which a session begins. The same inputs give the same session, so a failure can be replayed |
 | Save first, then show | The learner never sees a result that could still be lost |
 | Languages and subjects are plugged in | The core contains no vocabulary, grammar or subject matter |
 | Every rule states its support | Published research or design choice. See [Evidence](evidence.md#how-to-read-this-review) |
@@ -52,9 +52,9 @@ flowchart TB
 | `progress` | Owns the event log, backups and merging |
 | `memory` | Derives how well each item is remembered and when it is due, and keeps the snapshot |
 | `grading` | Decides whether an answer is acceptable, and why. When the course changes, grades the history again |
-| `plan` | Distributes today's minutes |
+| `plan` | Distributes today's minutes, and measures how long things take this learner |
 | `session` | Runs a session step by step. It can be interrupted at any step |
-| `forecast` | Rehearses the coming days with the same planner that runs each day |
+| `forecast` | Rehearses the coming days with the same planner that runs each day. Says whether the predictions were right, and which items resist |
 
 `textmap` is a table by text that the modules share, so that names chosen on purpose do not slow a program down. No
 function that an app uses gives or takes one.
@@ -64,9 +64,10 @@ Repetition](https://github.com/open-spaced-repetition). It sits behind an interf
 recompute every item from the stored events.
 
 Three kinds of package stay outside the core: language plug-ins; the validator, which checks a course before
-publication; and the simulator, which runs synthetic learners through months of study to compare rules. A **language
-plug-in** grades what is specific to a language. It implements the [`Language`](#extension-points) interface, and a
-course names it in the `grader` [rule](course-format.md#rules).
+publication; and the simulator, which runs synthetic learners through months of study to compare rules. What it assumes
+about them is not data: a rule that wins there is not proved, but one that loses is suspicious. A **language plug-in**
+grades what is specific to a language. It implements the [`Language`](#extension-points) interface, and a course names
+it in the `grader` [rule](course-format.md#rules).
 
 ## The event log
 
@@ -138,7 +139,7 @@ answered with the wrong clock are affected.
 | Event | Sorts after |
 | --- | --- |
 | An answer, or another event about one item | The latest known event of that item |
-| A setting | The latest known change of that setting, in any section |
+| A setting | The latest known change of that setting, in any section. For `targetRetention` and `targetAfterCatchingUp`, that of either of them |
 | A reset | The latest known event of the items that it starts over, including their resets |
 | A void | The latest event it voids |
 
@@ -146,6 +147,8 @@ answered with the wrong clock are affected.
   in any section, and the latest reset of its item. [What was undone](progress-format.md#answer) does not count there
   either. After a reset, an answer counts if it sorts after the reset or names it, or names a later one.
 - Voided events are ignored when computing the highest known order.
+- An answer of a mock exam whose corrections come at the end gets its order when it is given, and is recorded when the
+  exam is finished. If something else about the item was recorded meanwhile, it arrives as a [late event](#late-events).
 - A [baseline](progress-format.md#baseline) counts here with the last answer that it reflects, and not with its own
   order.
 - A device never gives the same order twice, not even if the first event has not been saved yet, and never places a new
@@ -310,20 +313,25 @@ The host app also has these obligations:
 - System backups and device transfers exclude the device identifier.
 - Backups are kept outside the app's own data, which uninstalling can delete.
 
-The sketches below are illustrative. They show the shape of the interface, not a published API. In Kotlin:
+A host app talks to the study: what to do on a day, and the session in which it is done. In Kotlin, with the texts that
+the app has saved and what it does to save more:
 
 ```kotlin
-val study = Study.open(courses, storage, clock, languages = mapOf("fr" to French, "en" to English))
-study.start(seed = 42)
-val feedback = study.answer(Response.Text("la mer"), milliseconds = 4_200)
+val study = Study(courses.map { CourseToStudy(it, history, languages = mapOf("fr" to French)) })
+var session = study.start(study.plan(today), moment)
+val reply = session.answer(Attempt(JsonPrimitive("la mer")), milliseconds = 4_200, moment)
+save(reply.events)
+session = study.take(reply)
 ```
 
-In TypeScript, calls that write return a promise that resolves once the event is saved:
+In JavaScript, saving can take its time, and nothing has changed until it ends:
 
-```ts
-const study = await Study.open(courses, storage, clock, { languages: { fr: french, en: english } });
-await study.start({ seed: 42 });
-const feedback = await study.answer({ text: 'la mer' }, { milliseconds: 4_200 });
+```js
+const desk = StudyDesk.of([{ calendar, grader }]);
+let session = desk.start(desk.plan(today), moment);
+const reply = session.answer({ response: 'la mer' }, 4_200, moment);
+for (const { course, lines } of reply.events) await save(course, lines);
+session = desk.take(reply);
 ```
 
 ## Error model

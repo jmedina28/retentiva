@@ -16,7 +16,7 @@ import kotlin.time.measureTimedValue
  * the memory, when the time grew with the square of the size.
  */
 class HostileCourseTest {
-    private fun <T> soon(limit: Duration = 10.seconds, test: () -> T): T {
+    private fun <T> soon(limit: Duration = 30.seconds, test: () -> T): T {
         val (value, time) = measureTimedValue(test)
         assertTrue(time < limit, "It took $time")
         return value

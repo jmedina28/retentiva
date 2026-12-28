@@ -1,9 +1,10 @@
 # Using the library
 
-How an app grades an answer, keeps a learner's history and asks when each item comes back. It covers the `grading`,
-`progress` and `memory` modules, in Kotlin and in JavaScript. [Architecture](architecture.md) says why things are this
-way, [Progress format](progress-format.md) what each event has, [Grading](grading.md) what is right and [Learning
-model](learning-model.md) how the dates are decided.
+How an app says what to study today, runs the session, grades an answer and keeps a learner's history. It covers the
+`plan`, `session`, `forecast`, `grading`, `progress` and `memory` modules, in Kotlin and in JavaScript.
+[Architecture](architecture.md) says why things are this way, [Progress format](progress-format.md) what each event has,
+[Grading](grading.md) what is right, [Learning model](learning-model.md) how the dates are decided and [The plan and the
+session](plan-and-session.md) what is done on each day.
 
 - [Who does what](#who-does-what)
 - [Names](#names)
@@ -21,6 +22,11 @@ model](learning-model.md) how the dates are decided.
 - [Backups](#backups)
 - [Opening sooner](#opening-sooner)
 - [Several courses](#several-courses)
+- [What to do today](#what-to-do-today)
+- [A session](#a-session)
+- [Practice and mock exams](#practice-and-mock-exams)
+- [A forecast](#a-forecast)
+- [Whether the predictions were right, and what resists](#whether-the-predictions-were-right-and-what-resists)
 - [What to tell the learner](#what-to-tell-the-learner)
 
 ## Who does what
@@ -46,6 +52,8 @@ the same.
 | `ReviewCalendar(history, course, syllabus)` | `StudyCalendar.of(history, course, source)` | When each item of a course comes back |
 | `Grader(course, languages)` | `CourseGrader.of(source, { languages })` | What says whether an answer is right |
 | `Attempt(response, hints = 1)` | An object with the fields of an [`answer`](progress-format.md#answer): `{ response, hints: 1 }` | What the learner did |
+| `Study(courses)` | `StudyDesk.of(courses)` | What says what to do on a day and runs the sessions |
+| `ForecastRehearsal(study.planner, day)` | `StudyForecast.of(desk, day)` | What rehearses the days to come |
 | `Verdict`, with a `Reason` | The same, with the name of the reason as a text | What the response is worth, and why |
 | `Event`, with a `Fact` | A line of text. What happened is an object with the fields of the [format](progress-format.md#kinds-of-event), without `time`, `order` and `device` | Something that happened |
 | `readSavedLines(text)` | The same | Events that were saved one in each line |
@@ -71,8 +79,8 @@ import {
   appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync,
 } from 'node:fs';
 import {
-  CourseGrader, CourseSource, ProgressSource, StudyCalendar, StudyHistory, backupsToKeep, countMissing,
-  needsWholeHistory, openSnapshot, readSavedLines, studyDay, writeSnapshot,
+  CourseGrader, CourseSource, ProgressSource, StudyCalendar, StudyDesk, StudyForecast, StudyHistory, backupsToKeep,
+  calibrationOf, countMissing, keepsFailing, needsWholeHistory, openSnapshot, readSavedLines, studyDay, writeSnapshot,
 } from './retentiva.mjs';
 
 function readTheCourse() {
@@ -429,11 +437,34 @@ The target retention is of a course, or of one of its sections. The minutes of e
 
 ```js
 save(name, [calendar.eventFor({ kind: 'setting', name: 'targetRetention', value: 0.9 }, now())]);
-save(null, [history.eventFor({ kind: 'setting', name: 'dailyMinutes', value: [30, 30, 30, 30, 30, 60, 0] }, now())]);
+save(null, [history.eventFor({ kind: 'setting', name: 'dailyMinutes', value: [30, 30, 30, 30, 30, 60, 10] }, now())]);
+
+// The study day of a date of the calendar, and the date of a study day, to show it.
+const dayOf = (year, month, day) => Date.UTC(year, month - 1, day) / 86400000;
+// In UTC: west of Greenwich, the local time would show the day before.
+const dateOf = (day) => new Date(day * 86400000).toLocaleDateString('en-US', { timeZone: 'UTC', dateStyle: 'long' });
+console.log(dateOf(dayOf(2027, 6, 15)));
 ```
 
 `update` gives how many dates are now another one. To go back to the default of a setting, leave `value` out: set to
-`undefined`, it is an error.
+`undefined`, it is an error. [Progress format](progress-format.md#setting) has the list of the settings.
+
+- **`examDate` is the study day of the exam,** a [setting](progress-format.md#setting) in the log of the course. Make
+  its `value` with `dayOf`, and not with `studyDay`, which is for something that has happened: at 0:00, which is what a
+  calendar gives, and with a day that ends at 4, it gives the day before. In Kotlin, `LocalDate.toEpochDay()` gives the
+  same day as `dayOf`.
+- **`planChanges` takes the place of the one before, whole.** To change another activity, read the one in force and add
+  to it.
+- **The names inside `planChanges` and `sectionOrder` are not checked.** With one that the course does not have, the
+  setting is saved and that name does nothing. Look them up in the course: its sections, the activities of its study
+  plan, and [`review` and `learn`](course-format.md#study-plan), which it can have without naming them.
+- **The library gives some of the values in force.** `calendar.targetRetentionOf(section)` is the target of a section,
+  or of the course with `null`. The minutes of a day are in `millisecondsOfTheDay` of its
+  [plan](#what-to-do-today), if it is asked without minutes.
+- **For the others, read the log.** Of the `setting` events in `history.lines(log)` with that `name` and `section`, the
+  last one in [the logical order](progress-format.md#the-logical-order) holds, and this needs the whole history. The
+  lines also have what was undone, so first leave out what a [`void`](progress-format.md#void) covers, unless it was
+  voided too: a `void` of an import is in the log of the whole study.
 
 ## Another device
 
@@ -482,8 +513,9 @@ function share() {
   for (const log of [null, ...history.courses]) {
     for (const month of history.months(log)) {
       let path = `shared/d-41c8/${log === null ? 'study' : Buffer.from(log).toString('hex')}-${month}.jsonl`;
-      // One that cannot be read whole is not written over.
-      while (existsSync(path) && !read(path).isWhole) path = path.replace('.jsonl', '-2.jsonl');
+      // One that cannot be read whole, or that is of another study, is not written over.
+      const isOurs = (found) => found.isWhole && history.contentsOf(found).isOfThisStudy;
+      while (existsSync(path) && !isOurs(read(path))) path = path.replace('.jsonl', '-2.jsonl');
       const text = history.writeLog(log, month, 'd-41c8', Date.now());
       if (!existsSync(path) || countMissing(ProgressSource.fromFile(text), read(path)) !== 0) writeFileSync(path, text);
     }
@@ -618,8 +650,9 @@ From a snapshot, the app can record answers, introductions, readings, settings a
 something at the end. These need the whole history, and the library says so before anything is saved:
 
 - **What changes the past:** undoing, correcting, starting over, withdrawing an exercise or adding a file.
-- **What looks at every event:** writing a backup, `contentsOf`, `missingFrom`, `historyOf`, `isBackupOverdue`, `months`,
-  `writeLog`, `regrade` and `appeals`.
+- **What looks at every event:** writing a backup, `contentsOf`, `missingFrom`, `historyOf`, `isBackupOverdue`,
+  `months`, `writeLog`, `regrade`, `appeals`, `history.lines`, `calibrationOf`, `keepsFailing`, the forecast and, of a
+  desk, the plan, `open`, practices, exams and `offerToLower`.
 
 A snapshot needs all the calendars of its history, up to date.
 
@@ -651,12 +684,360 @@ const both = writeSnapshot(calendars, JSON.stringify(seen));
 openSnapshot(both, study, [{ name, course }, { name: 'us-states', course: second }]);
 ```
 
+## What to do today
+
+A desk joins the calendar and the grader of every course, and knows what to do on a day:
+
+```js
+const desk = StudyDesk.of([...desks.values()]);
+const moment = () => ({ ...now(), day: today() });
+
+const plan = desk.plan(today());
+for (const { kind, part, items } of plan.entries) console.log(part, kind, items.join(' '));
+console.log(plan.waiting.reviews, plan.waiting.whyNew);
+```
+
+- **The plan is made again each time,** from what the learner has done until then. What was already studied today is
+  taken away from its minutes. It is not saved.
+- **`entries` has everything in order,** each with the `course` that it comes from, its `part` of the day, how long it
+  is expected to take and, if some activity of the study plan asks for it, which one.
+- **`waiting` says what does not go in,** and why. [What waits](plan-and-session.md#what-waits) explains each reason.
+- **To study for some more minutes,** or for less, say how many from now on: `desk.plan(today(), 10)`.
+- **It needs the whole history,** because it measures how long things take. That is so for the desk as a whole: the
+  plan, sessions, practices and exams.
+- **Everything that is recorded has to reach the desk.** What a session gives does with `take`. For the rest, use
+  `desk.add(course, lines)` once it is saved, or `desk.update(change)` if it is already in the history. The desk tells
+  the calendars, so do not tell them again.
+- **The numbers of the planner** can be others: `StudyDesk.of(courses, { numbers: { minutes: 30 } })`. They have to be
+  the same on all the devices of the learner. So does `activities`, a function that changes the
+  [activities](plan-and-session.md#the-activities-of-the-study-plan) of a course on a day.
+
+The app has to put words to the names that a plan gives, which are the `part` of each entry and the two reasons of
+`waiting`:
+
+| Field | Name | What it means |
+| --- | --- | --- |
+| `part` | `FIXED` | An activity that has its time, whatever else there is |
+| `part` | `ROOM` | Something new that takes long, for which room was made |
+| `part` | `REVIEWS` | A review |
+| `part` | `ACTIVITIES` | An activity that is not fixed |
+| `part` | `NEW` | New material |
+| `part` | `LEFTOVER` | What is remembered worst, asked with the time that is left |
+| `waiting.whyReviews` | `NO_TIME` | There is no time left today |
+| `waiting.whyReviews` | `DO_NOT_FIT` | They do not fit in what is left |
+| `waiting.whyReviews` | `ROOM_FOR_SOMETHING_LONG` | Room was made for something new that takes long |
+| `waiting.whyNew` | `NO_TIME` | There is no time left today |
+| `waiting.whyNew` | `REVIEWS_WAIT` | Some review waits |
+| `waiting.whyNew` | `TOO_MANY_FAILURES` | The learner is failing more than the target allows |
+| `waiting.whyNew` | `TOO_LONG` | The next thing to learn is long and waits |
+| `waiting.whyNew` | `NOT_ITS_TURN` | It is not the turn of any activity that has it, or that activity admits no more today |
+
+- **The plan says how much time there is.** `millisecondsOfTheDay` is that of the whole day, `millisecondsStudied` what
+  was already studied and `millisecondsLeft` what is left. See [The time of
+  today](plan-and-session.md#the-time-of-today).
+- **A reason can be `null`:** `whyReviews` if no review waits, and `whyNew` if something new goes in or there is nothing
+  to say. [What waits](plan-and-session.md#what-waits) says more.
+
+After a break, the engine can offer a lower target until the learner catches up, and later to go back. Here there is
+nothing to offer:
+
+```js
+function record(changes) {
+  for (const { course: id, fact } of changes) {
+    const event = desks.get(id).calendar.eventFor(fact, now());
+    write(id, [event]);
+    desk.add(id, [event]);
+  }
+}
+
+// Ask the learner before recording either of them.
+const offer = desk.offerToLower(today());
+if (offer) record(offer.changes);
+const back = desk.offerToRestore(today());
+record(back);
+console.log(offer, back.length);
+```
+
+- **`offerToLower(day)` gives `null` or an offer:** the `target`, how many reviews are due now in `reviewsNow`, how many
+  would be with that target in `reviewsThen`, and the `changes`. [Returning after a
+  break](plan-and-session.md#returning-after-a-break) says when there is one.
+- **`offerToRestore(day)` gives a list of changes,** which is empty if there is nothing to go back to.
+- **If the learner accepts, record each change in its order,** in the log of its `course`, with its `fact`.
+
+## A session
+
+A session gives one thing at a time in `step`. Each thing that the learner does gives a reply. Save its events, give the
+reply to `take`, which returns the session with the next step, and save the text of the session. Save it also as soon as
+the session starts:
+
+```js
+// The text is kept apart from the history.
+function keep(session, file = 'session.txt') {
+  writeFileSync(`${file}.new`, session.write());
+  renameSync(`${file}.new`, file);
+  return session;
+}
+
+function saveReply(reply, file = 'session.txt') {
+  for (const { course: id, lines } of reply.events) write(id, lines);
+  return keep(desk.take(reply), file);
+}
+
+let session = keep(desk.start(plan, moment()));
+// The course and the line of the last answer.
+let last;
+function goThrough() {
+  while (session.step !== null) {
+    const { kind, item, exercise, reading } = session.step;
+    if (kind === 'question') {
+      const text = exercise.type === 'short-answer' ? exercise.answers[0] : 'nothing';
+      const attempt = exercise.type === 'short-answer' ? { response: text } : { blank: true };
+      const reply = session.answer(attempt, 4200, moment());
+      console.log(exercise.id, reply.grading.result);
+      [last] = reply.events;
+      session = saveReply(reply);
+    } else {
+      console.log(kind, reading?.id ?? item?.id);
+      session = saveReply(session.shown(9000, moment()));
+    }
+  }
+}
+goThrough();
+console.log(session.summary.asked, session.summary.failed.length, session.isTimeOver);
+```
+
+| `kind` of the step | What the app shows | What the learner does |
+| --- | --- | --- |
+| `question` | `exercise`, with its options in the order of `shown` | `answer(attempt, milliseconds, moment)`, with the same attempt as [`grade`](#grading-an-answer) |
+| `read` | The `passages` of `reading` that are read now. A question can come in the middle, and then `isLast` is `false` | `shown(milliseconds, moment)` |
+| `introduce` | The introduction of `item` | `shown` |
+| `activity` | What the plan calls `activity`, for `minutes`, and `exercise` if it has one | `shown` when it is done, or `skip(moment)` |
+| `compare` | `item` and `other`, side by side | `shown`, or `skip(moment)` |
+
+- **The reply of an answer has its `grading`,** as in [Grading an answer](#grading-an-answer). Show it once its events
+  are saved. `isToBeWrittenAgain` says that it is worth writing the answer again from memory, and `canReadAgain`, that
+  there is a reading or an introduction to offer.
+- **`milliseconds` is what the learner has taken,** without the time with the app closed. The session adds up the rest.
+- **A step says more.** `course` is the course that it comes from. In a question, `isRepeat` is that it was failed in
+  this session and is asked again, `isTry` that the learner tries before reading, and `isLeftover` that it was not due
+  or new and fills the time. In a `read`, `isFirst` is that the reading starts here. In an `activity`, `minutes` is how
+  long it takes.
+- **If `canTryFirst` is `true`,** the learner can ask to be asked before reading: `tryFirst()` gives a reply like any
+  other.
+- **`skip(moment)` asks for the moment** and, for an activity, gives an event to save, like any other reply: `skipped`
+  in [`activity`](progress-format.md#activity). It does not come back that day. An app that reads the `activity` events,
+  for a list or a count, has to look at `skipped`.
+- **The open session is not filled with the reviews that wait.** To use the minutes of a skipped activity for them, make
+  another plan and start another session.
+- **In a `generated` exercise,** make the question from `seed`, so that it is the same if the app is closed. Give what
+  the generator made in the attempt, and what it was made from as the last argument of `answer`.
+- **The text is saved after each step.** If several are missing, no answer is lost, because they are in the history, but
+  something can be asked before its time.
+
+The time may be over before everything is done. Here the learner goes on:
+
+```js
+if (session.isTimeOver) {
+  session = saveReply(session.goOn());
+  goThrough();
+}
+const more = desk.plan(today());
+console.log(more.isEmpty, more.waiting.reviews);
+```
+
+- **`step` is `null` in two cases.** With `isTimeOver`, the time is over, and `goOn()` gives a reply that goes on
+  without a limit. Without it, nothing more comes from this session.
+- **Before saying that the day is done, make another plan.** There can be reviews that did not fit and time for them, if
+  the learner was quicker than expected, and it can already be another day. The plan is also empty with no time left:
+  look at `waiting.reviews`.
+- **`summary` only speaks of this session.** `asked` is how many items were asked; `right`, how many of them were right
+  the first time, or nearly; `failed`, those that were not, as pairs of course and item; `milliseconds`, how long it has
+  taken; and `reviewsLeft` and `newLeft`, how many reviews of the plan and new items are left in it. A failed try before
+  reading only counts in `asked`.
+
+A session goes on from its text with `open`, after closing the app or after taking something back. What it gives is a
+reply too, because something may be left to save. It is `null` if the text cannot be used, because it is damaged or of
+another day, and also if nothing is left to do or to save: make then another plan.
+
+`reopen` does all this. Here the last answer of the session above is undone, and the item is asked again:
+
+```js
+function reopen() {
+  const reply = desk.open(readFileSync('session.txt', 'utf8'), moment());
+  return reply === null ? keep(desk.start(desk.plan(today()), moment())) : saveReply(reply);
+}
+
+const { course: itsCourse, lines: [given] } = last;
+const takenBack = desks.get(itsCourse).calendar.eventFor({ kind: 'void', event: given }, now());
+write(itsCourse, [takenBack]);
+desk.add(itsCourse, [takenBack]);
+session = reopen();
+console.log(session.step?.item?.id === JSON.parse(given).item);
+goThrough();
+```
+
+- **After undoing or amending an answer, or setting an item aside, with a session open, open it again from its text,**
+  as `reopen` does. Until then, the session does not take in what was undone or amended, and what was set aside stays on
+  the screen. [Stopping and going on](plan-and-session.md#stopping-and-going-on) says what opening does.
+- **A change of a setting does not reach a session that has begun,** such as one of `studied` or `leastPriority`: make
+  another plan.
+
+After closing the app:
+
+```js
+session = reopen();
+console.log(session.step);
+```
+
+If something arrives from another device in the meantime, take it in and open the text again: what was answered there
+leaves the session.
+
+## Practice and mock exams
+
+The learner can practice any items, and says before starting whether it counts. It is a session like the one of the day:
+
+```js
+const practice = keep(desk.practice(name, desk.itemsWithin(name, null), 10, moment(), false), 'practice.txt');
+console.log(practice.step.kind);
+```
+
+- **The last argument of `desk.practice` is `counts`.** With `false`, no answer counts. Left out, they do.
+- **A practice does not expire with the day.** It is opened in the same way, with `desk.open` and its text, also another
+  day. With `null`, there is nothing to start.
+- **Its text goes in another file.** In the same one, it would take the place of the session of the day.
+  `saveReply(reply, 'practice.txt')` goes on with it.
+
+A mock exam of the course is another thing. `desk.exam(course, exam, moment)` gives its `questions`, and
+`answer(place, attempt, milliseconds, moment)` answers one of them. If its corrections come at the end, which is what
+happens if the exam does not say, the learner can go back and change any answer until then. With `immediate`, each one
+is graded at once and cannot be changed. The course of these examples has no exam, so here is one with two:
+
+```js
+const json = JSON.parse(course.write());
+const article = { name: 'Article I', from: [{ section: 'a1', count: 4 }], minutes: 10 };
+const examCourse = CourseSource.fromFile(JSON.stringify({
+  ...json,
+  id: 'us-exams',
+  sections: [{ id: 'a1', name: 'Article I' }],
+  items: json.items.map((item) => ({ ...item, section: 'a1' })),
+  mockExams: [{ ...article, id: 'at-end' }, { ...article, id: 'immediate', feedback: 'immediate' }],
+}));
+// An app has one desk for all its courses. This one is apart, for the example.
+const examDesk = StudyDesk.of([
+  { calendar: StudyCalendar.of(history, 'us-exams', examCourse), grader: CourseGrader.of(examCourse) },
+]);
+
+// A file for each exam: starting one does not write over another that was left.
+function keepExam(id, exam) {
+  writeFileSync(`exam-${id}.new`, exam.write());
+  renameSync(`exam-${id}.new`, `exam-${id}.txt`);
+  return exam;
+}
+
+// For what `answer` gives and for what `finish` gives.
+function takeExamReply(id, reply) {
+  for (const { course: log, lines } of reply.events) {
+    write(log, lines);
+    examDesk.add(log, lines);
+  }
+  return keepExam(id, reply.session);
+}
+
+for (const id of ['at-end', 'immediate']) {
+  let exam = keepExam(id, examDesk.exam('us-exams', id, moment()));
+  const place = exam.questions.findIndex((question) => question.exercise.id === 'a1.s2.age-1');
+  // The learner looks at another question, and leaves it for later.
+  exam = keepExam(id, exam.spend((place + 1) % exam.questions.length, 8000));
+  const reply = exam.answer(place, { response: '25' }, 4200, moment());
+  exam = takeExamReply(id, reply);
+  // How it was graded. With the corrections at the end, there is nothing here yet.
+  console.log(reply.gradings[0]?.result);
+
+  // The app is closed. Later, the exam goes on from its text, and is finished.
+  exam = examDesk.openExam(readFileSync(`exam-${id}.txt`, 'utf8'));
+  console.log(exam.responseTo(place), history.lines('us-exams').length, exam.millisecondsLeft);
+  exam = takeExamReply(id, exam.finish(moment()));
+  const { marks, most, right, blank } = exam.mark;
+  console.log(id, `${marks} of ${most}`, right, blank, history.lines('us-exams').length);
+  console.log(examDesk.openExam(exam.write()));
+}
+```
+
+- **Save what each reply gives, of `answer` and of `finish`:** first its `events`, with `write` and `desk.add`, and then
+  the text of its `session`, in a file of its own. With `immediate`, the events come from `answer`, and `finish` does
+  not repeat them. With `at-end`, `answer` gives none, and `finish` gives all of them. `gradings` goes with those
+  events, one by one, and not with `questions`.
+- **Each exam needs its own file.** Until `finish`, the answers of an exam with its corrections at the end are only in
+  its text, and another exam written over it loses them all. Before starting again one that was left, ask the learner
+  whether to go on with it. With several courses, name the file after the course too: two of them can have exams with
+  the same `id`. An `id` can be any text: in the name, write it in hexadecimal, as `pathOf` does with that of a course.
+- **`spend(place, milliseconds)` is the time of looking at a question without answering it.** In a list of several
+  questions, give it to the last one that was looked at. It gives the exam, and its text is saved too.
+- **The exam does not end on its own.** Show `millisecondsLeft` and, with 0, call `finish`. It is `null` if there is no
+  limit. It only goes down with what `answer` and `spend` are told, so the app counts what passes in between.
+- **The exam says how it is.** `questions` are steps like those of a session, `isAnswered` says which have an answer,
+  `responseTo(place)` gives it and `isOver` whether all has been graded.
+- **`mark` is `null` until the exam is over.** It has `marks`, `most`, `passMark`, `isPassed`, `right`, `wrong` and
+  `blank`. Without a `passMark`, that one and `isPassed` are `null`.
+- **An exam can be left and finished another day.** Each answer is recorded with the day on which it was given, so do
+  not suppose that they are of today.
+- **The mark is not recorded.** Show it when the exam ends, or keep it: `openExam` gives `null` if it was finished, and
+  also if the text cannot be used.
+
+## A forecast
+
+A forecast rehearses the days to come, with the same plan of every day. It takes a while, and there is only one thread
+for everything in a page, so it is done in pieces:
+
+```js
+const forecast = StudyForecast.of(desk, today(), { rehearsals: 10, days: 60 });
+while (!forecast.advance(20)) await new Promise((next) => setTimeout(next));
+const { finished, reviews, courses } = forecast.result();
+console.log(finished, `${reviews.low} to ${reviews.high} reviews`, courses.length);
+```
+
+- **Everything is a range:** `low`, `middle` and `high`. Eight of each ten times, what happens is inside. It is `null`
+  if it is not reached in the `days` that are rehearsed, which are five years if nothing is said.
+- **`finished`** is the study day on which nothing new is left, and `caughtUp` the one on which no review waits.
+  `courses` has `finished` for each one. A study day is a number, days since 1970, as in the rest: show it with
+  `dateOf`, from [Settings](#settings).
+- **`finished` is today, and not `null`, if nothing new is left.** Look at that before writing "you will finish today".
+- **Each course also has `exam`, `recalled`, `seen` and `items`:** the day of its exam, if there is one ahead; how many
+  items will be recalled and seen on it, both `null` without an exam; and how many items are studied.
+- **`reviews`** are those of the next 30 days, or of `days` if they are fewer.
+- **`until` is the last study day that was rehearsed.**
+- **To see what would change,** give `minutes`, seven numbers from Monday to Sunday, `target` or `shareOfDays`, which is
+  the part of the days that have minutes on which the learner studies.
+- **`shareOfDays` of the result is what the learner has done until now.** It is `null` in the first two weeks: every day
+  is then counted, unless `shareOfDays` was given, and it is better to say so.
+- **With 20 rehearsals, which is what it does if nothing is said,** the ends of a range move a little from one day to
+  the next. Show whole weeks rather than days when it is far away.
+
+## Whether the predictions were right, and what resists
+
+Both look at the whole history, so they are not for every screen:
+
+```js
+const { answers, expected, recalled } = calibrationOf([calendar]);
+const [said, done] = [expected, recalled].map((part) => Math.round(part * 100));
+if (answers >= 50) console.log(`Of the items expected at ${said}%, you recalled ${done}%`);
+for (const { item, failures } of keepsFailing(calendar)) console.log(`${item} was failed ${failures} times`);
+```
+
+- **`calibrationOf` takes the calendars of all the courses,** because the learner is the same. `bands` has the same by
+  how likely it was to recall each thing. `withoutFactor` and `ownRate` compare the engine with two simpler ways of
+  predicting. If the `outcome` of one is `CLEARLY_WORSE`, something is wrong with the engine for this learner, and it is
+  worth reporting. If it is `TOO_FEW`, there are not enough answers to know.
+- **`keepsFailing` gives the items of a course that are failed more than luck explains,** and hardly ever any. Offer to
+  change the question, to split the item or to set it aside. See [Items that keep
+  failing](learning-model.md#items-that-keep-failing).
+
 ## What to tell the learner
 
 | When | How to know it |
 | --- | --- |
-| The clock does not fit the history | `clockProblem(now)`, before recording anything. It gives `BEFORE_THE_LAST_EVENT` if something was recorded more than five minutes later than now, or `LONG_AFTER_THE_LAST_EVENT` after two months without anything |
-| Backups are not being made | `isBackupOverdue(lastBackup, now)`: something that was recorded a week ago or more is in none. It looks at the time of each event, so what arrives late from another device is not noticed. That device has it too |
+| The clock does not fit the history | `clockProblem(Date.now())`, before recording anything. It gives `BEFORE_THE_LAST_EVENT` if something was recorded more than five minutes later than now, or `LONG_AFTER_THE_LAST_EVENT` after two months without anything |
+| Backups are not being made | `isBackupOverdue(lastBackup, Date.now())`, where `lastBackup` is also a time in milliseconds, or `null` if there is none. It is `true` if something that was recorded a week ago or more is in no backup. It looks at the time of each event, so what arrives late from another device is not noticed. That device has it too |
 | A backup lacks something, or cannot be read | `countMissing(earlier, later)` |
 | The program is old | `needsUpdate` of a calendar: there is something that this version does not know, and some date may be wrong |
 | A file is of a newer version | `needsUpdate` of `contentsOf(file)`. If its format is newer, nothing of it can be read until the program is updated |

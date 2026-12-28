@@ -66,7 +66,7 @@ class RandomEventsTest {
     private fun fact(): Fact = when (random.nextInt(18)) {
         0 -> Fact.Introduction(identifier(), day(), maybe(::identifier), maybe(::amount), maybe(::order))
         1 -> Fact.Reading(identifier(), day(), maybe(::identifier), maybe(::amount), maybe(::order))
-        2 -> Fact.Activity(identifier(), day(), maybe(::identifier), maybe(::amount))
+        2 -> Fact.Activity(identifier(), day(), maybe(::identifier), maybe(::amount), random.nextBoolean())
         3 -> Fact.Amendment(
             identifier(),
             AnswerReference(time(), order(), maybe(::identifier)),
@@ -92,7 +92,7 @@ class RandomEventsTest {
         7 -> Fact.Exclusion(identifier(), random.nextBoolean(), maybe(::order))
         8 -> Fact.Advance(identifier(), day(), maybe(::text), maybe(::identifier), maybe(::order))
         9 -> Fact.Setting.targetRetention(maybe(::retention), maybe(::identifier)).copy(knownChange = maybe(::order))
-        10 -> Fact.Setting.dailyMinutes(List(7) { random.nextInt(0..1440) })
+        10 -> planSetting()
         11 -> Fact.Setting("app." + text(), maybe(::json), maybe(::identifier))
         12 -> Fact.Import(
             identifier(),
@@ -117,6 +117,26 @@ class RandomEventsTest {
         16 -> Fact.Unknown("new-${identifier()}", newFields())
         else -> answer()
     }
+
+    private fun planSetting(): Fact.Setting = when (random.nextInt(8)) {
+        0 -> Fact.Setting.dailyMinutes(List(7) { random.nextInt(0..1440) })
+        1 -> Fact.Setting.examDate(maybe(::day))
+        2 -> Fact.Setting.studied(maybe { random.nextBoolean() }, maybe(::identifier))
+        3 -> Fact.Setting.leastPriority(maybe { random.nextInt(1..3) })
+        4 -> Fact.Setting.sectionOrder(maybe { list(0..4, ::identifier) })
+        5 -> Fact.Setting.limitNewMaterial(maybe { random.nextBoolean() })
+        6 -> Fact.Setting.targetAfterCatchingUp(maybe { EarlierTarget(maybe(::retention)) }, maybe(::identifier))
+        else -> Fact.Setting.planChanges(maybe { list(0..3) { identifier() to change() }.toMap() })
+    }
+
+    private fun change() = ActivityChange(
+        maybe { listOf("review", "learn", "practice", "external").random(random) },
+        maybe { list(0..3, ::identifier) },
+        maybe { random.nextInt(1..9) },
+        maybe { random.nextInt(1..90) },
+        maybe { random.nextInt(0..7) },
+        maybe { random.nextBoolean() },
+    )
 
     private fun newFields() = JsonObject(list(0..3) { "new " + text() to json() }.toMap())
 
@@ -209,7 +229,7 @@ class RandomEventsTest {
         val reading = readProgress(text)
         assertEquals(emptyList(), reading.problems)
         assertEquals(logs, reading.logs.map { EventLog(it.header!!, it.events) })
-        assertEquals("6f5ac71a", Checksum().apply { addLine(text) }.toString())
+        assertEquals("bb70ada4", Checksum().apply { addLine(text) }.toString())
     }
 
     /** Lines with something changed at random are read or reported, and those that are read can be written. */

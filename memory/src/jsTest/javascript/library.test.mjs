@@ -260,6 +260,26 @@ test('backups and the clock', () => {
   assert.equal(history.clockProblem(100 * DAY), null);
   assert.equal(history.clockProblem(99 * DAY), 'BEFORE_THE_LAST_EVENT');
   assert.equal(history.clockProblem(200 * DAY), 'LONG_AFTER_THE_LAST_EVENT');
+
+  // What is not a number would be taken as another time.
+  const says = { message: 'The time must be a number' };
+  for (const wrong of [{ time: 100 * DAY }, new Date(100 * DAY), '100', NaN, undefined]) {
+    assert.throws(() => history.clockProblem(wrong), says);
+    assert.throws(() => history.isBackupOverdue(null, wrong), says);
+    assert.throws(() => studyDay(wrong), says);
+    assert.throws(() => backupsToKeep([{ name: 'a.gz', time: wrong, day: 1 }], 29), says);
+    // The last backup and the time of a file can be left out.
+    if (wrong === undefined) continue;
+    assert.throws(() => history.isBackupOverdue(wrong, 107 * DAY), says);
+    assert.throws(() => history.write('y', wrong), says);
+    assert.throws(() => history.writeLog('c', undefined, 'y', wrong), says);
+  }
+  assert.equal(history.isBackupOverdue(undefined, 107 * DAY), true);
+  assert.equal(studyDay(100 * DAY + DAY / 2), 100);
+  const timeIn = (text) => ProgressSource.fromFile(text).logs().at(-1).time;
+  for (const write of [(...rest) => history.write(...rest), (...rest) => history.writeLog('c', undefined, ...rest)]) {
+    assert.deepEqual([timeIn(write()), timeIn(write('y', null)), timeIn(write('y', 5))], [null, null, 5]);
+  }
 });
 
 test('what is not text is an error, and not something that is lost in silence', () => {
@@ -407,8 +427,8 @@ test('the example of the README works', () => run(examplesOf('README.md')[1], (s
 test('the examples of how to use the library work, one after another', () => {
   run(examplesOf('docs/using-the-library.md').join('\n'), (start, folder) => {
     const [
-      graded, less, least, same, state, due, history, appealed, again, plugIns, changed, study, contents, backup,
-      snapshot,
+      graded, less, least, same, state, due, history, appealed, again, plugIns, examDate, changed, study, contents,
+      backup, snapshot, ...session
     ] = start().split('\n');
     assert.equal(graded, 'incorrect DIFFERENT 25');
     assert.deepEqual([less, least, same], ['EXTRA at undefined', 'EXTRA least undefined', 'SAME 25 25']);
@@ -419,11 +439,35 @@ test('the examples of how to use the library work, one after another', () => {
     assert.equal(state, 'true recognize 1 false true');
     assert.match(due, /a1\.s2\.age/);
     assert.match(history, /answer CHANGED/);
+    assert.equal(examDate, 'June 15, 2027');
     assert.equal(changed, '0 dates have changed');
     assert.match(contents, /^false \[/);
     assert.match(backup, /^0 \[ 'backup.jsonl' \]/);
     assert.deepEqual(readdirSync(folder).filter((name) => name.startsWith('backup')), ['backup.jsonl']);
     assert.equal(snapshot, 'false 0');
+    // The plan and its session. How far it goes depends on the minutes of the day on which this runs.
+    const [planned, waiting] = [session.findIndex((line) => !line.startsWith('NEW ')), '0 null'];
+    assert.equal(session[planned], waiting);
+    assert.equal(session[0], 'NEW unit a1.s1.houses a1.s1.vesting a1.s1.text');
+    // There is nothing to offer after a break.
+    assert.deepEqual(session.slice(planned + 1, planned + 3), ['null 0', 'read a1.s1']);
+    assert.ok(session.includes('a1.s1.vesting-1 incorrect'));
+    assert.ok(session.some((line) => /^\d+ \d+ (true|false)$/.test(line)));
+    // Nothing is left to do, and then what was undone is asked again.
+    const done = session.indexOf('true 0');
+    assert.ok(done > 0);
+    assert.equal(session[done + 1], 'true');
+    // After closing the app, a practice and the two exams: nothing is recorded twice when one is opened again.
+    assert.deepEqual(session.slice(-12, -2), [
+      'null', 'question',
+      'undefined', '25 0 587800', 'at-end 1 of 4 1 3 4', 'null',
+      'correct', '25 5 587800', 'immediate 1 of 4 1 3 8', 'null',
+    ]);
+    const file = join(folder, 'history', `${Buffer.from('us-exams').toString('hex')}.jsonl`);
+    const answers = readSavedLines(readFileSync(file, 'utf8')).lines.map((line) => JSON.parse(line));
+    assert.equal(answers.length, 8);
+    assert.equal(new Set(answers.map(({ exam, exercise }) => `${exam} ${exercise}`)).size, 8);
+    assert.match(session.at(-2), /^(PlainRange \{ low: \d+, middle: \d+, high: \d+ \}|null) \d+ to \d+ reviews 2$/);
   });
 });
 
@@ -490,7 +534,9 @@ test('an app that follows the guide opens what it had, whole and from a snapshot
     calendar.states().map(({ item, due, stability }) => [item, due, stability]).sort()]));\n`;
   const right = (item) => `save(name, [calendar.eventFor({
     ...answer, item: '${item}', exercise: '${item}-1', result: 'easy' }, now())]);\n`;
-  const start = [...blocks, right('a1.s1.text'), 'writeQuick();', right('a1.s1.vesting'), show].join('\n');
+  // Without the session either, which answers much more.
+  const alone = blocks.slice(0, blocks.findIndex((block) => block.includes('StudyDesk.of(')));
+  const start = [...alone, right('a1.s1.text'), 'writeQuick();', right('a1.s1.vesting'), show].join('\n');
   run(start, (step, folder) => {
     const shown = (text) => JSON.parse(text.split('NOW ')[1]);
     const [isWhole, target, states] = shown(step());

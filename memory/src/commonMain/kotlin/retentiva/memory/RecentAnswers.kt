@@ -45,6 +45,9 @@ internal class RecentAnswers {
         return known.factor ?: personalFactor(samplesOf(known.numbers), model).also { known.factor = it }
     }
 
+    fun estimateOf(section: String, model: MemoryModel, tracks: () -> List<Track>): FactorEstimate =
+        estimateFactor(samplesOf(sections.getOrPut(section) { Section(lastOf(tracks())) }.numbers), model)
+
     private fun samplesOf(numbers: List<Double>): List<Sample> = buildList {
         for (n in 1 until numbers.size step 2) {
             val value = numbers[n]
