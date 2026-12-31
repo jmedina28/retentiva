@@ -123,7 +123,7 @@ internal object ByOrigin : Comparator<Entry> {
 
 /**
  * The name of an event for the ones that refer to it, in one text. Only the fields that say what it is about count, so
- * that a program that knows less can name it too.
+ * that a program that knows less can name it too. The checksum is not one of them.
  */
 internal fun keyOf(reference: EventReference): String {
     val subject = SHAPES[reference.kind]?.let { shape ->

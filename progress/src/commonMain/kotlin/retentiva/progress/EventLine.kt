@@ -6,6 +6,7 @@ package retentiva.progress
 
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /*
  * An event in one line of text. A database can keep one event in each row like this, and a file is made of them.
@@ -45,13 +46,27 @@ val Fact.kind: String get() = if (this is Fact.Unknown) kind else shapeOf(this).
 
 /** How another event names this one. A void uses it to say what it undoes. */
 val Event.reference: EventReference
-    get() = EventReference(
-        fact.kind,
-        time,
-        order,
-        device,
-        if (fact is Fact.Unknown) subjectOf(fact) else shapeOf(fact).subjectOf(fact),
-    )
+    get() {
+        val subject = if (fact is Fact.Unknown) subjectOf(fact) else shapeOf(fact).subjectOf(fact)
+        val checksum = checksum ?: return EventReference(fact.kind, time, order, device, subject)
+        return EventReference(
+            fact.kind, time, order, device, JsonObject(subject + (CHECKSUM to JsonPrimitive(checksum))),
+        )
+    }
+
+/**
+ * What tells it from another event with the same name, if it has no device and there can be one: an answer of which
+ * only the day is known is in the same place as any other to its item on that day.
+ */
+internal val Event.checksum: String?
+    get() = if (device != null || fact is Fact.Unknown) null else shapeOf(fact).checksumOf(fact)
+
+/** The one that a reference has, if it is of something that can have it. */
+internal val EventReference.checksum: String?
+    get() = (subject[CHECKSUM] as? JsonPrimitive)
+        ?.takeIf { device == null && kind in WITH_CHECKSUM && it.isString }?.content
+
+private val WITH_CHECKSUM = setOf(AnswerShape.kind, PriorAnswerShape.kind)
 
 /** What is known of it, to name it as a program that understands it would. Without anything known, all its fields. */
 private fun subjectOf(fact: Fact.Unknown): JsonObject {
@@ -201,9 +216,10 @@ private fun <T : Any> JsonObject.optional(name: String, type: FieldType<T>, abse
 private const val TIME = "time"
 private const val ORDER = "order"
 private const val DEVICE = "device"
+private const val CHECKSUM = "checksum"
 
-/** Stands for the absence of a device, which is never an empty text. */
-private const val NO_DEVICE = ""
+/** Stands for what is not there. No identifier is an empty text. */
+private const val NOTHING = ""
 
 /** The time, the order if it is another one, and the device, as they are written in an event. */
 private fun StringBuilder.appendMoment(time: Long, order: Long, device: String?) {
@@ -217,20 +233,23 @@ private fun isMoment(time: Long, order: Long, device: String?) =
 
 internal object AnswerReferenceValue : Inner<AnswerReference>(
     "an object with the \"$TIME\" of an answer, its \"$ORDER\" if it is another one, and its \"$DEVICE\" if it has one",
-    setOf(TIME, ORDER, DEVICE),
+    setOf(TIME, ORDER, DEVICE, CHECKSUM),
 ) {
     override fun build(fields: JsonObject): AnswerReference? {
         val time = fields[TIME]?.let(Whole.TIME::read) ?: return null
         val order = fields.optional(ORDER, Whole.ORDER, time) ?: return null
-        val device = fields.optional(DEVICE, Identifier, NO_DEVICE) ?: return null
-        return AnswerReference(time, order, device.ifEmpty { null })
+        val device = fields.optional(DEVICE, Identifier, NOTHING) ?: return null
+        val checksum = fields.optional(CHECKSUM, Identifier, NOTHING) ?: return null
+        return AnswerReference(time, order, device.ifEmpty { null }, checksum.ifEmpty { null })
     }
 
-    override fun accepts(value: AnswerReference) = isMoment(value.time, value.order, value.device)
+    override fun accepts(value: AnswerReference) = isMoment(value.time, value.order, value.device) &&
+        (value.checksum == null || Identifier.accepts(value.checksum))
 
     override fun write(value: AnswerReference, to: StringBuilder) {
         to.append('{')
         to.appendMoment(value.time, value.order, value.device)
+        if (value.checksum != null) to.append(",\"$CHECKSUM\":").appendQuoted(value.checksum)
         to.append('}')
     }
 }
@@ -311,7 +330,7 @@ internal object RangeValue : Inner<VoidTarget.Range>(
     private val times = Interval(Whole.TIME)
 
     override fun build(fields: JsonObject): VoidTarget.Range? {
-        val device = fields.optional(DEVICE, Identifier, NO_DEVICE) ?: return null
+        val device = fields.optional(DEVICE, Identifier, NOTHING) ?: return null
         val order = fields[ORDER]?.let(orders::read) ?: return null
         val time = fields[TIME]?.let(times::read) ?: return null
         return VoidTarget.Range(device.ifEmpty { null }, order, time)

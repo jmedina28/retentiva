@@ -498,7 +498,7 @@ private fun haveMoved(before: List<String>, now: List<String>): Boolean {
     return before.withIndex().any { (n, part) -> part != now.getOrNull(n) && part in still }
 }
 
-private fun wholeAnswer(exercise: Exercise): String = plain(exercise.task.content(exercise.citations.orEmpty()))
+private fun wholeAnswer(exercise: Exercise): String = plain(exercise.content())
 
 /** That of the column `answer`. If the learner judges the attempt, the other ones come after it, separated by a bar. */
 private fun firstAnswer(exercise: Exercise): String =
@@ -516,7 +516,7 @@ private data class Asked(val prompt: String, val question: String, val content: 
             listOfNotNull(exercise.prompt, exercise.context, exercise.speech?.text, exercise.validFor, extra) +
                 exercise.media.orEmpty().map { it.file },
         ),
-        plain(exercise.task.content(exercise.citations.orEmpty())),
+        plain(exercise.content()),
     )
 }
 
@@ -525,16 +525,19 @@ internal fun plain(text: String): String = words(text).joinToString(" ")
 private fun plain(texts: List<String>): String = texts.joinToString("\n", transform = ::plain).trim()
 
 /** What tells an exercise from another one with the same prompt. Wrong options do not count: they change often. */
-private fun Task.content(citations: List<Citation>): List<String> = when (this) {
+private fun Exercise.content() = task.content(citations, answerMedia)
+
+private fun Task.content(citations: List<Citation>?, answerMedia: List<Media>?): List<String> = when (this) {
     is Task.Choice, is Task.ShortAnswer -> answers()
     is Task.TrueFalse -> listOf(statement, "$isTrue")
     is Task.GapFill -> listOf(text) + gaps.flatten()
     is Task.SpotError -> listOf(text, wrongWord)
     is Task.Match -> pairs.orEmpty().flatMap { listOf(it.left, it.right) } + entries.orEmpty().map { it.text }
     is Task.Order -> steps.map { it.text }
-    is Task.SelfAssessed -> answer?.let(::listOf) ?: citations.map { it.text }
+    is Task.SelfAssessed ->
+        answer?.let(::listOf) ?: (citations.orEmpty().map { it.text } + answerMedia.orEmpty().map { it.file })
     is Task.QuestionSet ->
-        listOf(reading) + questions.flatMap { listOf(it.prompt) + it.task.content(it.citations.orEmpty()) }
+        listOf(reading) + questions.flatMap { listOf(it.prompt) + it.task.content(it.citations, it.answerMedia) }
     is Task.External -> listOfNotNull(kind, reading)
     is Task.Generated -> listOf(generator, "$parameters")
 }

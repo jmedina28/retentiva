@@ -171,6 +171,24 @@ class AppealTest {
         assertEquals(null, grader.appeal(answer.copy(fact = (answer.fact as Fact.Answer).copy(item = "y"))))
     }
 
+    /** The history adds to the first appeal what the answer said, and the second one still goes with it. */
+    @Test
+    fun oneAppealAddsToAnotherAlsoWithoutADevice() {
+        val word = """"type": "short-answer", "prompt": "?", "answers": ["grey"]"""
+        val grader = graderOf(
+            """{ "type": "question-set", "reading": "r", "passMark": 2, "nearPassMark": 1,
+                "questions": [{ "id": "1", $word }, { "id": "2", $word }] }""",
+            """{ "readings": [{ "id": "r", "title": "R", "passages": [] }] }""",
+        )
+        val given = grader.grade("x", Attempt(json("""{ "1": "gris", "2": "grau" }"""))).answerOn(20_833)
+        val answer = Event(1_800_000_000_000, given, origin = listOf("i"))
+        val history = History("s").apply { add("c", listOf(answer)) }
+        fun appeal(part: String) =
+            grader.appeal(ReviewCalendar(history, "c", grader.course.syllabus()), answer, setOf(part))!!
+        history.add("c", listOf(history.log("c").eventFor(appeal("1"), 1_800_000_000_001, "a")))
+        assertEquals(CORRECT to listOf("1", "2"), appeal("2").run { result to parts })
+    }
+
     @Test
     fun onlyWhatIsWrittenCanBeAppealed() {
         val chosen = graderOf("""{ "type": "choice", "options": ["a", "b"], "correct": 0 }""")

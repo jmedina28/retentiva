@@ -48,7 +48,7 @@ internal class Validity private constructor(
     private val undone get() = if (isOfTheStudy) undoneHere else undoneElsewhere
 
     private fun isNamed(entry: Entry): Boolean =
-        namedTimes.binarySearch(entry.event.time) >= 0 && named[keyOf(entry.event.reference)] != null
+        namedTimes.binarySearch(entry.event.time) >= 0 && isIn(named, entry.event.reference)
 
     /** Whether the event counts, knowing already if it is in a range. Its copies are the same event. */
     private fun counts(copies: List<Entry>, isInRange: Boolean): Boolean =
@@ -66,6 +66,12 @@ internal class Validity private constructor(
     }
 
     companion object {
+        /** Without a checksum, a void names whatever has that name. */
+        private fun isIn(named: TextMap<Unit>, event: EventReference): Boolean {
+            val key = keyOf(event)
+            return named[key] != null || event.checksum?.let { named[key + it] } != null
+        }
+
         /**
          * [groups] are the events, each one with its copies, in the logical order. Gives the ones that count, each one
          * once.
@@ -94,12 +100,12 @@ internal class Validity private constructor(
                 val void = copies.first()
                 val isUndone = ranges.isNotEmpty() && sweep.covers(void) ||
                     copies.all { undone.anyOf(it.event.origin, by = it) } ||
-                    named.size > 0 && named[keyOf(void.event.reference)] != null
+                    named.size > 0 && isIn(named, void.event.reference)
                 if (isUndone) continue
                 holdingVoids += void
                 when (val target = (void.event.fact as Fact.Void).target) {
                     is VoidTarget.OneEvent -> {
-                        named[keyOf(target.event)] = Unit
+                        named[keyOf(target.event) + target.event.checksum.orEmpty()] = Unit
                         times += target.event.time
                     }
                     is VoidTarget.Range -> rangeOf.getValue(void).let { holding += it; sweep.start(it) }
@@ -115,7 +121,33 @@ internal class Validity private constructor(
                 if (first.event.fact is Fact.Void) first in holdingVoids
                 else first.event.fact !is Fact.Unknown && validity.counts(copies, first in inRange)
             }.map { it.first() }
-            return validity to withoutRepeatedConversions(counting)
+            return validity to withoutAmendmentsOfOthers(withoutRepeatedConversions(counting))
+        }
+
+        /**
+         * Without a device, another answer can take the place of the one that was amended, once its import is undone.
+         * An amendment that has what its answer said does not hold for one that says something else.
+         */
+        private fun withoutAmendmentsOfOthers(entries: List<Entry>): List<Entry> {
+            fun amendedIn(entry: Entry) = (entry.event.fact as? Fact.Amendment)
+                ?.takeIf { it.answer.device == null && it.answer.checksum != null }
+            fun keyOf(item: String, time: Long, order: Long) = "$time $order $item"
+            // Nearly no answer is amended, and what the others say does not have to be looked at.
+            val said = textMap<String>()
+            for (entry in entries) amendedIn(entry)?.let { said[keyOf(it.item, it.answer.time, it.answer.order)] = "" }
+            if (said.size == 0) return entries
+            for (entry in entries) {
+                val event = entry.event
+                val answer = (event.fact as? Fact.Answer)?.takeIf { event.device == null } ?: continue
+                val key = keyOf(answer.item, event.time, event.order)
+                if (said[key] != null) said[key] = event.checksum!!
+            }
+            return entries.filter { entry ->
+                val amendment = amendedIn(entry) ?: return@filter true
+                val found = said[keyOf(amendment.item, amendment.answer.time, amendment.answer.order)]
+                // Its answer may not have arrived yet.
+                found == "" || found == amendment.answer.checksum
+            }
         }
 
         /** What is inside a range that holds. */

@@ -11,28 +11,18 @@
  * It covers the course, the history, the calendar, grading, the plan, the session and the forecast. The `validate`
  * program and what is exported to JavaScript have their own tests, and no faults here.
  *
- * Compiling one copy per fault would take half an hour. Instead, a single copy is compiled with every fault inside,
- * each one switched off, and the tests run once per fault with that one switched on. Several processes share the
- * faults. It uses Gradle offline.
+ * How it does it is in `run-faults.mjs`.
  */
-import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { availableParallelism, tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FORECAST_FAULTS } from './forecast-faults.mjs';
 import { GRADING_FAULTS } from './grading-faults.mjs';
 import { MEMORY_FAULTS } from './memory-faults.mjs';
 import { PLAN_FAULTS } from './plan-faults.mjs';
 import { PROGRESS_FAULTS } from './progress-faults.mjs';
+import { runFaults } from './run-faults.mjs';
 import { SESSION_FAULTS } from './session-faults.mjs';
 import { SIMULATOR_FAULTS } from './simulator-faults.mjs';
 import { TEXT_FAULTS } from './text-faults.mjs';
-
-const ROOT = fileURLToPath(new URL('../', import.meta.url));
-const ONLY = process.argv[2] ?? '';
-/** How many processes for each module. */
-const PARTS = Math.max(1, Math.floor(availableParallelism() / 4));
 
 /**
  * What is broken, in which file, the code that is replaced and its replacement. The code appears only once, and is an
@@ -271,6 +261,12 @@ const COURSE_FAULTS = [
   ],
   ['the images of exercises are not checked', 'Validator', 'checkMedia(exercise.media, place)', 'Unit'],
   ['the images of questions are not checked', 'Validator', 'checkMedia(question.media, own)', 'Unit'],
+  ['the images of the answer are not checked', 'Validator',
+    'checkMedia(exercise.answerMedia, place, "answerMedia")', 'Unit'],
+  ['the images of the answers of questions are not checked', 'Validator',
+    'checkMedia(question.answerMedia, own, "answerMedia")', 'Unit'],
+  ['the images of the answer are not its answer', 'Validator',
+    '!citations.isNullOrEmpty() || !answerMedia.isNullOrEmpty()', '!citations.isNullOrEmpty()'],
   ['exercises can be repeated', 'Validator', 'ById("exercises", course.exercises) { it.id }.reportRepeated()', 'Unit'],
   ['changes can be repeated', 'Validator', 'ById("changes", changes) { it.id }.reportRepeated()', 'Unit'],
   [
@@ -356,7 +352,7 @@ const COURSE_FAULTS = [
   ['a set goes after the passages of its item', 'Validator', 'ownReading ?: item?.reading', 'item?.reading'],
   [
     'the questions of a set are not checked', 'Validator',
-    'checkQuestion(question.task, question.citations, item, own)',
+    'checkQuestion(question.task, question.citations, question.answerMedia, item, own)',
     'Unit',
   ],
   ['a sentence needs no grader', 'Validator', 'task.answerKind == AnswerKind.SENTENCE', 'false'],
@@ -564,11 +560,11 @@ const COURSE_FAULTS = [
   ],
   ['an entry can go in any category', 'Validator', 'entry.category !in task.categories.indices', 'false'],
   ['a single step can be put in order', 'Validator', 'task.steps.size == 1', 'false'],
-  ['self-assessed needs no answer', 'Validator', 'task.answer.isNullOrBlank() && citations.isNullOrEmpty()', 'false'],
+  ['self-assessed needs no answer', 'Validator', 'task.answer.isNullOrBlank() && !hasAnotherAnswer', 'false'],
   [
     'an empty answer is never enough', 'Validator',
-    'task.answer.isNullOrBlank() && citations.isNullOrEmpty()',
-    'task.answer?.isBlank() ?: citations.isNullOrEmpty()',
+    'task.answer.isNullOrBlank() && !hasAnotherAnswer',
+    'task.answer?.isBlank() ?: !hasAnotherAnswer',
   ],
   ['the pass mark can be any number', 'Validator', 'task.passMark !in 1..count', 'false'],
   ['the near pass mark can be greater', 'Validator', '(task.nearPassMark ?: 0) > task.passMark', 'false'],
@@ -744,6 +740,11 @@ const COURSE_FAULTS = [
   [
     'another image does not make another question', 'PublishedComparison',
     'exercise.media.orEmpty().map { it.file }',
+    'emptyList()',
+  ],
+  [
+    'another image as the answer does not make another question', 'PublishedComparison',
+    'answerMedia.orEmpty().map { it.file }',
     'emptyList()',
   ],
   [
@@ -1232,7 +1233,7 @@ const COURSE_FAULTS = [
 ];
 
 /** The modules, with their faults and the classes that test them. */
-const EVERY_MODULE = [
+const MODULES = [
   {
     name: 'course',
     faults: [...COURSE_FAULTS, ...TEXT_FAULTS],
@@ -1283,155 +1284,16 @@ const EVERY_MODULE = [
     tests: ['LuckTest', 'TrueMemoryTest', 'ComparisonTest', 'EnginePlanTest', 'StudyTest', 'ProgramTest'],
   },
 ];
-const isModule = EVERY_MODULE.some(({ name }) => name === ONLY);
-const isChosen = (module, fault) => (isModule ? module === ONLY : fault.includes(ONLY));
-const MODULES = EVERY_MODULE
-  .map((one) => ({ ...one, faults: one.faults.filter(([fault]) => isChosen(one.name, fault)) }))
-  .filter(({ faults }) => faults.length > 0);
 
-const sourcesOf = (module, platform = 'common') => `${module}/src/${platform}Main/kotlin/retentiva/${module}`;
-/** Where a file is. Nearly all of them are common to every platform. */
-const pathOf = (module, file) => ['common', 'jvm'].map((platform) => `${sourcesOf(module, platform)}/${file}.kt`)
-  .find((path) => existsSync(join(ROOT, path)));
-const testsOf = (module) => `${module}/src/jvmTest/kotlin/retentiva/${module}`;
+const NEEDED = [
+  'settings.gradle.kts', 'build.gradle.kts', 'gradle.properties', 'gradlew', 'gradlew.bat', 'gradle', 'examples',
+  'docs', 'README.md', 'validator/build.gradle.kts', 'textmap/build.gradle.kts', 'textmap/src',
+  'course/build.gradle.kts', 'course/src',
+  'progress/build.gradle.kts', 'progress/src', 'memory/build.gradle.kts', 'memory/src', 'grading/build.gradle.kts',
+  'grading/src', 'plan/build.gradle.kts', 'plan/src', 'session/build.gradle.kts', 'session/src',
+  'forecast/build.gradle.kts', 'forecast/src', 'simulator/build.gradle.kts', 'simulator/src',
+  'library/build.gradle.kts',
+];
 
-/** Finds a piece of code in a file, even if there it is split over several lines, or its texts are. */
-const pattern = (code) => {
-  const pieces = code.split(/\s+/).map((piece) => piece
-    .replace(/[\\^$*+?.()|[\]{}/]/g, '\\$&')
-    .replaceAll('\\(', '\\(\\s*')
-    .replaceAll('\\)', ',?\\s*\\)')
-    .replaceAll('\\.', '\\s*\\.'));
-  return new RegExp(pieces.join('\\s+(?:"\\s+\\+\\s+")?'), 'g');
-};
-
-/** The code with a switch: with the fault on, its replacement. */
-function withSwitch(code, replacement, n) {
-  const isOn = `if (fault == ${n})`;
-  // If the code is a call on what comes before it, that needs a name in order to choose.
-  if (/^\s*\./.test(code)) return `.let { before -> ${isOn} before${replacement} else before${code} }`;
-  // If it is only a condition, the replacement says what it becomes.
-  const [, condition] = /^if \((\w+)\)$/.exec(code) ?? [];
-  if (condition) return `if ((${isOn} ${/^if \((\w+)\)$/.exec(replacement)[1]} else ${condition}))`;
-  const isStatement = /^(if|for) .*\)\s+[^"]/s.test(code) && !code.includes(' else ');
-  return isStatement ? `${isOn} { ${replacement} } else { ${code} }` : `(${isOn} ${replacement} else ${code})`;
-}
-
-/** The source files of a module, with every fault inside and switched off. */
-function broken({ name: module, faults }) {
-  const files = {};
-  const original = (file) => readFileSync(join(ROOT, pathOf(module, file)), 'utf8');
-  // The longest ones go first. If the code of a fault is inside that of another one, it is also replaced in the copy
-  // that the outer one keeps.
-  const inOrder = faults.map((fault, n) => [...fault, n + 1]).sort((one, other) => other[2].length - one[2].length);
-  const lost = inOrder
-    .map(([name, file, code]) => [name, file, [...original(file).matchAll(pattern(code))].length])
-    .filter(([, , times]) => times !== 1);
-  if (lost.length > 0) {
-    throw new Error(lost.map(([name, file, n]) => `"${name}": its code appears ${n} times in ${file}.kt`).join('\n'));
-  }
-  for (const [, file, code, replacement, n] of inOrder) {
-    files[file] = (files[file] ?? original(file))
-      .replaceAll(pattern(code), (found) => withSwitch(found, replacement, n));
-  }
-  // One inside another can be hidden by the switch of the one that it contains. Write it whole.
-  const hidden = inOrder.filter(([, file, , , n]) => !files[file].includes(`if (fault == ${n})`));
-  if (hidden.length > 0) throw new Error(`These were not put in: ${hidden.map(([name]) => name).join(', ')}`);
-  return files;
-}
-
-/** Runs every test once per fault, and once without any. Each part has its own faults. */
-const runner = ({ name, tests, faults }, part) => `package retentiva.${name}
-
-import java.lang.reflect.InvocationTargetException
-import kotlin.test.Test
-import kotlin.test.assertEquals
-
-class Mutation${part}Test {
-    @Test
-    fun everyFaultMakesSomeTestFail() {
-        assertEquals(null, testThatFails(0), "Something fails without any fault")
-        val unnoticed = (${part + 1}..${faults.length} step ${PARTS}).filter { testThatFails(it) == null }
-        java.io.File(System.getProperty("unnoticed") + "-${part}").writeText(unnoticed.joinToString("\\n"))
-    }
-
-    private fun testThatFails(number: Int): String? {
-        fault = number
-        for (tests in listOf(${tests.map((test) => `${test}::class.java`).join(', ')})) {
-            for (test in tests.declaredMethods.filter { it.isAnnotationPresent(org.junit.Test::class.java) }) {
-                try {
-                    test.invoke(tests.getDeclaredConstructor().newInstance())
-                } catch (_: InvocationTargetException) {
-                    return test.name
-                }
-            }
-        }
-        return null
-    }
-}
-`;
-
-/** Leaves in `folder` a copy of the project with the faults inside. */
-function prepare(folder) {
-  const needed = [
-    'settings.gradle.kts', 'build.gradle.kts', 'gradle.properties', 'gradlew', 'gradlew.bat', 'gradle', 'examples',
-    'docs', 'README.md', 'validator/build.gradle.kts', 'textmap/build.gradle.kts', 'textmap/src',
-    'course/build.gradle.kts', 'course/src',
-    'progress/build.gradle.kts', 'progress/src', 'memory/build.gradle.kts', 'memory/src', 'grading/build.gradle.kts',
-    'grading/src', 'plan/build.gradle.kts', 'plan/src', 'session/build.gradle.kts', 'session/src',
-    'forecast/build.gradle.kts', 'forecast/src', 'simulator/build.gradle.kts', 'simulator/src',
-    'library/build.gradle.kts',
-  ];
-  for (const one of needed) {
-    cpSync(join(ROOT, one), join(folder, one), { recursive: true });
-  }
-  for (const module of MODULES) prepareModule(folder, module);
-}
-
-const unnoticedOf = (folder, { name }) => join(folder, `unnoticed-${name}.txt`);
-
-function prepareModule(folder, module) {
-  const { name } = module;
-  const sources = join(folder, sourcesOf(name));
-  for (const [file, text] of Object.entries(broken(module))) writeFileSync(join(folder, pathOf(name, file)), text);
-  // Which one is switched on. With 0, none.
-  writeFileSync(join(sources, 'Fault.kt'), `package retentiva.${name}\n\ninternal var fault = 0\n`);
-  mkdirSync(join(folder, testsOf(name)), { recursive: true });
-  for (let part = 0; part < PARTS; part++) {
-    writeFileSync(join(folder, testsOf(name), `Mutation${part}Test.kt`), runner(module, part));
-  }
-  const script = join(folder, name, 'build.gradle.kts');
-  writeFileSync(script, `${readFileSync(script, 'utf8')}
-tasks.withType<Test>().configureEach {
-    maxParallelForks = ${PARTS}
-    // With fewer random studies a fault is noticed too, and all of them would take much longer.
-    systemProperty("studies", "300")
-    systemProperty("unnoticed", ${JSON.stringify(unnoticedOf(folder, module).replaceAll('\\', '/'))})
-}
-`);
-}
-
-/** Reads the faults that nobody noticed in a module, and lists them. */
-function report(folder, module) {
-  const { name, faults } = module;
-  const numbers = Array.from({ length: PARTS }, (_, part) => `${unnoticedOf(folder, module)}-${part}`)
-    .flatMap((file) => readFileSync(file, 'utf8').split('\n').filter(Boolean).map(Number))
-    .sort((one, other) => one - other);
-  const list = numbers.map((n) => `  ${faults[n - 1][0]}`).join('\n');
-  const outcome = numbers.length === 0 ? 'Some test fails with each one' : `No test fails with these:\n${list}`;
-  console.log(`${name}: ${faults.length} faults. ${outcome}`);
-  return numbers.length;
-}
-
-const folder = mkdtempSync(join(tmpdir(), 'mutate-'));
-try {
-  prepare(folder);
-  const gradle = join(folder, process.platform === 'win32' ? 'gradlew.bat' : 'gradlew');
-  const tasks = MODULES.map(({ name }) => `:${name}:jvmTest --tests "*.Mutation*Test"`).join(' ');
-  const run = spawnSync(`"${gradle}" --offline --quiet ${tasks}`, { cwd: folder, shell: true, encoding: 'utf8' });
-  if (run.status !== 0) throw new Error(`The copy did not work:\n${(run.stdout + run.stderr).slice(0, 3000)}`);
-  const unnoticed = MODULES.map((module) => report(folder, module));
-  process.exitCode = unnoticed.some((count) => count > 0) ? 1 : 0;
-} finally {
-  rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
-}
+const [only] = process.argv.slice(2);
+runFaults({ root: fileURLToPath(new URL('../', import.meta.url)), needed: NEEDED, modules: MODULES, only });

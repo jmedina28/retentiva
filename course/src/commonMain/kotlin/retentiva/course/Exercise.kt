@@ -29,6 +29,8 @@ data class Exercise(
     val citations: List<Citation>? = null,
     val speech: Speech? = null,
     val media: List<Media>? = null,
+    /** They are shown with the correction. */
+    val answerMedia: List<Media>? = null,
     val validFor: String? = null,
     val availableFrom: AvailableFrom? = null,
     /** The first time, the question appears in the middle of the reading, right after this passage. */
@@ -57,6 +59,8 @@ data class Question(
     val citations: List<Citation>? = null,
     val speech: Speech? = null,
     val media: List<Media>? = null,
+    /** They are shown with the correction. */
+    val answerMedia: List<Media>? = null,
     val validFor: String? = null,
     val marks: Decimal? = null,
     val authoring: AnyValue = null,

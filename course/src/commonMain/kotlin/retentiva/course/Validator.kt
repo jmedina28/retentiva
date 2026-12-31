@@ -155,21 +155,23 @@ private class Validator(private val result: ReadResult, private val forPublicati
         }
     }
 
-    private fun checkMedia(media: List<Media>?, place: Place) = media.orEmpty().forEachIndexed { n, one ->
-        if (forPublication && one.description.isNullOrBlank() && isImage(one.file)) {
-            report(
-                ProblemKind.NO_DESCRIPTION,
-                place + listOf("media", n),
-                "The image \"${one.file}\" has no \"description\", so whoever cannot see it will not know " +
-                    "what it shows",
-            )
-        }
-        if (result.mediaFiles?.contains(one.file) == false) {
-            report(
-                ProblemKind.NO_MEDIA_FILE,
-                place + listOf("media", n, "file"),
-                whyNotFound(one.file, result.mediaFiles.orEmpty()),
-            )
+    private fun checkMedia(media: List<Media>?, place: Place, field: String = "media") {
+        media.orEmpty().forEachIndexed { n, one ->
+            if (forPublication && one.description.isNullOrBlank() && isImage(one.file)) {
+                report(
+                    ProblemKind.NO_DESCRIPTION,
+                    place + listOf(field, n),
+                    "The image \"${one.file}\" has no \"description\", so whoever cannot see it will not know " +
+                        "what it shows",
+                )
+            }
+            if (result.mediaFiles?.contains(one.file) == false) {
+                report(
+                    ProblemKind.NO_MEDIA_FILE,
+                    place + listOf(field, n, "file"),
+                    whyNotFound(one.file, result.mediaFiles.orEmpty()),
+                )
+            }
         }
     }
 
@@ -270,11 +272,13 @@ private class Validator(private val result: ReadResult, private val forPublicati
             checkAfterPassage(exercise.afterPassage, ownReading ?: item?.reading, place)
         }
         checkMedia(exercise.media, place)
-        checkQuestion(task, exercise.citations, item, place)
+        checkMedia(exercise.answerMedia, place, "answerMedia")
+        checkQuestion(task, exercise.citations, exercise.answerMedia, item, place)
         if (task is Task.QuestionSet) task.questions.forEachIndexed { m, question ->
             val own = place + listOf("questions", m)
             checkMedia(question.media, own)
-            checkQuestion(question.task, question.citations, item, own)
+            checkMedia(question.answerMedia, own, "answerMedia")
+            checkQuestion(question.task, question.citations, question.answerMedia, item, own)
         }
         // The rules depend on the section of the item, so nothing is said if the item is not known.
         val section = item?.section
@@ -304,8 +308,10 @@ private class Validator(private val result: ReadResult, private val forPublicati
         }
     }
 
-    private fun checkQuestion(task: Task, citations: List<Citation>?, item: Item?, place: Place) {
-        checkTask(task, citations, place)
+    private fun checkQuestion(
+        task: Task, citations: List<Citation>?, answerMedia: List<Media>?, item: Item?, place: Place,
+    ) {
+        checkTask(task, hasAnotherAnswer = !citations.isNullOrEmpty() || !answerMedia.isNullOrEmpty(), place)
         if (isGradedByLanguage(task) && areRulesKnown && item != null && graders[item.section].isNullOrBlank()) {
             report(
                 ProblemKind.UNANSWERABLE,
@@ -394,8 +400,11 @@ private class Validator(private val result: ReadResult, private val forPublicati
 
     private val passageWords = textMap<String>()
 
-    /** Reports whatever keeps the exercise from having a possible answer. */
-    private fun checkTask(task: Task, citations: List<Citation>?, place: Place) {
+    /**
+     * Reports whatever keeps the exercise from having a possible answer. [hasAnotherAnswer] is whether there is
+     * something to show to a learner who judges the attempt, even if the task has no answer of its own.
+     */
+    private fun checkTask(task: Task, hasAnotherAnswer: Boolean, place: Place) {
         /** [field] is its name or, if it is inside another one, the path to it. */
         fun wrong(field: Any, message: String) {
             val own = if (field is List<*>) place + field.filterNotNull() else place + field
@@ -426,8 +435,8 @@ private class Validator(private val result: ReadResult, private val forPublicati
             is Task.Order ->
                 if (task.steps.size == 1) wrong("steps", "There is only one step, so there is nothing to put in order")
             is Task.SelfAssessed ->
-                if (task.answer.isNullOrBlank() && citations.isNullOrEmpty()) {
-                    wrong("answer", "It has neither an \"answer\" nor a citation that gives it")
+                if (task.answer.isNullOrBlank() && !hasAnotherAnswer) {
+                    wrong("answer", "It has no \"answer\", nor a citation or \"answerMedia\" that gives it")
                 }
             is Task.QuestionSet -> {
                 val count = task.questions.size

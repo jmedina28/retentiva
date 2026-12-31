@@ -328,7 +328,7 @@ Besides the result, grading gives what an app needs in order to explain it. It i
 - **What lowered the result,** if something did: `BLANK`, `HINT`, `HINTS` if there was more than one, `LOOKED_AT_TEXT`
   or `DOUBT`.
 - **The solution,** with the shape of the response. Of several accepted answers, it is the one that looks most like what
-  was written.
+  was written. It is `null` if the answer is not a text, as in an exercise that only has `answerMedia`.
 - **Each part** of an exercise with several: gaps, pairs, steps or questions, with its own result, reason and solution.
   Of a dictation, only the result of each word.
 - **The differences** between what was written and the solution, word by word. The kind of each one is `SAME`,
@@ -352,8 +352,8 @@ Besides the result, grading gives what an app needs in order to explain it. It i
 | `LANGUAGE` | The language plug-in graded it, and can have an explanation |
 | `LEARNER` | The learner judged it |
 
-What the course says about an exercise, such as its `explanation`, its citations or why an option is wrong, is in the
-course.
+What the course says about an exercise, such as its `explanation`, its `answerMedia`, its citations or why an option is
+wrong, is in the course.
 
 A response that does not have the [shape of its exercise](progress-format.md#responses) is a mistake of the app, and
 never one of the learner: it is an error, and there is no result.

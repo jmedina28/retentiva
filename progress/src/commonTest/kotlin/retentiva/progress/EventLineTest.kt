@@ -153,6 +153,8 @@ class EventLineTest {
             "an order that is too large" to
                 Fact.Amendment("a", reference.copy(order = Long.MAX_VALUE), AnswerResult.CORRECT),
             "a reference to an empty device" to Fact.Amendment("a", reference.copy(device = ""), AnswerResult.CORRECT),
+            "a reference to an empty checksum" to
+                Fact.Amendment("a", reference.copy(checksum = ""), AnswerResult.CORRECT),
             "an empty range" to Fact.Void(VoidTarget.Range(null, 2L..1L, 1L..2L)),
             "a range of times that do not exist" to Fact.Void(VoidTarget.Range(null, 1L..2L, 1L..Long.MAX_VALUE)),
             "a range of an empty device" to Fact.Void(VoidTarget.Range("", 1L..2L, 1L..2L)),
@@ -286,7 +288,7 @@ class EventLineTest {
             val void = Fact.Void(VoidTarget.OneEvent(reference))
             assertEquals(void, read(lineOf(void)).fact)
         }
-        fun aboutOf(fact: Fact) = Event(1, fact).reference.subject.toString()
+        fun aboutOf(fact: Fact) = Event(1, fact, device = "a").reference.subject.toString()
         assertEquals("""{"item":"a"}""", aboutOf(answer))
         assertEquals("""{"name":"targetRetention","section":"s"}""", aboutOf(Fact.Setting.targetRetention(0.9, "s")))
         assertEquals("{}", aboutOf(Fact.Reset(listOf("a"))))

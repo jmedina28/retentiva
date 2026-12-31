@@ -111,12 +111,29 @@ class HistoryTest {
                 else -> copies.any { !isImportUndone(it, undone, null) } && voids.none { names(it, event) }
             }
         }.map { it.first() }
-        return counting.filter { one ->
-            val hasDevice = one.event.device != null || one.event.fact is Fact.Baseline
-            hasDevice || counting.none {
-                it.event.reference == one.event.reference && ByPlace.compare(it, one) > 0
+        val converted = counting.filter { one ->
+            // Several baselines have a rule of their own, and two resets of the same moment can be of different items.
+            val isOnItsOwn = one.event.device != null || one.event.fact is Fact.Baseline || one.event.fact is Fact.Reset
+            isOnItsOwn || counting.none {
+                val (its, name) = listOf(it, one).map { entry -> entry.event.reference.withoutChecksum }
+                its == name && ByPlace.compare(it, one) > 0
             }
+        }
+        return converted.filter { one ->
+            val fact = one.event.fact as? Fact.Amendment
+            val checksum = fact?.answer?.takeIf { it.device == null }?.checksum
+            val named = converted.map { it.event }
+                .filter { (it.fact as? Fact.Answer)?.item == fact?.item && fact?.answer?.isOf(it) == true }
+            checksum == null || named.isEmpty() || checksumOf(named.single()) == checksum
         }.map { it.text }
+    }
+
+    private val EventReference.withoutChecksum get() = copy(subject = JsonObject(subject - "checksum"))
+
+    /** Of answers that only have an exercise, a response and a result. */
+    private fun checksumOf(answer: Event) = with(answer.fact as Fact.Answer) {
+        val said = """"response":$response,"result":"${result.written}""""
+        Checksum().apply { addLine("""{"exercise":"$exercise",$said}""") }.toString()
     }
 
     private fun grouped(events: List<Event>) =
@@ -130,7 +147,8 @@ class HistoryTest {
     }
 
     private fun names(void: Entry, event: Entry): Boolean = when (val target = (void.event.fact as Fact.Void).target) {
-        is VoidTarget.OneEvent -> target.event == event.event.reference
+        is VoidTarget.OneEvent -> target.event == event.event.reference ||
+            target.event == event.event.reference.withoutChecksum
         is VoidTarget.Range -> target.device == event.event.device && event.event.order in target.order &&
             event.event.time in target.time && ByOwnOrder.compare(void, event) > 0
         is VoidTarget.WholeImport -> false
@@ -158,19 +176,31 @@ class HistoryTest {
             val order = if (random.nextInt(4) == 0) time() else time
             val device = one("a", "b", null)
             val origin = if (random.nextInt(3) > 0) emptyList() else one(listOf("x"), listOf("y"), listOf("x", "y"))
-            val fact = when (random.nextInt(if (known.isEmpty()) 6 else 12)) {
-                0, 1 -> Fact.Answer(one("p", "q"), "e", 1, one(AnswerResult.CORRECT, AnswerResult.INCORRECT))
+            val fact = when (random.nextInt(if (known.isEmpty()) 6 else 15)) {
+                0, 1 -> Fact.Answer(
+                    one("p", "q"), "e", one(1, 2), one(AnswerResult.CORRECT, AnswerResult.INCORRECT),
+                    response = JsonPrimitive(one(1, 2)),
+                )
                 2 -> Fact.Baseline(one("p", "q"), 1, time(), 2)
                 3 -> Fact.Setting.targetRetention(one(0.8, 0.9), one("s", null))
                 4 -> Fact.Unknown("badge", JsonObject(mapOf("item" to JsonPrimitive(one("p", "q")))))
                 5 -> Fact.Reset(listOf(one("p", "q")), one("s", null))
-                6, 7 -> Fact.Void(VoidTarget.OneEvent(known.random(random).reference))
+                6, 7 -> Fact.Void(VoidTarget.OneEvent(known.random(random).reference.let {
+                    if (random.nextInt(3) > 0) it else it.withoutChecksum
+                }))
                 8, 9 -> {
                     val (first, last) = listOf(time(), time()).sorted()
                     val (from, to) = listOf(time(), time()).sorted()
                     Fact.Void(VoidTarget.Range(one("a", "b", null), first..last, from..to))
                 }
                 10 -> if (isOfTheStudy) Fact.Void(VoidTarget.WholeImport(one("x", "y"))) else Fact.Withdrawal("e")
+                11, 12 -> {
+                    val named = known.random(random)
+                    val item = (named.fact as? Fact.Answer)?.item ?: return known.random(random).copy(origin = origin)
+                    val checksum = one(checksumOf(named), checksumOf(named), null, "00000000")
+                    val reference = AnswerReference(named.time, named.order, named.device, checksum)
+                    Fact.Amendment(item, reference, AnswerResult.CORRECT)
+                }
                 else -> return known.random(random).copy(origin = origin)
             }
             return Event(time, fact, order, device, origin = origin)
@@ -320,6 +350,73 @@ class HistoryTest {
             val why = assertFailsWith<IllegalArgumentException>("$event") { amend(event, "p") }.message!!
             assertTrue("not in this log" in why, why)
         }
+    }
+
+    /** Another answer could be there later. The one that counts now is the one that the learner saw. */
+    @Test
+    fun anAmendmentSaysWhatAnAnswerWithoutADeviceSaid() {
+        fun brought(response: Int, import: String) = answer(500, device = null).run {
+            copy(fact = (fact as Fact.Answer).copy(response = JsonPrimitive(response)), origin = listOf(import))
+        }
+        val history = historyOf(brought(1, "x"), brought(2, "y"), answer(500))
+        fun recorded(device: String?): AnswerReference {
+            val amendment = Fact.Amendment("p", AnswerReference(500, device = device, checksum = "old"), CORRECT)
+            return (history.log("c").eventFor(amendment, 1000, "a").fact as Fact.Amendment).answer
+        }
+        assertEquals(AnswerReference(500, checksum = checksumOf(brought(2, "y"))), recorded(null))
+        assertEquals(AnswerReference(500, device = "a"), recorded("a"), "That one has a name of its own")
+        history.add(null, listOf(void(600, VoidTarget.WholeImport("y"))))
+        assertEquals(checksumOf(brought(1, "x")), recorded(null).checksum)
+        history.add(null, listOf(void(601, VoidTarget.WholeImport("x"))))
+        assertEquals(checksumOf(brought(2, "y")), recorded(null).checksum, "With none that counts, the last one")
+    }
+
+    @Test
+    fun anAmendmentOfAnotherAnswerDoesNotCountWhenItArrivesAloneEither() {
+        val there = answer(500, device = null)
+        val history = historyOf(there)
+        fun amendment(time: Long, checksum: String?) =
+            Event(time, Fact.Amendment("p", AnswerReference(500, checksum = checksum), CORRECT), device = "a")
+        val (other, own) = listOf(amendment(700, "00000000"), amendment(701, there.checksum))
+        for (one in listOf(other, own)) history.add("c", listOf(one))
+        assertEquals(listOf(there, own), history.log("c").valid)
+    }
+
+    /** It is the same with what is undone, whoever names it: what counts is what the learner saw. */
+    @Test
+    fun aVoidSaysWhatAnAnswerWithoutADeviceSaid() {
+        fun brought(milliseconds: Long, import: String): Event {
+            val fact = Fact.PriorAnswer("p", 1, CORRECT, milliseconds = milliseconds, predictedRecall = 0.9)
+            return Event(500, fact, origin = listOf(import))
+        }
+        val history = historyOf(brought(1, "x"), brought(2, "y"), answer(500))
+        fun recorded(named: EventReference): EventReference {
+            val void = history.log("c").eventFor(Fact.Void(OneEvent(named)), 1000, "a").fact as Fact.Void
+            return (void.target as OneEvent).event
+        }
+        val (one, other) = listOf(brought(1, "x"), brought(2, "y")).map { it.reference }
+        assertNotEquals(one, other)
+        assertEquals(other, recorded(other.withoutChecksum))
+        assertEquals(other, recorded(other))
+        // The one that does not count, because only the last conversion does.
+        assertFailsWith<IllegalArgumentException> { recorded(one) }
+        assertEquals(answer(500).reference, answer(500).reference.withoutChecksum, "That one has a name of its own")
+        // What the model expected can change in another version of the conversion.
+        val expected = (brought(1, "x").fact as Fact.PriorAnswer).copy(predictedRecall = 0.5, day = 2)
+        assertEquals(one, brought(1, "x").copy(fact = expected).reference)
+    }
+
+    /** The clock of the device that undoes it can be slow. */
+    @Test
+    fun undoingAnImportGoesAfterTheImport() {
+        val history = History("s")
+        history.add(null, listOf(Event(900, Fact.Import("i", 1), device = "a")))
+        history.add("c", listOf(answer(500).copy(origin = listOf("i"))))
+        assertEquals(901, history.undoImport("i", 600, "b").order)
+        history.add("c", listOf(answer(950).copy(origin = listOf("i"))))
+        assertEquals(951, history.undoImport("i", 600, "b").order, "And after everything that it brought")
+        history.add(null, listOf(Event(970, Fact.Setting.dailyMinutes(List(7) { 30 }), origin = listOf("i"))))
+        assertEquals(971, history.undoImport("i", 600, "b").order, "In any log")
     }
 
     /** A double click would save two voids, and undoing one of them would not bring it back. */

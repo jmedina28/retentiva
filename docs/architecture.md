@@ -151,8 +151,8 @@ answered with the wrong clock are affected.
   exam is finished. If something else about the item was recorded meanwhile, it arrives as a [late event](#late-events).
 - A [baseline](progress-format.md#baseline) counts here with the last answer that it reflects, and not with its own
   order.
-- A device never gives the same order twice, not even if the first event has not been saved yet, and never places a new
-  event inside a range that was voided.
+- A device never gives the same order twice in one log, not even if the first event has not been saved yet, and never
+  places a new event inside a range that was voided.
 
 Order settles two questions. When a setting has changed more than once, the change with the highest order holds. When an
 item was answered several times on one study day, the answer with the lowest order is the first. By default, only the

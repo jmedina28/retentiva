@@ -134,7 +134,7 @@ class DocumentationTest {
     @Test
     fun theFingerprintOfTheExampleIsThatOfItsText() {
         fun fingerprintOf(text: String) = Checksum().apply { text.trimEnd().lines().forEach(::addLine) }.toString()
-        val (short, long) = blocks("text")
+        val (short, long) = blocks("text", section("## The fingerprint"))
         val (introduction, answer) = readProgress(blocks("jsonl").first()).logs.single().events
         assertEquals("introduction ${introduction.order}\n", short)
         assertEquals((answer.fact as Fact.Answer).fingerprint, fingerprintOf(short))
@@ -145,6 +145,20 @@ class DocumentationTest {
         val numbers = baseline.run { "$stability $difficulty $successes $failures" }
         assertEquals("baseline $due $step $numbers", long.lines().first())
         assertTrue(section("## The fingerprint").any { "`${fingerprintOf(long)}`" in it }, fingerprintOf(long))
+    }
+
+    @Test
+    fun theChecksumOfTheExampleIsThatOfItsAnswer() {
+        val lines = section("#### Answers without a device")
+        val documented = rows(lines, "Kind", "Fields")
+            .associate { (kind, fields) -> codes(kind).single() to codes(fields) }
+        assertEquals(SHAPES.mapValues { (_, shape) -> shape.saidNames }.filterValues { it.isNotEmpty() }, documented)
+        val (amendment, answer) = blocks("json", lines).map { readEvent(oneLine(it)).event!! }
+        val expected = (amendment.fact as Fact.Amendment).answer
+        assertTrue(expected.isOf(answer))
+        assertEquals(expected.checksum, answer.checksum)
+        val line = blocks("text", lines).single().trimEnd()
+        assertEquals(expected.checksum, Checksum().apply { addLine(line) }.toString())
     }
 
     /** A range never reaches what sorts after its void. */

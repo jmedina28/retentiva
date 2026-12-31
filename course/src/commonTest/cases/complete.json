@@ -309,6 +309,12 @@
           "description": "A bronze plaque"
         }
       ],
+      "answerMedia": [
+        {
+          "file": "tower.jpg",
+          "description": "The tower, lit"
+        }
+      ],
       "validFor": "21st century",
       "availableFrom": "mastered",
       "afterPassage": "1",

@@ -160,6 +160,9 @@ and the differences say that *at* and *least* are not needed.
 - **`verdict` has data, not sentences.** The app chooses the words that the learner reads. [What grading
   says](grading.md#what-grading-says) has the list of the reasons, of what can lower a result and of the kinds of
   difference. `confusable` is the position of the one that was given, among the `confusables` of the exercise.
+- **Show `answerMedia` now, and never with the question.** Those images and recordings are in the course, next to
+  `media`, and they are of the answer. In a `self-assessed` exercise they can be all of it: then it has no `answer`, and
+  `solution` is `null`.
 - **If the exercise has parts,** `partNames` says which ones, and `part('1')` has the same as `verdict` for one of them.
   The differences are there. A dictation has no more than the results of its words, in `answer.parts`.
 - **What the learner has to judge** goes in `assessment: { knewIt: true, effort: 'hard' }`. The effort can be `none`,

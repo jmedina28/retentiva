@@ -266,6 +266,30 @@ class ReviewCalendarTest {
         assertEquals(listOf(null, ENGINE_VERSION), recorded(courseWith(exact), null))
     }
 
+    /** Of both answers only their day is known, so they are in the same place. A failure cannot count as a success. */
+    @Test
+    fun whatWasAmendedDoesNotPassToTheAnswerOfAnotherImport() {
+        val app = App(courseWith(exact))
+        val moment = (today - 5) * DAY + DAY / 2
+        fun bring(import: String, milliseconds: Long, time: Long) {
+            app.take(listOf(Event(time, Fact.Import(import, today), device = "a")), course = null)
+            val fact = answer("p1", today - 5, INCORRECT).copy(milliseconds = milliseconds)
+            app.take(listOf(Event(moment, fact, origin = listOf(import))))
+        }
+        fun counted() = app.calendar.state("p1")?.run { successes to failures }
+        bring("x", 900, today * DAY)
+        app.record(Fact.Amendment("p1", AnswerReference(moment), CORRECT, "learner"), today * DAY + 1)
+        assertEquals(1 to 0, counted())
+        app.take(listOf(app.history.undoImport("x", today * DAY + 2, "a")), course = null)
+        assertNull(counted())
+        bring("y", 400, today * DAY + 3)
+        assertEquals(0 to 1, counted())
+        // The same file again, and it is the one that the learner amended.
+        app.take(listOf(app.history.undoImport("y", today * DAY + 4, "a")), course = null)
+        bring("z", 900, today * DAY + 5)
+        assertEquals(1 to 0, counted())
+    }
+
     /** It would wait for ever, and the learner would believe that it was done. */
     @Test
     fun whatTheCourseDoesNotHaveIsRefused() {

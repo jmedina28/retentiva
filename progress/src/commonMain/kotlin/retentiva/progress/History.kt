@@ -159,10 +159,12 @@ class History private constructor(val study: String, private val saved: Map<Stri
      * is not here, or that is already undone, is an [IllegalArgumentException].
      */
     fun undoImport(id: String, time: Long, device: String, deviceType: String? = null): Event {
-        var last = whole.highestFrom(id)
+        // The import itself goes before being undone, and so does what is recorded in its name later.
+        val itself = whole.allEntries.map { it.event }.filter { (it.fact as? Fact.Import)?.id == id }
+            .maxOfOrNull { it.order }
+        var last = listOfNotNull(whole.highestFrom(id), itself).maxOrNull()
         courses.forEach { _, log -> log.highestFrom(id)?.let { last = maxOf(last ?: it, it) } }
-        // One that brought nothing is only known by its own event.
-        require(last != null || whole.allEntries.any { (it.event.fact as? Fact.Import)?.id == id }) {
+        require(last != null) {
             "There is no import with that identifier"
         }
         require(!whole.undoneHere.anyOf(listOf(id))) { ALREADY_UNDONE }

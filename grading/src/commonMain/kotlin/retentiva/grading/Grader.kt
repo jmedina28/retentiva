@@ -195,7 +195,7 @@ class Grader(
         require(unknown == null) { "The exercise \"${fact.exercise}\" has no part \"$unknown\"" }
         val reference = answer.answerReference
         val amendments = calendar.history.log(calendar.course).valid.mapNotNull { it.fact as? Fact.Amendment }
-            .filter { it.item == fact.item && it.answer == reference }
+            .filter { it.item == fact.item && it.answer.isOf(answer) }
         val before = textSet(amendments.filter { it.by == BY_LEARNER }.flatMap { it.parts.orEmpty() })
         // In the order of the exercise. What it does not have any more is left out.
         val named = parts?.let { now ->

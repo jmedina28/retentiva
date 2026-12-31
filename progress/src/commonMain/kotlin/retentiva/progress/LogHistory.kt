@@ -149,8 +149,9 @@ class LogHistory internal constructor(
         return LogChange(added, added, emptyList())
     }
 
-    /** What cannot change whether any other event counts. */
-    private fun isSimple(event: Event) = event.fact !is Fact.Void && event.device != null
+    /** What cannot change whether any other event counts, and counts whatever the others say. */
+    private fun isSimple(event: Event) =
+        event.fact !is Fact.Void && event.device != null && (event.fact as? Fact.Amendment)?.answer?.checksum == null
 
     private fun merge(sorted: List<Entry>, added: MutableList<Entry>) {
         val merged = ArrayList<List<Entry>>(groups.size + sorted.size)
@@ -305,7 +306,9 @@ class LogHistory internal constructor(
             require(named.kind != IMPORT) { "Use undoImport, which also undoes everything that the import brought" }
             val key = keyOf(named)
             val found = groups.filter {
-                it.first().event.time == named.time && keyOf(it.first().event.reference) == key
+                val event = it.first().event
+                event.time == named.time && keyOf(event.reference) == key &&
+                    (named.checksum == null || named.checksum == event.checksum)
             }
             require(found.isNotEmpty()) {
                 "What is undone is not in this log. It may be in that of another course, or in that of the whole study"
@@ -368,6 +371,8 @@ class LogHistory internal constructor(
             is Fact.Advance -> fact.copy(knownReset = latestReset(fact.item))
             is Fact.Reset -> fact.copy(knownReset = fact.items.mapNotNull(::latestReset).maxOrNull())
             is Fact.Setting -> fact.copy(knownChange = latestChange(fact.name))
+            is Fact.Amendment -> fact.copy(answer = fact.answer.copy(checksum = checksumOf(fact)))
+            is Fact.Void -> fact.copy(target = withItsChecksum(fact.target))
             else -> fact
         }
         val after = maxOf(time, if (before == null) time else minOf(before, LARGEST_ORDER - 1) + 1)
@@ -379,6 +384,26 @@ class LogHistory internal constructor(
         promised.getOrPut(device) { HashSet() } += saved.order
         return saved
     }
+
+    /**
+     * What the answer that is amended said, if it has no device: undoing its import and bringing in another one can
+     * leave another answer in its place.
+     */
+    private fun checksumOf(fact: Fact.Amendment): String? =
+        lastSeen { fact.answer.isOf(it) && (it.fact as? Fact.Answer)?.item == fact.item }?.checksum
+
+    /** The same for what is undone, if whoever names it did not say it. */
+    private fun withItsChecksum(target: VoidTarget): VoidTarget {
+        val named = (target as? VoidTarget.OneEvent)?.event ?: return target
+        if (named.device != null || named.checksum != null) return target
+        val key = keyOf(named)
+        val event = lastSeen { it.time == named.time && keyOf(it.reference) == key }
+        return if (event?.checksum == null) target else VoidTarget.OneEvent(event.reference)
+    }
+
+    /** Of the events with the same name, the one that the learner saw: one that counts goes before any other. */
+    private fun lastSeen(isNamed: (Event) -> Boolean): Event? =
+        (counting.lastOrNull { isNamed(it.event) } ?: allEntries.lastOrNull { isNamed(it.event) })?.event
 
     /** The first order that this device has not given, out of any period of it that was ever undone. */
     private fun freeOrder(from: Long, time: Long, device: String): Long {

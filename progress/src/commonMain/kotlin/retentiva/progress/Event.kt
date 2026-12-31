@@ -369,7 +369,19 @@ enum class SessionKind(internal val written: String) {
 }
 
 /** Which answer of an item, together with the item. */
-data class AnswerReference(val time: Long, val order: Long = time, val device: String? = null)
+data class AnswerReference(
+    val time: Long,
+    val order: Long = time,
+    val device: String? = null,
+    /**
+     * What the answer said, if it has no [device]: two of those can have the same time and the same order. The history
+     * puts it when the amendment is recorded.
+     */
+    val checksum: String? = null,
+) {
+    /** Whether it is that of this event, without looking at what it said. */
+    fun isOf(event: Event): Boolean = time == event.time && order == event.order && device == event.device
+}
 
 /** What a void undoes. */
 sealed interface VoidTarget {

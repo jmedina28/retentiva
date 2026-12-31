@@ -577,8 +577,8 @@ export const GRADING_FAULTS = [
   ['any exercise records what the learner said', 'Grader', 'verdict.reason == Reason.LEARNER', 'true'],
   [
     'an appeal looks at those of another item', 'Grader',
-    'it.item == fact.item && it.answer == reference',
-    'it.answer == reference',
+    'it.item == fact.item && it.answer.isOf(answer)',
+    'it.answer.isOf(answer)',
   ],
   ['a part that is not there can be appealed', 'Grader', 'it !in grading.verdict.parts', 'false'],
   ['a grader of another version is not refused', 'Grader', 'course.version == calendar.version', 'true'],
@@ -663,6 +663,8 @@ export const GRADING_FAULTS = [
   ['what is recorded again says who did it first', 'Regrading', 'better.copy(version = null, engine = null)', 'better'],
   ['what cannot be graded again is not counted', 'Regrading', 'notGraded++', 'Unit'],
   ['the results can get worse', 'Regrading', 'isBetter(result, than = now)', 'result != now'],
+  ['an appeal forgets the one before if its answer has no device', 'Grader',
+    'it.item == fact.item && it.answer.isOf(answer)', 'it.item == fact.item && it.answer == reference'],
   ['what the learner undid is done again', 'Regrading', '!amendments.wasUndone(item, reference, result)', 'true'],
   [
     'what the learner undid in any way is not done again', 'Regrading',

@@ -201,7 +201,7 @@ study, so that what was undone does not come back.
 | `device` | identifier | No | Where it happened. An identifier that the host app creates at random, once for each device |
 | `deviceType` | string | No | `phone`, which includes tablets, or `computer`. Any other value is accepted, and says nothing to the engine |
 | *the fields of its kind* | | | See below |
-| `origin` | array of identifiers | No | The [imports](#import) that brought it, if it comes from another study. The first is the innermost: a file can contain events that came from another file. The default is `[]` |
+| `origin` | array of identifiers | No | The [imports](#import) that brought it, if it comes from another study. The first is the innermost: a file can contain events that came from another file. Whoever converts a file can put [a name of its own](#import) before them. The default is `[]` |
 | `skippable` | boolean | No | `true` if a program that does not know this kind of event can ignore it. The default is `false`. See [How the format grows](#how-the-format-grows) |
 | `extra` | any | No | Data that only the host app understands. The engine stores it, returns it and never reads it |
 
@@ -268,12 +268,52 @@ same as `time`.
 | `void` | `event`, `range`, `import` |
 
 The reference names every event that has the same values in all of them, whatever its `origin`. A field that the event
-does not have is not in the reference either. If the kind of an event is not in the table, the reference has all the
-fields of the event except `deviceType`, `origin`, `skippable` and `extra`. So it does if the kind is in the table, but
-the program does not understand the event and finds none of those fields in it. A program that knows the kind compares
-only the fields of the table and ignores the others.
+does not have is not in the reference either. An answer without a device [needs one more](#answers-without-a-device). If
+the kind of an event is not in the table, the reference has all the fields of the event except `deviceType`, `origin`,
+`skippable` and `extra`. So it does if the kind is in the table, but the program does not understand the event and finds
+none of those fields in it. A program that knows the kind compares only the fields of the table and ignores the others.
 
 A reference to an event that has not arrived has no effect until it arrives.
+
+#### Answers without a device
+
+An answer that was converted from another program names no device, and if only its day is known, its time is that of any
+other answer to its item on that day. Once its import is undone, a different answer that another file brings can take
+its place. What was recorded about the first one must not hold for the second: a failure would count as a success, or an
+answer would be lost.
+
+So what names an `answer` or a `prior-answer` that has no `device` also has a `checksum`: the reference, and the
+`answer` of an [amendment](#amendment). It is an identifier: the CRC-32 of what the answer said, written like [that of
+the end line](#the-end-line). It is that of one line, which is an object with these fields, those that the event has:
+
+| Kind | Fields |
+| --- | --- |
+| `answer` | `exercise`, `inputs`, `response`, `blank`, `result`, `parts`, `assessment` and `milliseconds` |
+| `prior-answer` | `exercise`, `result` and `milliseconds` |
+
+The fields of each object are sorted by name, as in [the logical order](#the-logical-order), and a value that is the
+default is left out. When the answer comes back is not among them, and neither is its day, so the reference still names
+it if the same file is converted again in another time zone.
+
+With a checksum, only what has it is named. Without one, with one that is not text, or with a `device`, it is as in any
+other event. Two events of any other kind without a device and with the same name say the same, so they need none: that
+an item was shown on a day, for example.
+
+```json
+{ "kind": "amendment", "time": 1800500000000, "device": "d-9b20", "item": "le-croissant", "answer": { "time": 1798886400000, "checksum": "ef28e181" }, "result": "correct", "by": "learner" }
+```
+
+That one is of this answer:
+
+```json
+{ "kind": "answer", "time": 1798886400000, "item": "le-croissant", "exercise": "le-croissant-1", "day": 20820, "response": "la croissant", "result": "incorrect", "origin": ["d-41c8-1800400000000"] }
+```
+
+The checksum is that of this line:
+
+```text
+{"exercise":"le-croissant-1","response":"la croissant","result":"incorrect"}
+```
 
 ## Kinds of event
 
@@ -491,15 +531,15 @@ the answer.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `item` | identifier | Yes | The item of the answer |
-| `answer` | object | Yes | Which answer: its `time`, its `order` if it is not the same, and its `device` if it has one |
+| `answer` | object | Yes | Which answer: its `time`, its `order` if it is not the same, and its `device` if it has one or, if not, a [`checksum`](#answers-without-a-device) |
 | `result` | the same as in an [answer](#answer) | Yes | The new result |
 | `by` | string | No | `learner`: "my answer is also right". `course`: a new version of the course accepts that response. Any other value is accepted, and changes nothing |
 | `parts` | array of identifiers | No | The parts that the learner says are right, at least one, with the names that they have in [Responses](#responses). Only if some were named. It has those of the appeals before this one too |
 | `version` | identifier | No | Version of the course with which it was recorded |
 | `engine` | identifier | No | Version of the engine that recorded it |
 
-The last two do not change what the amendment is worth. They tell which rules it came from, so that a program with older
-ones does not [grade again](grading.md#when-the-course-changes) what it amended.
+`version` and `engine` do not change what the amendment is worth. They tell which rules it came from, so that a program
+with older ones does not [grade again](grading.md#when-the-course-changes) what it amended.
 
 ```json
 { "kind": "amendment", "time": 1800000070000, "device": "d-41c8", "item": "le-pain", "answer": { "time": 1800000060000, "device": "d-41c8" }, "result": "correct", "by": "learner" }
@@ -520,7 +560,7 @@ is taken as a void from a [newer version](#how-the-format-grows):
 | --- | --- | --- | --- |
 | `event` | object | One of the three | A [reference](#references) to one event |
 | `range` | object | One of the three | What was recorded on one device during a period. See below |
-| `import` | identifier | One of the three | The `id` of an [import](#import): everything that has it in its `origin`, in every log of the study. Only in the [log of the whole study](#the-log-of-the-whole-study) |
+| `import` | identifier | One of the three | The `id` of an [import](#import), or the [name of a part of one](#import): everything that has it in its `origin`, in every log of the study. Only in the [log of the whole study](#the-log-of-the-whole-study) |
 
 | Field of a range | Type | Required | Meaning |
 | --- | --- | --- | --- |
@@ -661,6 +701,11 @@ another study or from another program.
 ```json
 { "kind": "import", "time": 1800500000000, "device": "d-41c8", "id": "d-41c8-1800500000000", "name": "backup-2027-01-20.jsonl", "day": 20839, "study": "s-02be11", "events": { "answer": 1240, "introduction": 310 } }
 ```
+
+Whoever converts a file from another program can put one more identifier in the `origin` of some of its events, before
+that of the import. It names a part of what came in, such as the state in which the file has one item, and it is that of
+no import. A [`void`](#void) with it as its `import` undoes that part and leaves the rest. This is how a later file can
+take the place of what an earlier one said about an item, and not of what it said about the others.
 
 ### `baseline`
 

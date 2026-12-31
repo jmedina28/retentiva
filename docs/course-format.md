@@ -392,6 +392,7 @@ These fields are common to all exercises. Each [type](#exercise-types) adds its 
 | `citations` | array of [citations](#citation) | If the rules say so | The literal text that supports the answer |
 | `speech` | [speech](#speech) | No | Spoken by the device. This is what a dictation plays |
 | `media` | array of [media](#media) | No | Images and audio |
+| `answerMedia` | array of [media](#media) | No | Images and audio of the answer. Shown with the correction, and not before |
 | `validFor` | string | No | Period for which the answer holds, if it changes over time |
 | `availableFrom` | `"mastered"` | No | The exercise is not used until its item is [mastered](learning-model.md#mastery-and-exercise-levels). Give the item other exercises too, or it cannot reach that point |
 | `afterPassage` | string | No | The first time, the question appears in the middle of the reading, right after this passage. The reading is the one named by the exercise or, failing that, by its item |
@@ -669,7 +670,7 @@ This example belongs to a course in which `citations` is `optional`, because its
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `answer` | string | If there are no citations | The answer to compare with. Without it, the answer is the citation |
+| `answer` | string | If there are no citations or `answerMedia` | The answer to compare with. Without it, the answer is the citation, and whatever `answerMedia` shows |
 | `verbatim` | boolean | No | The answer must be known word for word |
 
 ```json
@@ -1124,7 +1125,7 @@ opened.
 | `spot-error` | The changed word is empty, not in the text, only a part of another word, more than once in the text or the same as the original one |
 | `match` | There are no pairs and no categories with entries, both forms are used at once, an entry names a category that does not exist, two categories have the same name, or a category or the `right` of a pair is empty |
 | `order` | There are fewer than two steps |
-| `self-assessed` | There is neither an answer nor a citation, or the answer is blank and there is no citation |
+| `self-assessed` | There is no answer, or it is blank, and there is neither a citation nor `answerMedia` |
 | `question-set` | One of its questions has any of these errors, `passMark` is not between 1 and the number of questions, or `nearPassMark` is greater than `passMark` |
 
 A `gap-fill`, a `match`, an `order` or a `question-set` can have at most 1000 gaps, pairs, entries, steps or questions,

@@ -69,7 +69,7 @@ class RandomEventsTest {
         2 -> Fact.Activity(identifier(), day(), maybe(::identifier), maybe(::amount), random.nextBoolean())
         3 -> Fact.Amendment(
             identifier(),
-            AnswerReference(time(), order(), maybe(::identifier)),
+            AnswerReference(time(), order(), maybe(::identifier), maybe(::identifier)),
             result(),
             maybe(::text),
             maybe { list(1..4, ::identifier) },
@@ -229,7 +229,7 @@ class RandomEventsTest {
         val reading = readProgress(text)
         assertEquals(emptyList(), reading.problems)
         assertEquals(logs, reading.logs.map { EventLog(it.header!!, it.events) })
-        assertEquals("bb70ada4", Checksum().apply { addLine(text) }.toString())
+        assertEquals("15d3d2d7", Checksum().apply { addLine(text) }.toString())
     }
 
     /** Lines with something changed at random are read or reported, and those that are read can be written. */

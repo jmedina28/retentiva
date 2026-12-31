@@ -150,6 +150,23 @@ internal abstract class FactShape<F : Fact>(val kind: String) : Shape<F>() {
         return JsonObject(fields)
     }
 
+    /**
+     * What was asked and what came of it, and not when, in which conditions or what was decided. Only in the kinds of
+     * which there can be two different events with the same name.
+     */
+    protected open val said: List<Field<F, *>> get() = emptyList()
+    val saidNames: List<String> get() = said.map { it.name }
+
+    /**
+     * Tells an event without a device from another one with the same name, or is `null` if nothing does. The order of
+     * the fields of an object does not change it.
+     */
+    fun checksumOf(fact: F): String? {
+        if (said.isEmpty()) return null
+        val values = said.filter { it.hasValue(fact) }.associate { it.name to it.asJson(fact) }
+        return Checksum().also { it.addLine(buildString { appendSorted(JsonObject(values)) }) }.toString()
+    }
+
     /** What is written is parsed again, so that a reference says the same as one read from a file. */
     private fun Field<F, *>.asJson(fact: F): JsonElement {
         val written = buildString { append('{'); write(fact, this); append('}') }
@@ -197,6 +214,8 @@ internal object AnswerShape : FactShape<Fact.Answer>("answer") {
     private val fingerprint = optional("fingerprint", Identifier) { it.fingerprint }
     private val knownTargetChange = optional("knownTargetChange", Whole.ORDER) { it.knownTargetChange }
     private val knownReset = optional(KNOWN_RESET, Whole.ORDER) { it.knownReset }
+
+    override val said get() = listOf(exercise, inputs, response, isBlank, result, parts, assessment, milliseconds)
 
     override fun build(values: Values) = Fact.Answer(
         item = values[item],
@@ -432,6 +451,9 @@ internal object PriorAnswerShape : FactShape<Fact.PriorAnswer>("prior-answer") {
     private val result = required(RESULT, ResultValue) { it.result }
     private val milliseconds = optional(MILLISECONDS, Whole.AMOUNT) { it.milliseconds }
     private val predictedRecall = optional("predictedRecall", Probability) { it.predictedRecall }
+
+    /** What the model expected is not something that happened, and another one can expect something else. */
+    override val said get() = listOf(exercise, result, milliseconds)
 
     override fun build(values: Values) = Fact.PriorAnswer(
         values[item],
